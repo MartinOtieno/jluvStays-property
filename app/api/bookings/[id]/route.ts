@@ -373,7 +373,7 @@ export async function PATCH(
       await createNotification({
         userId: updated.tenant._id,
         type: "booking_confirmed",
-        title: "Booking Confirmed ✅",
+        title: "Booking Confirmed",
         message: `Your booking for ${listingName} from ${moveInFmt} to ${moveOutFmt} has been confirmed. We look forward to hosting you!`,
         link: "/trips",
         refId: updated._id,
@@ -383,7 +383,7 @@ export async function PATCH(
       // Notify admins and staff.
       const staffPayload = {
         type: "booking_confirmed" as const,
-        title: "Booking Confirmed ✅",
+        title: "Booking Confirmed",
         message: `${guestName}'s booking for ${listingName} from ${moveInFmt} to ${moveOutFmt} has been confirmed.`,
         refId: updated._id,
       };
@@ -410,7 +410,7 @@ export async function PATCH(
       await createNotification({
         userId: updated.tenant._id,
         type: "booking_cancelled",
-        title: "Booking Cancelled ❌",
+        title: "Booking Cancelled",
         message: `Your booking for ${listingName} from ${moveInFmt} to ${moveOutFmt} has been cancelled. Contact us if you have any questions.`,
         link: "/trips",
         refId: updated._id,
@@ -419,7 +419,7 @@ export async function PATCH(
 
       const staffPayload = {
         type: "booking_cancelled" as const,
-        title: "Booking Cancelled ❌",
+        title: "Booking Cancelled",
         message: `${guestName}'s booking for ${listingName} from ${moveInFmt} to ${moveOutFmt} has been cancelled.`,
         refId: updated._id,
       };

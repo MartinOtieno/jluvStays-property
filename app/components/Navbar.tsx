@@ -41,18 +41,6 @@ function timeAgo(date: string) {
   return `${days}d ago`;
 }
 
-function notifIcon(type: string) {
-  if (type.startsWith("booking_confirmed"))  return "✅";
-  if (type.startsWith("booking_cancelled"))  return "❌";
-  if (type.startsWith("booking_pending"))    return "⏳";
-  if (type.startsWith("viewing_approved"))   return "👁️";
-  if (type.startsWith("viewing_rejected"))   return "🚫";
-  if (type.startsWith("checkin"))            return "🏠";
-  if (type.startsWith("checkout"))           return "🧳";
-  if (type === "welcome")                    return "🎉";
-  return "🔔";
-}
-
 // ─── Component ────────────────────────────────────────────────────────────────
 
 export default function Navbar() {
@@ -148,46 +136,10 @@ export default function Navbar() {
   };
 
   const DROPDOWN_ITEMS = [
-    {
-      href: "/trips",
-      label: "My Bookings",
-      icon: (
-        <svg className="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={1.8}>
-          <rect x="3" y="4" width="18" height="18" rx="2" />
-          <path d="M16 2v4M8 2v4M3 10h18" />
-        </svg>
-      ),
-    },
-    {
-      href: "/viewing-requests",
-      label: "Viewing Requests",
-      icon: (
-        <svg className="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={1.8}>
-          <path d="M1 12s4-7 11-7 11 7 11 7-4 7-11 7S1 12 1 12z" />
-          <circle cx="12" cy="12" r="3" />
-        </svg>
-      ),
-    },
-    {
-      href: "/profile",
-      label: "My Profile",
-      icon: (
-        <svg className="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={1.8}>
-          <circle cx="12" cy="8" r="4" />
-          <path d="M4 20v-1a8 8 0 0116 0v1" />
-        </svg>
-      ),
-    },
-    {
-      href: "/profile#password",
-      label: "Change Password",
-      icon: (
-        <svg className="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={1.8}>
-          <rect x="3" y="11" width="18" height="11" rx="2" />
-          <path d="M7 11V7a5 5 0 0110 0v4" />
-        </svg>
-      ),
-    },
+    { href: "/trips", label: "My Bookings" },
+    { href: "/viewing-requests", label: "Viewing Requests" },
+    { href: "/profile", label: "My Profile" },
+    { href: "/profile#password", label: "Change Password" },
   ];
 
   return (
@@ -197,9 +149,6 @@ export default function Navbar() {
 
           {/* Logo */}
           <Link href="/" className="flex items-center gap-2">
-            <div className="w-10 h-10 bg-[#7A1B0F] rounded-lg flex items-center justify-center">
-              <span className="text-white font-bold text-sm">Jluv</span>
-            </div>
             <span className="text-xl font-bold text-gray-900">
               Jluv<span className="text-[#7A1B0F]">Stays</span>
             </span>
@@ -227,12 +176,10 @@ export default function Navbar() {
                 <div className="relative" ref={bellRef}>
                   <button
                     onClick={() => { setBellOpen(v => !v); setDropdownOpen(false); }}
-                    className="relative w-9 h-9 flex items-center justify-center rounded-full text-gray-500 hover:text-[#7A1B0F] hover:bg-[#7A1B0F]/10 transition"
+                    className="relative px-3 h-9 flex items-center justify-center rounded-full text-gray-500 hover:text-[#7A1B0F] hover:bg-[#7A1B0F]/10 transition text-sm font-medium"
                     aria-label="Notifications"
                   >
-                    <svg className="w-5 h-5" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={1.8}>
-                      <path strokeLinecap="round" strokeLinejoin="round" d="M18 8A6 6 0 006 8c0 7-3 9-3 9h18s-3-2-3-9M13.73 21a2 2 0 01-3.46 0" />
-                    </svg>
+                    Notifications
                     {unreadCount > 0 && (
                       <span className="absolute -top-0.5 -right-0.5 min-w-[18px] h-[18px] bg-red-500 text-white text-[10px] font-bold rounded-full flex items-center justify-center px-1 leading-none">
                         {unreadCount > 99 ? "99+" : unreadCount}
@@ -270,7 +217,6 @@ export default function Navbar() {
                           </div>
                         ) : notifications.length === 0 ? (
                           <div className="py-10 text-center">
-                            <p className="text-2xl mb-2">🔔</p>
                             <p className="text-gray-400 text-sm">No notifications yet.</p>
                           </div>
                         ) : (
@@ -282,11 +228,6 @@ export default function Navbar() {
                                 !n.isRead ? "bg-[#7A1B0F]/10" : ""
                               }`}
                             >
-                              {/* Icon */}
-                              <div className="text-xl flex-shrink-0 mt-0.5">
-                                {notifIcon(n.type)}
-                              </div>
-
                               {/* Content */}
                               <div className="flex-1 min-w-0">
                                 <p className={`text-sm leading-snug ${!n.isRead ? "font-semibold text-gray-800" : "font-medium text-gray-700"}`}>
@@ -308,12 +249,10 @@ export default function Navbar() {
                               {/* Delete button */}
                               <button
                                 onClick={e => deleteNotif(e, n._id)}
-                                className="absolute top-2 right-2 opacity-0 group-hover:opacity-100 text-gray-300 hover:text-red-400 transition p-1 rounded"
+                                className="absolute top-2 right-2 opacity-0 group-hover:opacity-100 text-gray-300 hover:text-red-400 transition px-1.5 py-0.5 rounded text-xs"
                                 aria-label="Delete notification"
                               >
-                                <svg className="w-3.5 h-3.5" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2.5}>
-                                  <path strokeLinecap="round" strokeLinejoin="round" d="M6 18L18 6M6 6l12 12" />
-                                </svg>
+                                Remove
                               </button>
                             </div>
                           ))
@@ -352,12 +291,6 @@ export default function Navbar() {
                     <span className="text-sm font-medium text-gray-700 max-w-[100px] truncate">
                       {name.split(" ")[0]}
                     </span>
-                    <svg
-                      className={`w-4 h-4 text-gray-400 transition-transform duration-200 ${dropdownOpen ? "rotate-180" : ""}`}
-                      fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2}
-                    >
-                      <path strokeLinecap="round" strokeLinejoin="round" d="M19 9l-7 7-7-7" />
-                    </svg>
                   </button>
 
                   {/* Avatar dropdown */}
@@ -387,7 +320,6 @@ export default function Navbar() {
                             onClick={() => setDropdownOpen(false)}
                             className="flex items-center gap-3 px-4 py-2.5 text-sm text-gray-700 hover:bg-[#7A1B0F]/10 hover:text-[#7A1B0F] transition-colors"
                           >
-                            <span className="text-gray-400">{item.icon}</span>
                             {item.label}
                           </Link>
                         ))}
@@ -399,9 +331,6 @@ export default function Navbar() {
                           onClick={() => signOut({ callbackUrl: "/" })}
                           className="w-full flex items-center gap-3 px-4 py-2.5 text-sm text-red-500 hover:bg-red-50 transition-colors"
                         >
-                          <svg className="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={1.8}>
-                            <path strokeLinecap="round" strokeLinejoin="round" d="M17 16l4-4m0 0l-4-4m4 4H7m6 4v1a3 3 0 01-3 3H6a3 3 0 01-3-3V7a3 3 0 013-3h4a3 3 0 013 3v1" />
-                          </svg>
                           Sign Out
                         </button>
                       </div>
@@ -420,18 +349,10 @@ export default function Navbar() {
           {/* Mobile hamburger */}
           <button
             onClick={() => setMenuOpen(!menuOpen)}
-            className="md:hidden p-2 rounded-lg text-gray-600 hover:bg-gray-100"
+            className="md:hidden px-3 py-2 rounded-lg text-gray-600 hover:bg-gray-100 text-sm font-medium"
             aria-label="Toggle menu"
           >
-            {menuOpen ? (
-              <svg className="w-5 h-5" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2}>
-                <path strokeLinecap="round" strokeLinejoin="round" d="M6 18L18 6M6 6l12 12" />
-              </svg>
-            ) : (
-              <svg className="w-5 h-5" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2}>
-                <path strokeLinecap="round" strokeLinejoin="round" d="M4 6h16M4 12h16M4 18h16" />
-              </svg>
-            )}
+            {menuOpen ? "Close" : "Menu"}
           </button>
         </div>
 
@@ -471,7 +392,7 @@ export default function Navbar() {
                       onClick={() => setMenuOpen(false)}
                       className="ml-auto flex items-center gap-1.5 px-2.5 py-1 bg-red-50 text-red-500 rounded-full text-xs font-bold"
                     >
-                      🔔 {unreadCount} new
+                      {unreadCount} new
                     </Link>
                   )}
                 </div>
@@ -483,7 +404,6 @@ export default function Navbar() {
                     onClick={() => setMenuOpen(false)}
                     className="flex items-center gap-3 text-gray-600 hover:text-[#7A1B0F] py-2.5 px-2 font-medium rounded-lg hover:bg-gray-50 transition"
                   >
-                    <span className="text-gray-400">{item.icon}</span>
                     {item.label}
                   </Link>
                 ))}
@@ -493,9 +413,6 @@ export default function Navbar() {
                   onClick={() => setMenuOpen(false)}
                   className="flex items-center gap-3 text-gray-600 hover:text-[#7A1B0F] py-2.5 px-2 font-medium rounded-lg hover:bg-gray-50 transition"
                 >
-                  <svg className="w-4 h-4 text-gray-400" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={1.8}>
-                    <path strokeLinecap="round" strokeLinejoin="round" d="M18 8A6 6 0 006 8c0 7-3 9-3 9h18s-3-2-3-9M13.73 21a2 2 0 01-3.46 0" />
-                  </svg>
                   Notifications
                   {unreadCount > 0 && (
                     <span className="ml-auto bg-red-500 text-white text-[10px] font-bold rounded-full w-5 h-5 flex items-center justify-center">
@@ -508,9 +425,6 @@ export default function Navbar() {
                   onClick={() => signOut({ callbackUrl: "/" })}
                   className="w-full flex items-center gap-3 text-red-500 py-2.5 px-2 font-medium rounded-lg hover:bg-red-50 transition"
                 >
-                  <svg className="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={1.8}>
-                    <path strokeLinecap="round" strokeLinejoin="round" d="M17 16l4-4m0 0l-4-4m4 4H7m6 4v1a3 3 0 01-3 3H6a3 3 0 01-3-3V7a3 3 0 013-3h4a3 3 0 013 3v1" />
-                  </svg>
                   Sign Out
                 </button>
               </>

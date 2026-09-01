@@ -209,7 +209,7 @@ export default function GuestHomePage() {
             )}
 
             <h1 className="text-4xl lg:text-5xl font-extrabold text-white leading-tight mb-5">
-              Find Your Perfect Room in Nairobi
+              Find Your Perfect Room in Chicago, USA
             </h1>
 
             <p

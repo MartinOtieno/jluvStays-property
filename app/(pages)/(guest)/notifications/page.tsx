@@ -509,10 +509,10 @@ export default function NotificationsPage() {
 
             {activeTab === "all" && (
               <Link
-                href="/rooms"
+                href="/listings"
                 className="inline-block px-6 py-2.5 bg-[#7A1B0F] text-white rounded-xl text-sm font-semibold hover:bg-[#64160C] transition"
               >
-                Browse Rooms
+                Browse Rooms/Listings Available
               </Link>
             )}
           </div>

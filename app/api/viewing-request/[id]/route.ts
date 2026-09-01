@@ -122,7 +122,7 @@ export async function PATCH(
       await createNotification({
         userId:   updated.user._id,
         type:     "viewing_approved",
-        title:    "Viewing Request Approved ✅",
+        title:    "Viewing Request Approved",
         message:  `Your ${modeLabel} viewing request for ${unitName} on ${preferredDate} has been approved. Our team will contact you to confirm the time.`,
         link:     "/viewing-requests",
         refId:    updated._id,
@@ -131,7 +131,7 @@ export async function PATCH(
 
       const staffPayload = {
         type:    "viewing_approved" as const,
-        title:   "Viewing Approved ✅",
+        title:   "Viewing Approved",
         message: `${guestName}'s ${modeLabel} viewing request for ${unitName} on ${preferredDate} has been approved.`,
         refId:   updated._id,
       };
@@ -142,7 +142,7 @@ export async function PATCH(
       await createNotification({
         userId:   updated.user._id,
         type:     "viewing_rejected",
-        title:    "Viewing Request Declined ❌",
+        title:    "Viewing Request Declined",
         message:  `Unfortunately your ${modeLabel} viewing request for ${unitName} on ${preferredDate} could not be accommodated. Browse other available units or request a different date.`,
         link:     "/listings",
         refId:    updated._id,
@@ -151,7 +151,7 @@ export async function PATCH(
 
       const staffPayload = {
         type:    "viewing_rejected" as const,
-        title:   "Viewing Declined ❌",
+        title:   "Viewing Declined",
         message: `${guestName}'s ${modeLabel} viewing request for ${unitName} on ${preferredDate} has been declined.`,
         refId:   updated._id,
       };
