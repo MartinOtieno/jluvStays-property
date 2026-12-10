@@ -1,3 +1,4 @@
+
 "use client";
 
 import { useMemo, useState } from "react";
@@ -72,9 +73,7 @@ export default function RoomFinderModal() {
     []
   );
 
-  // ─────────────────────────────────────────────
   // MOVE-OUT DATE LIMITS
-  // ─────────────────────────────────────────────
 
   const moveOutBounds = useMemo(() => {
     if (!rule || !moveInDate) {
@@ -99,15 +98,11 @@ export default function RoomFinderModal() {
 
     return {
       min: toDateInputValue(min),
-      max: max
-        ? toDateInputValue(max)
-        : undefined,
+      max: max ? toDateInputValue(max) : undefined,
     };
   }, [rule, moveInDate]);
 
-  // ─────────────────────────────────────────────
   // RESET
-  // ─────────────────────────────────────────────
 
   function reset() {
     setStep(0);
@@ -122,9 +117,7 @@ export default function RoomFinderModal() {
     reset();
   }
 
-  // ─────────────────────────────────────────────
   // CHOOSE RENTAL TYPE
-  // ─────────────────────────────────────────────
 
   function chooseDuration(value: RentalType) {
     setRentalType(value);
@@ -134,9 +127,7 @@ export default function RoomFinderModal() {
     setStep(1);
   }
 
-  // ─────────────────────────────────────────────
   // SUBMIT
-  // ─────────────────────────────────────────────
 
   function submit() {
     if (!rentalType || !rule) return;
@@ -165,35 +156,31 @@ export default function RoomFinderModal() {
 
   return (
     <>
-      {/* ═══════════════════════════════════════
-          OPEN BUTTON
-      ═══════════════════════════════════════ */}
+      {/* OPEN BUTTON */}
 
       <button
         type="button"
         onClick={() => setIsOpen(true)}
         className="
-          px-8
-          py-4
+          px-5
+          py-2.5
           bg-white/10
           hover:bg-white/20
           border
           border-white/30
           text-white
           font-semibold
-          rounded-xl
-          text-lg
+          rounded-full
+          text-sm
           transition
           duration-200
           backdrop-blur-sm
         "
       >
-        What type of room are you looking for?
+        What Type of Room Are You Looking For?
       </button>
 
-      {/* ═══════════════════════════════════════
-          MODAL
-      ═══════════════════════════════════════ */}
+      {/* MODAL */}
 
       {isOpen && (
         <div
@@ -207,7 +194,7 @@ export default function RoomFinderModal() {
             bg-black/60
             backdrop-blur-sm
             px-4
-            py-6
+            py-5
           "
           role="dialog"
           aria-modal="true"
@@ -218,30 +205,31 @@ export default function RoomFinderModal() {
             className="
               relative
               w-full
-              max-w-2xl
-              max-h-[92vh]
+              max-w-xl
+              max-h-[90vh]
               overflow-y-auto
               bg-white
-              rounded-3xl
+              rounded-2xl
               shadow-2xl
             "
             onClick={(e) => e.stopPropagation()}
           >
-            {/* ═════════════════════════════════
-                HEADER
-            ═════════════════════════════════ */}
+            {/* HEADER */}
 
-            <div className="px-7 sm:px-9 pt-7 sm:pt-8 pb-5">
+            <div className="px-5 sm:px-6 pt-6 pb-4">
+
+              {/* CLOSE BUTTON */}
+
               <button
                 type="button"
                 onClick={close}
                 aria-label="Close"
                 className="
                   absolute
-                  top-5
-                  right-5
-                  w-9
-                  h-9
+                  top-4
+                  right-4
+                  w-8
+                  h-8
                   rounded-full
                   flex
                   items-center
@@ -250,26 +238,27 @@ export default function RoomFinderModal() {
                   text-gray-500
                   hover:bg-gray-200
                   hover:text-gray-800
-                  text-xl
+                  text-lg
                   transition
                 "
               >
                 ×
               </button>
 
-              {/* Step indicator */}
+              {/* STEP INDICATOR */}
 
-              <div className="flex items-center gap-3 pr-10 mb-7">
+              <div className="flex items-center gap-3 pr-9 mb-5">
+
                 <div className="flex items-center gap-2">
                   <div
                     className="
-                      w-8
-                      h-8
+                      w-7
+                      h-7
                       rounded-full
                       flex
                       items-center
                       justify-center
-                      text-xs
+                      text-[11px]
                       font-bold
                       text-white
                     "
@@ -280,13 +269,7 @@ export default function RoomFinderModal() {
                     1
                   </div>
 
-                  <span
-                    className="
-                      text-xs
-                      font-semibold
-                      text-gray-700
-                    "
-                  >
+                  <span className="text-xs font-semibold text-gray-700">
                     Stay type
                   </span>
                 </div>
@@ -296,13 +279,13 @@ export default function RoomFinderModal() {
                 <div className="flex items-center gap-2">
                   <div
                     className={`
-                      w-8
-                      h-8
+                      w-7
+                      h-7
                       rounded-full
                       flex
                       items-center
                       justify-center
-                      text-xs
+                      text-[11px]
                       font-bold
                       ${
                         step === 1
@@ -312,10 +295,7 @@ export default function RoomFinderModal() {
                     `}
                     style={
                       step === 1
-                        ? {
-                            backgroundColor:
-                              PRIMARY_COLOR,
-                          }
+                        ? { backgroundColor: PRIMARY_COLOR }
                         : undefined
                     }
                   >
@@ -338,24 +318,20 @@ export default function RoomFinderModal() {
                 </div>
               </div>
 
-              {/* ═══════════════════════════════
-                  STEP 1
-              ═══════════════════════════════ */}
+              {/* STEP 1: RENTAL DURATION */}
 
               {step === 0 && (
                 <>
-                  <div className="mb-7">
+                  <div className="mb-5">
                     <p
                       className="
-                        text-xs
+                        text-[11px]
                         font-bold
                         uppercase
                         tracking-widest
-                        mb-2
+                        mb-1.5
                       "
-                      style={{
-                        color: PRIMARY_COLOR,
-                      }}
+                      style={{ color: PRIMARY_COLOR }}
                     >
                       Step 1 of 2
                     </p>
@@ -363,8 +339,7 @@ export default function RoomFinderModal() {
                     <h2
                       id="room-finder-heading"
                       className="
-                        text-3xl
-                        sm:text-4xl
+                        text-2xl
                         font-bold
                         text-gray-900
                         tracking-tight
@@ -373,570 +348,523 @@ export default function RoomFinderModal() {
                       How long do you need a place?
                     </h2>
 
-                    <p className="
-                      text-base
-                      text-gray-500
-                      mt-2
-                    ">
-                      Choose your preferred stay
-                      duration.
+                    <p className="text-sm text-gray-500 mt-1.5">
+                      Choose your preferred stay duration.
                     </p>
                   </div>
 
-                  <div className="space-y-3">
-                    {DURATION_OPTIONS.map(
-                      (option) => (
-                        <button
-                          key={option.value}
-                          type="button"
-                          onClick={() =>
-                            chooseDuration(
-                              option.value
-                            )
-                          }
-                          className="
-                            w-full
-                            text-left
-                            px-5
-                            py-5
-                            rounded-2xl
-                            border-2
-                            border-gray-200
-                            hover:border-[#7A1B0F]
-                            hover:bg-[#7A1B0F]/5
-                            transition-all
-                            group
-                          "
-                        >
-                          <div className="flex items-center gap-4">
-                            <div
-                              className="
-                                w-12
-                                h-12
-                                rounded-xl
-                                flex
-                                items-center
-                                justify-center
-                                bg-[#7A1B0F]/10
-                                text-[#7A1B0F]
-                                text-xl
-                                flex-shrink-0
-                                group-hover:bg-[#7A1B0F]
-                                group-hover:text-white
-                                transition
-                              "
-                            >
-                              {option.value ===
-                                "short_term" && "☀"}
-
-                              {option.value ===
-                                "mid_term" && "📅"}
-
-                              {option.value ===
-                                "long_term" && "🏠"}
-                            </div>
-
-                            <div className="flex-1">
-                              <span className="
-                                block
-                                text-base
-                                font-bold
-                                text-gray-900
-                              ">
-                                {option.label}
-                              </span>
-
-                              <span className="
-                                block
-                                text-sm
-                                text-gray-500
-                                mt-1
-                              ">
-                                {option.hint}
-                              </span>
-                            </div>
-
-                            <span className="
-                              text-gray-300
-                              group-hover:text-[#7A1B0F]
-                              text-2xl
-                              transition
-                            ">
-                              →
-                            </span>
-                          </div>
-                        </button>
-                      )
-                    )}
-                  </div>
-                </>
-              )}
-
-              {/* ═══════════════════════════════
-                  STEP 2
-              ═══════════════════════════════ */}
-
-              {step === 1 &&
-                rentalType &&
-                rule && (
-                  <>
-                    {/* Title */}
-
-                    <div className="mb-6">
-                      <p
-                        className="
-                          text-xs
-                          font-bold
-                          uppercase
-                          tracking-widest
-                          mb-2
-                        "
-                        style={{
-                          color: PRIMARY_COLOR,
-                        }}
-                      >
-                        Step 2 of 2
-                      </p>
-
-                      <h2
-                        id="room-finder-heading"
-                        className="
-                          text-3xl
-                          sm:text-4xl
-                          font-bold
-                          text-gray-900
-                          tracking-tight
-                        "
-                      >
-                        Choose your dates
-                      </h2>
-
-                      <p className="
-                        text-base
-                        text-gray-500
-                        mt-2
-                      ">
-                        Select when you will move in
-                        and move out.
-                      </p>
-                    </div>
-
-                    {/* ═════════════════════════
-                        SELECTED STAY
-                    ═════════════════════════ */}
-
-                    <div
-                      className="
-                        mb-7
-                        px-4
-                        py-3
-                        rounded-xl
-                        border
-                        bg-[#7A1B0F]/5
-                        border-[#7A1B0F]/15
-                        flex
-                        items-center
-                        justify-between
-                        gap-3
-                      "
-                    >
-                      <div>
-                        <p className="
-                          text-[11px]
-                          uppercase
-                          tracking-wider
-                          font-bold
-                          text-gray-500
-                        ">
-                          Selected stay
-                        </p>
-
-                        <p className="
-                          text-sm
-                          font-bold
-                          text-gray-900
-                          mt-0.5
-                        ">
-                          {
-                            DURATION_OPTIONS.find(
-                              (option) =>
-                                option.value ===
-                                rentalType
-                            )?.label
-                          }
-                        </p>
-                      </div>
-
+                  <div className="space-y-2">
+                    {DURATION_OPTIONS.map((option) => (
                       <button
+                        key={option.value}
                         type="button"
-                        onClick={() => {
-                          setStep(0);
-                          setError("");
-                        }}
+                        onClick={() =>
+                          chooseDuration(option.value)
+                        }
                         className="
-                          text-xs
-                          font-semibold
-                          text-[#7A1B0F]
-                          hover:underline
-                        "
-                      >
-                        Change
-                      </button>
-                    </div>
-
-                    {/* ═════════════════════════
-                        DATE SELECTION
-                    ═════════════════════════ */}
-
-                    <div className="
-                      grid
-                      grid-cols-1
-                      sm:grid-cols-2
-                      gap-5
-                    ">
-                      {/* MOVE IN */}
-
-                      <div>
-                        <label
-                          htmlFor="moveIn"
-                          className="
-                            block
-                            text-sm
-                            font-bold
-                            text-gray-800
-                            mb-2
-                          "
-                        >
-                          Move-in date
-                        </label>
-
-                        <div className="relative">
-                          <span className="
-                            absolute
-                            left-4
-                            top-1/2
-                            -translate-y-1/2
-                            text-lg
-                            pointer-events-none
-                          ">
-                            📅
-                          </span>
-
-                          <input
-                            id="moveIn"
-                            type="date"
-                            min={today}
-                            value={moveInDate}
-                            onChange={(e) => {
-                              setMoveInDate(
-                                e.target.value
-                              );
-                              setMoveOutDate("");
-                              setError("");
-                            }}
-                            className="
-                              w-full
-                              h-14
-                              pl-12
-                              pr-4
-                              border-2
-                              border-gray-200
-                              rounded-xl
-                              bg-white
-                              text-gray-900
-                              font-semibold
-                              text-base
-                              cursor-pointer
-
-                              focus:outline-none
-                              focus:border-[#7A1B0F]
-                              focus:ring-4
-                              focus:ring-[#7A1B0F]/10
-
-                              hover:border-gray-300
-
-                              transition
-                            "
-                          />
-                        </div>
-
-                        <p className="
-                          mt-2
-                          text-xs
-                          text-gray-400
-                        ">
-                          When you will arrive
-                        </p>
-
-                        {moveInDate && (
-                          <div className="
-                            mt-2
-                            text-sm
-                            font-semibold
-                            text-[#7A1B0F]
-                          ">
-                            {formatReadableDate(
-                              moveInDate
-                            )}
-                          </div>
-                        )}
-                      </div>
-
-                      {/* MOVE OUT */}
-
-                      <div>
-                        <label
-                          htmlFor="moveOut"
-                          className="
-                            block
-                            text-sm
-                            font-bold
-                            text-gray-800
-                            mb-2
-                          "
-                        >
-                          Move-out date
-                        </label>
-
-                        <div className="relative">
-                          <span className="
-                            absolute
-                            left-4
-                            top-1/2
-                            -translate-y-1/2
-                            text-lg
-                            pointer-events-none
-                          ">
-                            📅
-                          </span>
-
-                          <input
-                            id="moveOut"
-                            type="date"
-                            min={moveOutBounds.min}
-                            max={moveOutBounds.max}
-                            value={moveOutDate}
-                            disabled={!moveInDate}
-                            onChange={(e) => {
-                              setMoveOutDate(
-                                e.target.value
-                              );
-                              setError("");
-                            }}
-                            className="
-                              w-full
-                              h-14
-                              pl-12
-                              pr-4
-                              border-2
-                              border-gray-200
-                              rounded-xl
-                              bg-white
-                              text-gray-900
-                              font-semibold
-                              text-base
-                              cursor-pointer
-
-                              focus:outline-none
-                              focus:border-[#7A1B0F]
-                              focus:ring-4
-                              focus:ring-[#7A1B0F]/10
-
-                              hover:border-gray-300
-
-                              disabled:bg-gray-100
-                              disabled:text-gray-400
-                              disabled:cursor-not-allowed
-
-                              transition
-                            "
-                          />
-                        </div>
-
-                        {!moveInDate ? (
-                          <p className="
-                            mt-2
-                            text-xs
-                            text-gray-400
-                          ">
-                            Select move-in first
-                          </p>
-                        ) : (
-                          <p className="
-                            mt-2
-                            text-xs
-                            text-gray-400
-                          ">
-                            When you will leave
-                          </p>
-                        )}
-
-                        {moveOutDate && (
-                          <div className="
-                            mt-2
-                            text-sm
-                            font-semibold
-                            text-[#7A1B0F]
-                          ">
-                            {formatReadableDate(
-                              moveOutDate
-                            )}
-                          </div>
-                        )}
-                      </div>
-                    </div>
-
-                    {/* ═════════════════════════
-                        AVAILABLE DATE RANGE
-                    ═════════════════════════ */}
-
-                    {moveInDate &&
-                      moveOutBounds.min && (
-                        <div className="
-                          mt-6
+                          w-full
+                          text-left
                           px-4
                           py-3
                           rounded-xl
-                          bg-slate-50
                           border
-                          border-slate-200
-                        ">
-                          <div className="
-                            flex
-                            items-center
-                            gap-2
-                          ">
-                            <span className="
-                              w-6
-                              h-6
-                              rounded-full
+                          border-gray-200
+                          hover:border-[#7A1B0F]
+                          hover:bg-[#7A1B0F]/5
+                          transition-all
+                          group
+                        "
+                      >
+                        <div className="flex items-center gap-3">
+
+                          <div
+                            className="
+                              w-9
+                              h-9
+                              rounded-lg
                               flex
                               items-center
                               justify-center
                               bg-[#7A1B0F]/10
                               text-[#7A1B0F]
-                              text-xs
+                              text-base
+                              flex-shrink-0
+                              group-hover:bg-[#7A1B0F]
+                              group-hover:text-white
+                              transition
+                            "
+                          >
+                            {option.value === "short_term" && "☀"}
+                            {option.value === "mid_term" && "📅"}
+                            {option.value === "long_term" && "🏠"}
+                          </div>
+
+                          <div className="flex-1">
+                            <span className="
+                              block
+                              text-sm
                               font-bold
+                              text-gray-900
                             ">
-                              i
+                              {option.label}
                             </span>
 
-                            <p className="
-                              text-sm
-                              text-gray-600
+                            <span className="
+                              block
+                              text-xs
+                              text-gray-500
+                              mt-0.5
                             ">
-                              <span className="
-                                font-semibold
-                                text-gray-800
-                              ">
-                                Allowed stay:
-                              </span>{" "}
-                              {formatReadableDate(
-                                moveOutBounds.min
-                              )}
-
-                              {moveOutBounds.max && (
-                                <>
-                                  {" "}
-                                  —{" "}
-                                  {formatReadableDate(
-                                    moveOutBounds.max
-                                  )}
-                                </>
-                              )}
-                            </p>
+                              {option.hint}
+                            </span>
                           </div>
+
+                          <span className="
+                            text-gray-300
+                            group-hover:text-[#7A1B0F]
+                            text-xl
+                            transition
+                          ">
+                            →
+                          </span>
+                        </div>
+                      </button>
+                    ))}
+                  </div>
+                </>
+              )}
+
+              {/* STEP 2: DATE SELECTION */}
+
+              {step === 1 && rentalType && rule && (
+                <>
+                  {/* TITLE */}
+
+                  <div className="mb-5">
+                    <p
+                      className="
+                        text-[11px]
+                        font-bold
+                        uppercase
+                        tracking-widest
+                        mb-1.5
+                      "
+                      style={{ color: PRIMARY_COLOR }}
+                    >
+                      Step 2 of 2
+                    </p>
+
+                    <h2
+                      id="room-finder-heading"
+                      className="
+                        text-2xl
+                        font-bold
+                        text-gray-900
+                        tracking-tight
+                      "
+                    >
+                      Choose your dates
+                    </h2>
+
+                    <p className="text-sm text-gray-500 mt-1.5">
+                      Select when you will move in and move out.
+                    </p>
+                  </div>
+
+                  {/* SELECTED STAY */}
+
+                  <div
+                    className="
+                      mb-5
+                      px-3
+                      py-2.5
+                      rounded-lg
+                      border
+                      bg-[#7A1B0F]/5
+                      border-[#7A1B0F]/15
+                      flex
+                      items-center
+                      justify-between
+                      gap-3
+                    "
+                  >
+                    <div>
+                      <p className="
+                        text-[10px]
+                        uppercase
+                        tracking-wider
+                        font-bold
+                        text-gray-500
+                      ">
+                        Selected stay
+                      </p>
+
+                      <p className="
+                        text-sm
+                        font-bold
+                        text-gray-900
+                        mt-0.5
+                      ">
+                        {
+                          DURATION_OPTIONS.find(
+                            (option) => option.value === rentalType
+                          )?.label
+                        }
+                      </p>
+                    </div>
+
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setStep(0);
+                        setError("");
+                      }}
+                      className="
+                        text-xs
+                        font-semibold
+                        text-[#7A1B0F]
+                        hover:underline
+                      "
+                    >
+                      Change
+                    </button>
+                  </div>
+
+                  {/* DATE SELECTION */}
+
+                  <div className="
+                    grid
+                    grid-cols-1
+                    sm:grid-cols-2
+                    gap-4
+                  ">
+
+                    {/* MOVE IN */}
+
+                    <div>
+                      <label
+                        htmlFor="moveIn"
+                        className="
+                          block
+                          text-xs
+                          font-bold
+                          text-gray-800
+                          mb-1.5
+                        "
+                      >
+                        Move-in date
+                      </label>
+
+                      <div className="relative">
+                        <span className="
+                          absolute
+                          left-3
+                          top-1/2
+                          -translate-y-1/2
+                          text-sm
+                          pointer-events-none
+                        ">
+                          📅
+                        </span>
+
+                        <input
+                          id="moveIn"
+                          type="date"
+                          min={today}
+                          value={moveInDate}
+                          onChange={(e) => {
+                            setMoveInDate(e.target.value);
+                            setMoveOutDate("");
+                            setError("");
+                          }}
+                          className="
+                            w-full
+                            h-11
+                            pl-10
+                            pr-3
+                            border
+                            border-gray-200
+                            rounded-lg
+                            bg-white
+                            text-gray-900
+                            font-medium
+                            text-sm
+                            cursor-pointer
+
+                            focus:outline-none
+                            focus:border-[#7A1B0F]
+                            focus:ring-2
+                            focus:ring-[#7A1B0F]/10
+
+                            hover:border-gray-300
+                            transition
+                          "
+                        />
+                      </div>
+
+                      <p className="
+                        mt-1.5
+                        text-[11px]
+                        text-gray-400
+                      ">
+                        When you will arrive
+                      </p>
+
+                      {moveInDate && (
+                        <div className="
+                          mt-1.5
+                          text-xs
+                          font-semibold
+                          text-[#7A1B0F]
+                        ">
+                          {formatReadableDate(moveInDate)}
                         </div>
                       )}
-
-                    {/* ═════════════════════════
-                        HELPER TEXT
-                    ═════════════════════════ */}
-
-                    <div className="
-                      mt-5
-                      text-xs
-                      text-gray-500
-                    ">
-                      {rule.helperText}
                     </div>
 
-                    {/* ERROR */}
+                    {/* MOVE OUT */}
 
-                    {error && (
-                      <div className="
-                        mt-4
-                        flex
-                        items-start
-                        gap-2
-                        p-3
-                        bg-red-50
-                        border
-                        border-red-200
-                        rounded-xl
-                        text-sm
-                        text-red-700
-                      ">
-                        <span>⚠</span>
-                        <span>{error}</span>
-                      </div>
-                    )}
-
-                    {/* ═════════════════════════
-                        ACTION BUTTONS
-                    ═════════════════════════ */}
-
-                    <div className="
-                      flex
-                      gap-3
-                      mt-7
-                      pt-5
-                      border-t
-                      border-gray-100
-                    ">
-                      <button
-                        type="button"
-                        onClick={() => {
-                          setStep(0);
-                          setError("");
-                        }}
+                    <div>
+                      <label
+                        htmlFor="moveOut"
                         className="
-                          px-6
-                          h-12
-                          rounded-xl
-                          border-2
-                          border-gray-200
-                          text-gray-700
-                          font-semibold
-                          hover:bg-gray-50
-                          hover:border-gray-300
-                          transition
-                        "
-                      >
-                        ← Back
-                      </button>
-
-                      <button
-                        type="button"
-                        onClick={submit}
-                        className="
-                          flex-1
-                          h-12
-                          rounded-xl
-                          bg-[#7A1B0F]
-                          hover:bg-[#64160C]
-                          text-white
+                          block
+                          text-xs
                           font-bold
-                          transition
-                          shadow-sm
-                          hover:shadow-md
+                          text-gray-800
+                          mb-1.5
                         "
                       >
-                        Show me listings →
-                      </button>
+                        Move-out date
+                      </label>
+
+                      <div className="relative">
+                        <span className="
+                          absolute
+                          left-3
+                          top-1/2
+                          -translate-y-1/2
+                          text-sm
+                          pointer-events-none
+                        ">
+                          📅
+                        </span>
+
+                        <input
+                          id="moveOut"
+                          type="date"
+                          min={moveOutBounds.min}
+                          max={moveOutBounds.max}
+                          value={moveOutDate}
+                          disabled={!moveInDate}
+                          onChange={(e) => {
+                            setMoveOutDate(e.target.value);
+                            setError("");
+                          }}
+                          className="
+                            w-full
+                            h-11
+                            pl-10
+                            pr-3
+                            border
+                            border-gray-200
+                            rounded-lg
+                            bg-white
+                            text-gray-900
+                            font-medium
+                            text-sm
+                            cursor-pointer
+
+                            focus:outline-none
+                            focus:border-[#7A1B0F]
+                            focus:ring-2
+                            focus:ring-[#7A1B0F]/10
+
+                            hover:border-gray-300
+
+                            disabled:bg-gray-100
+                            disabled:text-gray-400
+                            disabled:cursor-not-allowed
+
+                            transition
+                          "
+                        />
+                      </div>
+
+                      {!moveInDate ? (
+                        <p className="
+                          mt-1.5
+                          text-[11px]
+                          text-gray-400
+                        ">
+                          Select move-in first
+                        </p>
+                      ) : (
+                        <p className="
+                          mt-1.5
+                          text-[11px]
+                          text-gray-400
+                        ">
+                          When you will leave
+                        </p>
+                      )}
+
+                      {moveOutDate && (
+                        <div className="
+                          mt-1.5
+                          text-xs
+                          font-semibold
+                          text-[#7A1B0F]
+                        ">
+                          {formatReadableDate(moveOutDate)}
+                        </div>
+                      )}
                     </div>
-                  </>
-                )}
+                  </div>
+
+                  {/* AVAILABLE DATE RANGE */}
+
+                  {moveInDate && moveOutBounds.min && (
+                    <div className="
+                      mt-4
+                      px-3
+                      py-2.5
+                      rounded-lg
+                      bg-slate-50
+                      border
+                      border-slate-200
+                    ">
+                      <div className="
+                        flex
+                        items-center
+                        gap-2
+                      ">
+                        <span className="
+                          w-5
+                          h-5
+                          rounded-full
+                          flex
+                          items-center
+                          justify-center
+                          bg-[#7A1B0F]/10
+                          text-[#7A1B0F]
+                          text-[10px]
+                          font-bold
+                          flex-shrink-0
+                        ">
+                          i
+                        </span>
+
+                        <p className="
+                          text-xs
+                          text-gray-600
+                        ">
+                          <span className="
+                            font-semibold
+                            text-gray-800
+                          ">
+                            Allowed stay:
+                          </span>{" "}
+                          {formatReadableDate(moveOutBounds.min)}
+
+                          {moveOutBounds.max && (
+                            <>
+                              {" "}
+                              —{" "}
+                              {formatReadableDate(moveOutBounds.max)}
+                            </>
+                          )}
+                        </p>
+                      </div>
+                    </div>
+                  )}
+
+                  {/* HELPER TEXT */}
+
+                  <div className="
+                    mt-4
+                    text-xs
+                    text-gray-500
+                  ">
+                    {rule.helperText}
+                  </div>
+
+                  {/* ERROR */}
+
+                  {error && (
+                    <div className="
+                      mt-3
+                      flex
+                      items-start
+                      gap-2
+                      p-2.5
+                      bg-red-50
+                      border
+                      border-red-200
+                      rounded-lg
+                      text-xs
+                      text-red-700
+                    ">
+                      <span>⚠</span>
+                      <span>{error}</span>
+                    </div>
+                  )}
+
+                  {/* ACTION BUTTONS */}
+
+                  <div className="
+                    flex
+                    gap-2
+                    mt-5
+                    pt-4
+                    border-t
+                    border-gray-100
+                  ">
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setStep(0);
+                        setError("");
+                      }}
+                      className="
+                        px-4
+                        h-10
+                        rounded-lg
+                        border
+                        border-gray-200
+                        text-gray-700
+                        text-xs
+                        font-semibold
+                        hover:bg-gray-50
+                        hover:border-gray-300
+                        transition
+                      "
+                    >
+                      ← Back
+                    </button>
+
+                    <button
+                      type="button"
+                      onClick={submit}
+                      className="
+                        flex-1
+                        h-10
+                        rounded-lg
+                        bg-[#7A1B0F]
+                        hover:bg-[#64160C]
+                        text-white
+                        text-xs
+                        font-bold
+                        transition
+                        shadow-sm
+                        hover:shadow-md
+                      "
+                    >
+                      Show me listings →
+                    </button>
+                  </div>
+                </>
+              )}
             </div>
           </div>
         </div>

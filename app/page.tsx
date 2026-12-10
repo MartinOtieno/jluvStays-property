@@ -145,11 +145,6 @@ async function getStats(): Promise<Stats> {
       fetch(base + "/api/units", { cache: "no-store" }),
       fetch(base + "/api/rooms", { cache: "no-store" }),
       fetch(base + "/api/bookings", { cache: "no-store" }),
-      // "Happy Tenants" should count actual tenants specifically — not
-      // every account (admins/staff/guests included) — and this needs to
-      // be a public-safe request since the homepage has no admin session.
-      // GET /api/users requires admin auth and would 403 here, so this
-      // uses the dedicated public count endpoint instead.
       fetch(base + "/api/users/count?role=tenant", { cache: "no-store" }),
     ]);
 
@@ -175,10 +170,30 @@ async function getStats(): Promise<Stats> {
   }
 }
 
-// Pulls the WhatsApp number straight from PropertySettings — the same
-// record the Footer and Contact page already read from — so the floating
-// button always reflects whatever's saved in the admin Property Settings
-// page rather than a hardcoded number.
+const COMMITMENTS = [
+  { number: "01", title: "Welcoming, not temporary", text: "A home that feels lived in and cared for, however long you stay." },
+  { number: "02", title: "Needs met before you ask", text: "We anticipate what a new arrival needs and have it nready." },
+  { number: "03", title: "Space for focus and rest", text: "Rooms designed to support study, work, rest and inspiration." },
+  { number: "04", title: "Present and responsive", text: "Hosts who are genuinely invested in your wellbeing." },
+];
+
+const PHOTOS = [
+  { src: "/uploads/bathroom1.jpeg",  alt: "Furnished living area at 6142 S Rhodes Ave" },
+  { src: "/uploads/environ3.jpeg", alt: "Kitchen with island and stainless steel appliances" },
+  { src: "/uploads/kitchen1.jpeg", alt: "Sunroom at 6142 S Rhodes Ave" },
+];
+
+const FEATURES = [
+  "Fully furnished",
+  "Spacious living area",
+  "Stainless steel appliances",
+  "Keyless entry",
+  "In-unit washer and dryer",
+  "Kitchen island",
+  "Productive sunrooms",
+  "Security features",
+];
+
 async function getWhatsappNumber(): Promise<string> {
   try {
     const base = process.env.NEXTAUTH_URL || "http://localhost:3000";
@@ -222,197 +237,181 @@ export default async function HomePage() {
   ]);
 
   return (
-    <div className="min-h-screen bg-white">
+  <div className="min-h-screen bg-white">
       <Navbar />
 
-      {/* ── Hero ── */}
-      <section className="relative h-[90vh] flex items-center justify-center">
-        <Image
-          src="https://images.unsplash.com/photo-1560448204-e02f11c3d0e2?w=1600"
-          alt="Chicago Apartment Building"
-          fill
-          priority
-          sizes="100vw"
-          className="object-cover"
-        />
-        <div className="absolute inset-0 bg-gradient-to-r  to-black/50" />
-        <div className="relative z-10 text-center px-3 max-w-4xl mx-auto">
-          <span className="inline-block px-4 py-1.5 bg-[#7A1B0F]/20 border border-[#7A1B0F]/30 text-[#7A1B0F] text-sm rounded-full mb-6">
-            🏠 Rooms Available in Chicago
-          </span>
-          <h1 className="text-5xl md:text-6xl font-bold text-white mb-6 leading-tight">
-            Find Your Perfect
-            <span className="text-[#7A1B0F]"> Room in Chicago</span>
+  {/* ── Hero ── */}
+    <section className="relative h-[90vh] flex items-center">
+      <Image
+        src="https://images.unsplash.com/photo-1560448204-e02f11c3d0e2?w=1600"
+        alt="Chicago Apartment Building"
+        fill
+        priority
+        sizes="100vw"
+        className="object-cover"
+      />
+      <div className="absolute inset-0 bg-gradient-to-r from-[#1F3A34]/80 via-[#1F3A34]/50 to-transparent" />
+
+      <div className="relative z-10 w-full max-w-7xl mx-auto px-6 md:px-12">
+        <div className="max-w-xl text-left">
+          <h2 className="font-sans text-[#D4BF9B] font-bold tracking-[0.08em] text-sm">
+            FURNISHED STAYS IN HYDE PARK, CHICAGO
+          </h2>
+          <h1 className="font-serif text-5xl md:text-6xl font-normal text-white mb-6 leading-tight tracking-[-0.01em]">
+            We host, not just rent.
           </h1>
-          <p className="text-gray-300 text-xl mb-8 max-w-2xl mx-auto">
-            Long term, mid term, or just a few nights — starting from{" "}
-            <span className="text-white font-semibold">$45/night</span>.
-            Secure, comfortable, and conveniently located.
+          <p className="font-sans text-gray-300 text-xl mb-8">
+            Move-in-ready rooms for students, scholars and working professionals. Arrive with your suitcase and focus on why you came.
           </p>
-          <div className="flex flex-col sm:flex-row gap-4 justify-center">
+          <div className="flex flex-col sm:flex-row sm:flex-wrap gap-3 [&>*]:whitespace-nowrap [&>*]:shrink-0">
             <Link
               href="/listings"
-              className="px-8 py-4 bg-[#7A1B0F] hover:opacity-90 text-white font-semibold rounded-xl text-lg transition duration-200 shadow-lg"
+              className="px-2 py-2.5 bg-[#B5532C] hover:opacity-90 text-white font-medium rounded-full text-sm transition duration-200 shadow-lg text-center"
             >
               Browse Rooms/Units
             </Link>
+
             <RoomFinderModal />
+
+            <Link
+              href="/about"
+              className="px-5 py-2.5 border border-white/60 text-white font-medium rounded-full text-sm hover:bg-white/10 transition duration-200 text-center"
+            >
+              Our Story
+            </Link>
+
           </div>
         </div>
-      </section>
+        <p className="font-sans text-white text-sm my-8">Live Well, Stay Inspired.</p>
+      </div>
+    </section>
 
-      {/* ── Stats Bar from DB ── */}
-      <section className="bg-[#7A1B0F] py-8">
-        <div className="max-w-7xl mx-auto px-4 grid grid-cols-2 md:grid-cols-4 gap-6 text-center">
-          {[
-            {
-              value: stats.availableListings > 0 ? stats.availableListings + "+" : "20+",
-              label: "Available Listings",
-            },
-            {
-              value: stats.totalUsers > 0 ? stats.totalUsers + "+" : "100+",
-              label: "Happy Tenants",
-            },
-            {
-              value: "5★",
-              label: "Average Rating",
-            },
-            {
-              value: "24/7",
-              label: "Support & Help",
-            },
-          ].map((stat) => (
-            <div key={stat.label}>
-              <p className="text-3xl font-bold text-white">{stat.value}</p>
-              <p className="text-white/80 text-sm mt-1">{stat.label}</p>
-            </div>
-          ))}
-        </div>
-      </section>
+      {/* ── our promise ── */}
+      <section className="bg-[#1F3A34] py-16 md:py-20 px-6">
+        <div className="max-w-3xl mx-auto text-center">
+          <p className="text-sm font-bold uppercase tracking-[0.2em] text-[#D4BF9B] mb-4">
+            Our Promise
+          </p>
 
-      {/* ── Featured Listings from DB ── */}
-      <section className="py-20 px-4 max-w-7xl mx-auto">
-        <div className="text-center mb-12">
-          <h2 className="text-4xl font-bold text-gray-900 mb-4">Featured Listings</h2>
-          <p className="text-gray-500 text-lg max-w-xl mx-auto">
-            Handpicked long term, mid term, and short term listings at 6142 S Rhodes
-            Ave, Chicago, IL.
+          <h2 className="font-serif text-xl md:text-4xl leading-tight tracking-[-0.01em] text-[#FAF5EC] mb-4">
+            Housing is more than a transaction. It
+            <br className="hidden md:block" />
+            is an experience.
+          </h2>
+          <p className="font-sans text-base md:text-lg leading-relaxed text-[#FFFFFF] text-pretty max-w-2xl mx-8">
+            Coming to view a place should feel exciting, not overwhelming. We remove the
+            stress of the transition with fully furnished homes designed for comfort,
+            safety and ease from day one, so you can focus on learning, working and
+            becoming who you came here to be.
           </p>
         </div>
-
-        {featuredListings.length === 0 ? (
-          <div className="text-center py-12 bg-gray-50 rounded-2xl">
-            <p className="text-5xl mb-4">🏠</p>
-            <p className="text-gray-500">No listings available right now. Check back soon!</p>
-            <Link
-              href="/listings"
-              className="inline-block mt-4 px-6 py-2.5 bg-[#7A1B0F] text-white rounded-xl hover:opacity-90 transition"
-            >
-              Browse All Listings
-            </Link>
-          </div>
-        ) : (
-          <div className="grid grid-cols-1 md:grid-cols-3 gap-8">
-            {featuredListings.map((listing) => (
-              <Link
-                key={listing._id}
-                href={listing.href}
-                className="bg-white rounded-2xl shadow-md hover:shadow-xl transition duration-300 overflow-hidden border border-gray-100 group"
-              >
-                {/* Image */}
-                <div className="relative h-52 overflow-hidden">
-                  <Image
-                    src={getListingImage(listing)}
-                    alt={listing.name || "Listing photo"}
-                    fill
-                    sizes="(max-width: 768px) 100vw, 33vw"
-                    className="object-cover group-hover:scale-105 transition duration-500"
-                  />
-                  <span className="absolute top-3 left-3 px-3 py-1 bg-[#7A1B0F] text-white text-xs font-semibold rounded-full">
-                    {RENTAL_TYPE_LABEL[listing.rentalType]}
-                  </span>
-                  <span
-                    className={
-                      "absolute top-3 right-3 px-3 py-1 text-xs font-semibold rounded-full " +
-                      (listing.isAvailable ? "bg-green-500 text-white" : "bg-red-500 text-white")
-                    }
-                  >
-                    {listing.isAvailable ? "Available" : "Occupied"}
-                  </span>
-                </div>
-
-                {/* Info */}
-                <div className="p-6">
-                  <h3 className="text-xl font-bold text-gray-900 mb-1 group-hover:text-[#7A1B0F] transition">
-                    {listing.name}
-                  </h3>
-                  <p className="text-[#7A1B0F] font-semibold text-lg mb-1">
-                    ${listing.price.toLocaleString()}
-                    <span className="text-gray-400 text-sm font-normal">
-                      /{listing.priceUnit}
-                    </span>
-                  </p>
-                  <p className="text-gray-400 text-xs mb-4">
-                    {listing.furnished ? "Furnished" : "Unfurnished — bring your own furniture"}
-                  </p>
-
-                  {listing.amenities.length > 0 && (
-                    <ul className="space-y-1 mb-6">
-                      {listing.amenities.slice(0, 3).map((amenity) => (
-                        <li key={amenity} className="flex items-center gap-2 text-sm text-gray-600">
-                          <span className="text-[#7A1B0F]">✓</span>
-                          {amenity}
-                        </li>
-                      ))}
-                    </ul>
-                  )}
-
-                  <div className="block text-center py-2.5 px-4 bg-[#7A1B0F] group-hover:opacity-90 text-white font-medium rounded-xl transition duration-200">
-                    View Details
-                  </div>
-                </div>
-              </Link>
-            ))}
-          </div>
-        )}
-
-        <div className="text-center mt-12">
-          <Link
-            href="/listings"
-            className="inline-block px-8 py-3 border-2 border-[#7A1B0F] text-[#7A1B0F] hover:bg-[#7A1B0F] hover:text-white font-semibold rounded-xl transition duration-200"
-          >
-            View All Listings
-          </Link>
-        </div>
       </section>
 
-      {/* ── How It Works ── */}
-      <section className="bg-gray-50 py-20 px-4">
-        <div className="max-w-7xl mx-auto">
-          <div className="text-center mb-12">
-            <h2 className="text-4xl font-bold text-gray-900 mb-4">How It Works</h2>
-            <p className="text-gray-500 text-lg">
-              Getting your perfect room is just three simple steps away.
+      {/* ── our commitments ── */}
+      <section className="bg-[#FAF5EC] py-16 md:py-24 px-6">
+        <div className="max-w-6xl mx-auto">
+
+          {/* Header */}
+          <div className="mb-12 md:mb-16">
+            <h2 className="font-serif font-normal text-3xl md:text-4xl leading-tight tracking-[-0.01em] text-[#1F3A34] mb-4">
+              What hosting means to us
+            </h2>
+            <p className="text-base md:text-lg text-[#1F3A34]">
+              Four commitments we make to every guest.
             </p>
           </div>
-          <div className="grid grid-cols-1 md:grid-cols-3 gap-8">
-            {steps.map((item, index) => (
-              <div key={item.step} className="relative text-center">
-                {index < steps.length - 1 && (
-                  <div className="hidden md:block absolute top-8 left-1/2 w-full h-0.5 bg-[#7A1B0F]/40 z-0" />
-                )}
-                <div className="relative z-10">
-                  <div className="w-16 h-16 bg-[#7A1B0F] text-white rounded-2xl flex items-center justify-center text-xl font-bold mx-auto mb-6 shadow-lg">
-                    {item.step}
-                  </div>
-                  <h3 className="text-xl font-bold text-gray-900 mb-3">{item.title}</h3>
-                  <p className="text-gray-500 leading-relaxed">{item.description}</p>
+
+          {/* Cards */}
+          <div className="grid gap-6 sm:grid-cols-2 lg:grid-cols-4">
+            {COMMITMENTS.map(item => (
+              <div
+                key={item.number}
+                className="bg-white rounded-2xl  p-6 md:p-8 shadow-sm hover:shadow-md hover:-translate-y-1 transition duration-200"
+              >
+                <div className="w-11 h-11 rounded-full  text-[#B5532C] font-serif font-bold text-2xl flex items-center justify-center mb-6">
+                  {item.number}
                 </div>
+                <h3 className="text-lg font-semibold font-serif  mb-2">
+                  {item.title}
+                </h3>
+                <p className="text-sm leading-relaxed font-sans">
+                  {item.text}
+                </p>
               </div>
             ))}
           </div>
         </div>
       </section>
+
+      {/* ── our first home ── */}
+    <section className="bg-[#F0E6D3]">
+      <div className="max-w-7xl mx-auto px-6 py-16 md:py-24 flex flex-col lg:flex-row items-center gap-10 lg:gap-16">
+
+        <div className="w-full lg:w-1/2">
+          <div className="grid grid-cols-2 grid-rows-2 gap-4 h-[420px] md:h-[560px]">
+            {PHOTOS.map((photo, i) => (
+              <div
+                key={photo.src}
+                className={`relative overflow-hidden rounded-2xl shadow-md ${
+                  i === 0 ? "row-span-2" : ""
+                }`}
+              >
+                <Image
+                  src={photo.src}
+                  alt={photo.alt}
+                  fill
+                  sizes="(min-width: 1024px) 25vw, 50vw"
+                  className="object-cover"
+                />
+              </div>
+            ))}
+          </div>
+        </div>
+
+        <div className=" w-full lg:w-1/2">
+          <p className="text-sm font-sans font-bold uppercase tracking-[0.2em] text-[#B5532C] mb-4">
+            Our first home
+          </p>
+
+          <h2 className="font-serif font-normal text-3xl md:text-5xl leading-tight tracking-[-0.01em] text-[#1F3A34] mb-5">
+            6142 S Rhodes Ave
+          </h2>
+
+          <p className="text-base md:text-lg leading-relaxed text-[#1F2D2A] mb-8 max-w-xl">
+            A newly renovated four-unit residence, a five-minute walk from the
+            University of Chicago campus and Jewel-Osco. A peaceful place to return
+            to at the end of the day.
+          </p>
+
+          <ul className="grid grid-cols-1 sm:grid-cols-2 gap-x-6 gap-y-3 mb-10">
+            {FEATURES.map(feature => (
+              <li key={feature} className="flex items-center gap-3 text-[#1F3A34]">
+                <span className="flex h-6 w-6 shrink-0 items-center justify-center rounded-full bg-[#1F3A34]/10">
+                  <svg
+                    className="h-3.5 w-3.5 text-[#1F3A34]"
+                    fill="none"
+                    stroke="currentColor"
+                    strokeWidth="3"
+                    viewBox="0 0 24 24"
+                    aria-hidden="true"
+                  >
+                    <path strokeLinecap="round" strokeLinejoin="round" d="M5 13l4 4L19 7" />
+                  </svg>
+                </span>
+                <span className="text-sm md:text-base">{feature}</span>
+              </li>
+            ))}
+          </ul>
+
+          <Link
+            href="/listings"
+            className="inline-block px-6 py-3 bg-[#1F3A34] hover:opacity-90 text-white text-sm font-medium rounded-full transition duration-200 shadow-lg whitespace-nowrap"
+          >
+            See Available Units
+          </Link>
+        </div>
+      </div>
+    </section>
 
       {/* ── CTA ── */}
       <section className="py-20 px-4 bg-[#7A1B0F]">

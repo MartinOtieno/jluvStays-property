@@ -4,7 +4,7 @@ import Link from "next/link";
 import { useSession, signOut } from "next-auth/react";
 import { useState, useRef, useEffect, useCallback } from "react";
 import Image from "next/image";
-import { useRouter } from "next/navigation";
+import { useRouter, usePathname } from "next/navigation";
 
 // ─── Types ────────────────────────────────────────────────────────────────────
 
@@ -21,9 +21,7 @@ interface Notification {
 // ─── Nav links (single source of truth for desktop + mobile) ─────────────────
 
 const NAV_LINKS = [
-  { href: "/", label: "Home" },
   { href: "/listings", label: "Listings" },
-  { href: "/gallery", label: "Gallery" },
   { href: "/about", label: "About" },
   { href: "/contact", label: "Contact" },
 ];
@@ -46,9 +44,11 @@ function timeAgo(date: string) {
 export default function Navbar() {
   const { data: session }   = useSession();
   const router              = useRouter();
+  const pathname            = usePathname();
   const [menuOpen,     setMenuOpen]     = useState(false);
   const [dropdownOpen, setDropdownOpen] = useState(false);
   const [bellOpen,     setBellOpen]     = useState(false);
+  const [scrolled,     setScrolled]     = useState(false);
   const [notifications, setNotifications] = useState<Notification[]>([]);
   const [unreadCount,   setUnreadCount]   = useState(0);
   const [notifLoading,  setNotifLoading]  = useState(false);
@@ -59,6 +59,27 @@ export default function Navbar() {
   const userId = (session?.user as { id?: string })?.id;
   const photo  = (session?.user as { photo?: string })?.photo ?? "";
   const name   = session?.user?.name ?? "";
+
+  // On the home page the navbar floats over the hero with white text.
+  //   - top of page:  fully transparent
+  //   - after scroll: translucent green with blur (text stays white)
+  // On every other page, or when the mobile menu is open, it is solid white with dark text.
+  const isHome    = pathname === "/";
+  const lightText = isHome && !menuOpen;
+
+  const navBg = !lightText
+    ? "bg-white shadow-sm"
+    : scrolled
+    ? "bg-[#4A5A55]/60 backdrop-blur-md shadow-sm"
+    : "bg-transparent";
+
+  // ── Track scroll position ─────────────────────────────────────────────────
+  useEffect(() => {
+    const onScroll = () => setScrolled(window.scrollY > 20);
+    onScroll();
+    window.addEventListener("scroll", onScroll, { passive: true });
+    return () => window.removeEventListener("scroll", onScroll);
+  }, []);
 
   // ── Close dropdowns on outside click ──────────────────────────────────────
   useEffect(() => {
@@ -143,213 +164,263 @@ export default function Navbar() {
   ];
 
   return (
-    <nav className="bg-white shadow-sm sticky top-0 z-50">
+    <nav
+      className={`${
+        isHome ? "fixed inset-x-0" : "sticky"
+      } top-0 z-50 transition-colors duration-300 ${navBg}`}
+    >
       <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
         <div className="flex justify-between items-center h-16">
 
           {/* Logo */}
           <Link href="/" className="flex items-center gap-2">
-            <span className="text-xl font-bold text-gray-900">
-              Jluv<span className="text-[#7A1B0F]">Stays</span>
+            <span
+              className={`font-serif text-xl font-semibold transition-colors ${
+                lightText ? "text-white" : "text-gray-900"
+              }`}
+            >
+              Jluv Stays
             </span>
           </Link>
 
-          {/* Desktop Nav Links */}
+          {/* Desktop: nav links + auth, grouped on the right */}
           <div className="hidden md:flex items-center gap-8">
-            {NAV_LINKS.map(link => (
-              <Link
-                key={link.href}
-                href={link.href}
-                className="text-gray-600 hover:text-[#7A1B0F] font-medium transition"
-              >
-                {link.label}
-              </Link>
-            ))}
-          </div>
 
-          {/* Desktop Auth */}
-          <div className="hidden md:flex items-center gap-2">
-            {session ? (
-              <div className="flex items-center gap-2">
+            {/* Nav links */}
+            <div className="flex items-center gap-8">
+              {NAV_LINKS.map(link => (
+                <Link
+                  key={link.href}
+                  href={link.href}
+                  className={`font-medium transition ${
+                    lightText
+                      ? "text-white/90 hover:text-white"
+                      : "text-gray-600 hover:text-[#7A1B0F]"
+                  }`}
+                >
+                  {link.label}
+                </Link>
+              ))}
+            </div>
 
-                {/* ── Notification Bell ── */}
-                <div className="relative" ref={bellRef}>
-                  <button
-                    onClick={() => { setBellOpen(v => !v); setDropdownOpen(false); }}
-                    className="relative px-3 h-9 flex items-center justify-center rounded-full text-gray-500 hover:text-[#7A1B0F] hover:bg-[#7A1B0F]/10 transition text-sm font-medium"
-                    aria-label="Notifications"
-                  >
-                    Notifications
-                    {unreadCount > 0 && (
-                      <span className="absolute -top-0.5 -right-0.5 min-w-[18px] h-[18px] bg-red-500 text-white text-[10px] font-bold rounded-full flex items-center justify-center px-1 leading-none">
-                        {unreadCount > 99 ? "99+" : unreadCount}
-                      </span>
-                    )}
-                  </button>
+            {/* Auth */}
+            <div className="flex items-center gap-2">
+              {session ? (
+                <div className="flex items-center gap-2">
 
-                  {/* Bell dropdown */}
-                  {bellOpen && (
-                    <div className="absolute right-0 mt-2 w-80 bg-white rounded-2xl shadow-xl border border-gray-100 overflow-hidden z-50">
+                  {/* ── Notification Bell ── */}
+                  <div className="relative" ref={bellRef}>
+                    <button
+                      onClick={() => { setBellOpen(v => !v); setDropdownOpen(false); }}
+                      className={`relative px-3 h-9 flex items-center justify-center rounded-full transition text-sm font-medium ${
+                        lightText
+                          ? "text-white/90 hover:text-white hover:bg-white/10"
+                          : "text-gray-500 hover:text-[#7A1B0F] hover:bg-[#7A1B0F]/10"
+                      }`}
+                      aria-label="Notifications"
+                    >
+                      Notifications
+                      {unreadCount > 0 && (
+                        <span className="absolute -top-0.5 -right-0.5 min-w-[18px] h-[18px] bg-red-500 text-white text-[10px] font-semibold rounded-full flex items-center justify-center px-1 leading-none">
+                          {unreadCount > 99 ? "99+" : unreadCount}
+                        </span>
+                      )}
+                    </button>
 
-                      {/* Header */}
-                      <div className="px-4 py-3 border-b border-gray-100 flex items-center justify-between">
-                        <div>
-                          <h3 className="font-semibold text-gray-800 text-sm">Notifications</h3>
+                    {/* Bell dropdown */}
+                    {bellOpen && (
+                      <div className="absolute right-0 mt-2 w-80 bg-white rounded-2xl shadow-xl border border-gray-100 overflow-hidden z-50">
+
+                        {/* Header */}
+                        <div className="px-4 py-3 border-b border-gray-100 flex items-center justify-between">
+                          <div>
+                            <h3 className="font-semibold text-gray-800 text-sm">Notifications</h3>
+                            {unreadCount > 0 && (
+                              <p className="text-xs text-gray-400">{unreadCount} unread</p>
+                            )}
+                          </div>
                           {unreadCount > 0 && (
-                            <p className="text-xs text-gray-400">{unreadCount} unread</p>
+                            <button
+                              onClick={markAllRead}
+                              className="text-xs text-[#7A1B0F] hover:opacity-80 font-medium"
+                            >
+                              Mark all read
+                            </button>
                           )}
                         </div>
-                        {unreadCount > 0 && (
-                          <button
-                            onClick={markAllRead}
-                            className="text-xs text-[#7A1B0F] hover:opacity-80 font-medium"
-                          >
-                            Mark all read
-                          </button>
-                        )}
-                      </div>
 
-                      {/* List */}
-                      <div className="max-h-80 overflow-y-auto divide-y divide-gray-50">
-                        {notifLoading ? (
-                          <div className="flex justify-center py-8">
-                            <div className="w-5 h-5 border-2 border-[#7A1B0F] border-t-transparent rounded-full animate-spin" />
-                          </div>
-                        ) : notifications.length === 0 ? (
-                          <div className="py-10 text-center">
-                            <p className="text-gray-400 text-sm">No notifications yet.</p>
-                          </div>
-                        ) : (
-                          notifications.map(n => (
-                            <div
-                              key={n._id}
-                              onClick={() => markRead(n)}
-                              className={`flex gap-3 px-4 py-3.5 cursor-pointer hover:bg-gray-50 transition group relative ${
-                                !n.isRead ? "bg-[#7A1B0F]/10" : ""
-                              }`}
-                            >
-                              {/* Content */}
-                              <div className="flex-1 min-w-0">
-                                <p className={`text-sm leading-snug ${!n.isRead ? "font-semibold text-gray-800" : "font-medium text-gray-700"}`}>
-                                  {n.title}
-                                </p>
-                                <p className="text-xs text-gray-500 mt-0.5 line-clamp-2">
-                                  {n.message}
-                                </p>
-                                <p className="text-[11px] text-gray-400 mt-1">
-                                  {timeAgo(n.createdAt)}
-                                </p>
-                              </div>
-
-                              {/* Unread dot */}
-                              {!n.isRead && (
-                                <div className="w-2 h-2 rounded-full bg-[#7A1B0F] flex-shrink-0 mt-1.5" />
-                              )}
-
-                              {/* Delete button */}
-                              <button
-                                onClick={e => deleteNotif(e, n._id)}
-                                className="absolute top-2 right-2 opacity-0 group-hover:opacity-100 text-gray-300 hover:text-red-400 transition px-1.5 py-0.5 rounded text-xs"
-                                aria-label="Delete notification"
-                              >
-                                Remove
-                              </button>
+                        {/* List */}
+                        <div className="max-h-80 overflow-y-auto divide-y divide-gray-50">
+                          {notifLoading ? (
+                            <div className="flex justify-center py-8">
+                              <div className="w-5 h-5 border-2 border-[#7A1B0F] border-t-transparent rounded-full animate-spin" />
                             </div>
-                          ))
-                        )}
-                      </div>
+                          ) : notifications.length === 0 ? (
+                            <div className="py-10 text-center">
+                              <p className="text-gray-400 text-sm">No notifications yet.</p>
+                            </div>
+                          ) : (
+                            notifications.map(n => (
+                              <div
+                                key={n._id}
+                                onClick={() => markRead(n)}
+                                className={`flex gap-3 px-4 py-3.5 cursor-pointer hover:bg-gray-50 transition group relative ${
+                                  !n.isRead ? "bg-[#7A1B0F]/10" : ""
+                                }`}
+                              >
+                                {/* Content */}
+                                <div className="flex-1 min-w-0">
+                                  <p className={`text-sm leading-snug ${!n.isRead ? "font-semibold text-gray-800" : "font-medium text-gray-700"}`}>
+                                    {n.title}
+                                  </p>
+                                  <p className="text-xs text-gray-500 mt-0.5 line-clamp-2">
+                                    {n.message}
+                                  </p>
+                                  <p className="text-[11px] text-gray-400 mt-1">
+                                    {timeAgo(n.createdAt)}
+                                  </p>
+                                </div>
 
-                      {/* Footer */}
-                      {notifications.length > 0 && (
-                        <div className="border-t border-gray-100 px-4 py-2.5 text-center">
-                          <Link
-                            href="/notifications"
-                            onClick={() => setBellOpen(false)}
-                            className="text-xs text-[#7A1B0F] hover:opacity-80 font-medium"
-                          >
-                            View all notifications →
-                          </Link>
+                                {/* Unread dot */}
+                                {!n.isRead && (
+                                  <div className="w-2 h-2 rounded-full bg-[#7A1B0F] flex-shrink-0 mt-1.5" />
+                                )}
+
+                                {/* Delete button */}
+                                <button
+                                  onClick={e => deleteNotif(e, n._id)}
+                                  className="absolute top-2 right-2 opacity-0 group-hover:opacity-100 text-gray-300 hover:text-red-400 transition px-1.5 py-0.5 rounded text-xs"
+                                  aria-label="Delete notification"
+                                >
+                                  Remove
+                                </button>
+                              </div>
+                            ))
+                          )}
                         </div>
-                      )}
-                    </div>
-                  )}
-                </div>
 
-                {/* ── Avatar + Dropdown ── */}
-                <div className="relative" ref={dropdownRef}>
-                  <button
-                    onClick={() => { setDropdownOpen(v => !v); setBellOpen(false); }}
-                    className="flex items-center gap-2.5 pl-2 pr-3 py-1.5 rounded-full border border-gray-200 hover:border-[#7A1B0F] hover:shadow-sm transition-all duration-150 bg-white"
-                  >
-                    {photo ? (
-                      <Image src={photo} alt={name} width={32} height={32} className="w-8 h-8 rounded-full object-cover ring-2 ring-[#7A1B0F]/30" />
-                    ) : (
-                      <div className="w-8 h-8 rounded-full bg-[#7A1B0F] flex items-center justify-center text-white text-sm font-bold ring-2 ring-[#7A1B0F]/30">
-                        {name.charAt(0).toUpperCase()}
+                        {/* Footer */}
+                        {notifications.length > 0 && (
+                          <div className="border-t border-gray-100 px-4 py-2.5 text-center">
+                            <Link
+                              href="/notifications"
+                              onClick={() => setBellOpen(false)}
+                              className="text-xs text-[#7A1B0F] hover:opacity-80 font-medium"
+                            >
+                              View all notifications →
+                            </Link>
+                          </div>
+                        )}
                       </div>
                     )}
-                    <span className="text-sm font-medium text-gray-700 max-w-[100px] truncate">
-                      {name.split(" ")[0]}
-                    </span>
-                  </button>
+                  </div>
 
-                  {/* Avatar dropdown */}
-                  {dropdownOpen && (
-                    <div className="absolute right-0 mt-2 w-56 bg-white rounded-2xl shadow-xl border border-gray-100 overflow-hidden z-50">
-                      {/* User info */}
-                      <div className="px-4 py-3.5 bg-gray-50 border-b border-gray-100 flex items-center gap-3">
-                        {photo ? (
-                          <Image src={photo} alt={name} width={36} height={36} className="w-9 h-9 rounded-full object-cover flex-shrink-0" />
-                        ) : (
-                          <div className="w-9 h-9 rounded-full bg-[#7A1B0F] flex items-center justify-center text-white text-sm font-bold flex-shrink-0">
-                            {name.charAt(0).toUpperCase()}
+                  {/* ── Avatar + Dropdown ── */}
+                  <div className="relative" ref={dropdownRef}>
+                    <button
+                      onClick={() => { setDropdownOpen(v => !v); setBellOpen(false); }}
+                      className={`flex items-center gap-2.5 pl-2 pr-3 py-1.5 rounded-full border transition-all duration-150 ${
+                        lightText
+                          ? "border-white/40 bg-white/10 backdrop-blur-sm hover:bg-white/20"
+                          : "border-gray-200 bg-white hover:border-[#7A1B0F] hover:shadow-sm"
+                      }`}
+                    >
+                      {photo ? (
+                        <Image src={photo} alt={name} width={32} height={32} className="w-8 h-8 rounded-full object-cover ring-2 ring-[#7A1B0F]/30" />
+                      ) : (
+                        <div className="w-8 h-8 rounded-full bg-[#7A1B0F] flex items-center justify-center text-white text-sm font-semibold ring-2 ring-[#7A1B0F]/30">
+                          {name.charAt(0).toUpperCase()}
+                        </div>
+                      )}
+                      <span
+                        className={`text-sm font-medium max-w-[100px] truncate ${
+                          lightText ? "text-white" : "text-gray-700"
+                        }`}
+                      >
+                        {name.split(" ")[0]}
+                      </span>
+                    </button>
+
+                    {/* Avatar dropdown */}
+                    {dropdownOpen && (
+                      <div className="absolute right-0 mt-2 w-56 bg-white rounded-2xl shadow-xl border border-gray-100 overflow-hidden z-50">
+                        {/* User info */}
+                        <div className="px-4 py-3.5 bg-gray-50 border-b border-gray-100 flex items-center gap-3">
+                          {photo ? (
+                            <Image src={photo} alt={name} width={36} height={36} className="w-9 h-9 rounded-full object-cover flex-shrink-0" />
+                          ) : (
+                            <div className="w-9 h-9 rounded-full bg-[#7A1B0F] flex items-center justify-center text-white text-sm font-semibold flex-shrink-0">
+                              {name.charAt(0).toUpperCase()}
+                            </div>
+                          )}
+                          <div className="min-w-0">
+                            <p className="text-sm font-semibold text-gray-800 truncate">{name}</p>
+                            <p className="text-xs text-gray-400 truncate">{session.user?.email}</p>
                           </div>
-                        )}
-                        <div className="min-w-0">
-                          <p className="text-sm font-semibold text-gray-800 truncate">{name}</p>
-                          <p className="text-xs text-gray-400 truncate">{session.user?.email}</p>
+                        </div>
+
+                        {/* Menu items */}
+                        <div className="py-1.5">
+                          {DROPDOWN_ITEMS.map(item => (
+                            <Link
+                              key={item.href}
+                              href={item.href}
+                              onClick={() => setDropdownOpen(false)}
+                              className="flex items-center gap-3 px-4 py-2.5 text-sm text-gray-700 hover:bg-[#7A1B0F]/10 hover:text-[#7A1B0F] transition-colors"
+                            >
+                              {item.label}
+                            </Link>
+                          ))}
+                        </div>
+
+                        {/* Sign out */}
+                        <div className="border-t border-gray-100 py-1.5">
+                          <button
+                            onClick={() => signOut({ callbackUrl: "/" })}
+                            className="w-full flex items-center gap-3 px-4 py-2.5 text-sm text-red-500 hover:bg-red-50 transition-colors"
+                          >
+                            Sign Out
+                          </button>
                         </div>
                       </div>
-
-                      {/* Menu items */}
-                      <div className="py-1.5">
-                        {DROPDOWN_ITEMS.map(item => (
-                          <Link
-                            key={item.href}
-                            href={item.href}
-                            onClick={() => setDropdownOpen(false)}
-                            className="flex items-center gap-3 px-4 py-2.5 text-sm text-gray-700 hover:bg-[#7A1B0F]/10 hover:text-[#7A1B0F] transition-colors"
-                          >
-                            {item.label}
-                          </Link>
-                        ))}
-                      </div>
-
-                      {/* Sign out */}
-                      <div className="border-t border-gray-100 py-1.5">
-                        <button
-                          onClick={() => signOut({ callbackUrl: "/" })}
-                          className="w-full flex items-center gap-3 px-4 py-2.5 text-sm text-red-500 hover:bg-red-50 transition-colors"
-                        >
-                          Sign Out
-                        </button>
-                      </div>
-                    </div>
-                  )}
+                    )}
+                  </div>
                 </div>
-              </div>
-            ) : (
-              <>
-                <Link href="/login"    className="px-4 py-2 text-sm text-gray-700 hover:text-[#7A1B0F] font-medium transition">Sign In</Link>
-                <Link href="/register" className="px-4 py-2 text-sm bg-[#7A1B0F] hover:opacity-90 text-white font-medium rounded-lg transition">Create Account</Link>
-              </>
-            )}
+              ) : (
+                <>
+                  <Link
+                    href="/login"
+                    className={`px-4 py-2 text-sm font-medium transition ${
+                      lightText
+                        ? "text-white/90 hover:text-white"
+                        : "text-gray-700 hover:text-[#7A1B0F]"
+                    }`}
+                  >
+                    Sign In
+                  </Link>
+                  <Link
+                    href="/register"
+                    className={`px-4 py-2 text-sm font-medium rounded-full hover:opacity-90 transition ${
+                      lightText
+                        ? "bg-[#FAF5EC] text-[#1F2D2A]"
+                        : "bg-[#7A1B0F] text-white"
+                    }`}
+                  >
+                    Create Account
+                  </Link>
+                </>
+              )}
+            </div>
           </div>
 
           {/* Mobile hamburger */}
           <button
             onClick={() => setMenuOpen(!menuOpen)}
-            className="md:hidden px-3 py-2 rounded-lg text-gray-600 hover:bg-gray-100 text-sm font-medium"
+            className={`md:hidden px-3 py-2 rounded-lg text-sm font-medium ${
+              lightText
+                ? "text-white hover:bg-white/10"
+                : "text-gray-600 hover:bg-gray-100"
+            }`}
             aria-label="Toggle menu"
           >
             {menuOpen ? "Close" : "Menu"}
@@ -358,7 +429,7 @@ export default function Navbar() {
 
         {/* ── Mobile Menu ── */}
         {menuOpen && (
-          <div className="md:hidden py-4 border-t border-gray-100 space-y-1">
+          <div className="md:hidden py-4 border-t border-gray-100 space-y-1 max-h-[calc(100vh-4rem)] overflow-y-auto">
             {NAV_LINKS.map(link => (
               <Link
                 key={link.href}
@@ -377,7 +448,7 @@ export default function Navbar() {
                   {photo ? (
                     <Image src={photo} alt={name} width={40} height={40} className="w-10 h-10 rounded-full object-cover" />
                   ) : (
-                    <div className="w-10 h-10 rounded-full bg-[#7A1B0F] flex items-center justify-center text-white font-bold">
+                    <div className="w-10 h-10 rounded-full bg-[#7A1B0F] flex items-center justify-center text-white font-semibold">
                       {name.charAt(0).toUpperCase()}
                     </div>
                   )}
@@ -390,7 +461,7 @@ export default function Navbar() {
                     <Link
                       href="/notifications"
                       onClick={() => setMenuOpen(false)}
-                      className="ml-auto flex items-center gap-1.5 px-2.5 py-1 bg-red-50 text-red-500 rounded-full text-xs font-bold"
+                      className="ml-auto flex items-center gap-1.5 px-2.5 py-1 bg-red-50 text-red-500 rounded-full text-xs font-semibold"
                     >
                       {unreadCount} new
                     </Link>
@@ -415,7 +486,7 @@ export default function Navbar() {
                 >
                   Notifications
                   {unreadCount > 0 && (
-                    <span className="ml-auto bg-red-500 text-white text-[10px] font-bold rounded-full w-5 h-5 flex items-center justify-center">
+                    <span className="ml-auto bg-red-500 text-white text-[10px] font-semibold rounded-full w-5 h-5 flex items-center justify-center">
                       {unreadCount}
                     </span>
                   )}
