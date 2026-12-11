@@ -62,6 +62,39 @@ const PLACEHOLDER_IMAGES: Record<RentalType, string> = {
   short_term: "https://images.unsplash.com/photo-1631049307264-da0ec9d70304?w=800",
 };
 
+const STAYS = [
+  {
+    title: "Short-term",
+    lines: [
+      "A few nights while you settle in or visit.",
+      "Book online and go straight to move-in.",
+    ],
+    cta: "View short-term stays",
+    href: "/listings?stay=short-term",
+    featured: false,
+  },
+  {
+    title: "Mid-term",
+    lines: [
+      "Our heart: flexible months for semesters, residencies and projects. Schedule a visit first.",
+    ],
+    cta: "View mid-term stays",
+    href: "/listings?stay=mid-term",
+    featured: true,
+  },
+  {
+    title: "Long-term",
+    lines: [
+      "A settled home base for the year ahead.",
+      "Schedule a visit before you commit.",
+    ],
+    cta: "View long-term stays",
+    href: "/listings?stay=long-term",
+    featured: false,
+  },
+];
+
+
 function getListingImage(listing: FeaturedListing): string {
   if (listing.images && listing.images.length > 0 && listing.images[0]) {
     return listing.images[0];
@@ -252,7 +285,7 @@ export default async function HomePage() {
       />
       <div className="absolute inset-0 bg-gradient-to-r from-[#1F3A34]/80 via-[#1F3A34]/50 to-transparent" />
 
-      <div className="relative z-10 w-full max-w-7xl mx-auto px-6 md:px-12">
+      <div className="relative z-10 w-full max-w-7xl mx-auto px-6 md:px-12 pt-40">
         <div className="max-w-xl text-left">
           <h2 className="font-sans text-[#D4BF9B] font-bold tracking-[0.08em] text-sm">
             FURNISHED STAYS IN HYDE PARK, CHICAGO
@@ -294,7 +327,7 @@ export default async function HomePage() {
           </p>
 
           <h2 className="font-serif text-xl md:text-4xl leading-tight tracking-[-0.01em] text-[#FAF5EC] mb-4">
-            Housing is more than a transaction. It
+            Housing is more than a transaction. It 
             <br className="hidden md:block" />
             is an experience.
           </h2>
@@ -413,30 +446,52 @@ export default async function HomePage() {
       </div>
     </section>
 
-      {/* ── CTA ── */}
-      <section className="py-20 px-4 bg-[#7A1B0F]">
-        <div className="max-w-3xl mx-auto text-center">
-          <h2 className="text-4xl font-bold text-white mb-4">Ready to Find Your Room?</h2>
-          <p className="text-white/90 text-lg mb-8">
-            Join hundreds of tenants who have found their perfect room in
-            6142 S Rhodes Ave, Chicago, IL. Start browsing today.
+    {/* ── stay-types ── */}
+    <section className="bg-[#FAF5EC] py-16 md:py-24 px-6">
+      <div className="max-w-6xl mx-auto">
+
+        <div className="max-w-xl mb-10 md:mb-16">
+          <h2 className="font-serif font-normal text-3xl md:text-5xl leading-tight tracking-[-0.01em] text-[#1F2D2A] mb-4">
+            Stay as your journey needs
+          </h2>
+          <p className="text-base md:text-lg text-[#3C4A46]">
+            Students, international students, visiting scholars and working professionals.
           </p>
-          <div className="flex flex-col sm:flex-row gap-4 justify-center">
-            <Link
-              href="/listings"
-              className="px-8 py-4 bg-white text-[#7A1B0F] hover:bg-gray-100 font-semibold rounded-xl text-lg transition duration-200"
-            >
-              Browse Rooms
-            </Link>
-            <Link
-              href="/register"
-              className="px-8 py-4 bg-[#7A1B0F] hover:opacity-80 border border-white/40 text-white font-semibold rounded-xl text-lg transition duration-200"
-            >
-              Create Account
-            </Link>
-          </div>
         </div>
-      </section>
+
+        <div className="grid gap-6 md:grid-cols-3">
+          {STAYS.map(stay => (
+            <div
+              key={stay.title}
+              className={`flex flex-col rounded-2xl p-6 transition duration-200 hover:-translate-y-1 ${
+                stay.featured
+                  ? "bg-[#1F3A34] text-[#DCE5E1] shadow-xl"
+                  : "border border-[#1F3A34] text-[#3C4A46]"
+              }`}
+            >
+              <h3 className="font-serif font-normal text-2xl md:text-xl tracking-[-0.01em] mb-3">
+                {stay.title}
+              </h3>
+
+              <div className="space-y-2 text-base leading-relaxed opacity-80 flex-1">
+                {stay.lines.map(line => (
+                  <p key={line}>{line}</p>
+                ))}
+              </div>
+
+              <Link
+                href={stay.href}
+                className={`mt-8 inline-flex items-center gap-2 text-sm font-medium hover:gap-3 transition-all ${
+                  stay.featured ? "text-[#D4BF9B]" : "text-[#B5532C]"
+                }`}
+              >
+                {stay.cta} <span aria-hidden="true">→</span>
+              </Link>
+            </div>
+          ))}
+        </div>
+      </div>
+    </section>
 
       <Footer />
 
