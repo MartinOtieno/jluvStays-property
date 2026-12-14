@@ -2,43 +2,26 @@
 
 "use client";
 
-import {
-  Suspense,
-  useEffect,
-  useState,
-  useCallback,
-} from "react";
+import { use, useEffect, useState, useCallback } from "react";
 import Image from "next/image";
-import {
-  useRouter,
-  useSearchParams,
-} from "next/navigation";
+import Link from "next/link";
+import { useRouter } from "next/navigation";
 import Navbar from "@/app/components/Navbar";
 import Footer from "@/app/components/Footer";
-import {
-  DURATION_RULES,
-  validateDuration,
-} from "@/lib/durationRules";
+import { DURATION_RULES, validateDuration } from "@/lib/durationRules";
 
-type RentalType =
-  | "long_term"
-  | "mid_term"
-  | "short_term";
+type RentalType = "long_term" | "mid_term" | "short_term";
 
 interface UnitApiShape {
   _id: string;
   title: string;
   description: string;
   rentalType: RentalType;
-  pricePerMonth?: number;
   furnished?: boolean;
   images: string[];
   amenities: string[];
   bedrooms: number;
-  status:
-    | "active"
-    | "inactive"
-    | "archived";
+  status: "active" | "inactive" | "archived";
 }
 
 interface RoomApiShape {
@@ -67,586 +50,230 @@ interface Listing {
   href: string;
 }
 
-// -----------------------------------------------
-// Rental type tabs
-//
-// IMPORTANT:
-// "Short Term" represents ROOMS.
-//
-// Short-term Units are NOT displayed publicly.
-// -----------------------------------------------
+interface ListingsPageProps {
+  searchParams: Promise<{ [key: string]: string | string[] | undefined }>;
+}
 
-const RENTAL_TYPE_TABS: {
-  value: RentalType | "all";
-  label: string;
-}[] = [
-  {
-    value: "all",
-    label: "All",
-  },
-  {
-    value: "long_term",
-    label: "Long Term",
-  },
-  {
-    value: "mid_term",
-    label: "Mid Term",
-  },
-  {
-    value: "short_term",
-    label: "Short Term",
-  },
+
+const RENTAL_TYPE_TABS: { value: RentalType | "all"; label: string }[] = [
+  { value: "all", label: "All Stays" },
+  { value: "long_term", label: "Long Term" },
+  { value: "mid_term", label: "Mid Term" },
+  { value: "short_term", label: "Short Term" },
 ];
 
-const RENTAL_TYPE_LABEL: Record<
-  RentalType,
-  string
-> = {
+const RENTAL_TYPE_LABEL: Record<RentalType, string> = {
   long_term: "Long Term",
   mid_term: "Mid Term",
   short_term: "Short Term",
 };
 
-const PLACEHOLDER_IMAGES: Record<
-  RentalType,
-  string
-> = {
-  long_term:
-    "https://images.unsplash.com/photo-1560448204-e02f11c3d0e2?w=800",
-
-  mid_term:
-    "https://images.unsplash.com/photo-1618773928121-c32242e63f39?w=800",
-
-  short_term:
-    "https://images.unsplash.com/photo-1631049307264-da0ec9d70304?w=800",
+const PLACEHOLDER_IMAGES: Record<RentalType, string> = {
+  long_term: "https://images.unsplash.com/photo-1560448204-e02f11c3d0e2?w=800",
+  mid_term: "https://images.unsplash.com/photo-1618773928121-c32242e63f39?w=800",
+  short_term: "https://images.unsplash.com/photo-1631049307264-da0ec9d70304?w=800",
 };
+
+const INPUT_CLASS =
+  "w-full px-3 py-2.5 border border-[#1F3A34]/20 rounded-lg bg-white text-[#1F3A34] text-sm focus:outline-none focus:ring-2 focus:ring-[#B5532C]";
+const LABEL_CLASS = "block text-sm font-medium text-[#1F3A34] mb-1";
 
 // -----------------------------------------------
 // Get listing image
 // -----------------------------------------------
 
-function getListingImage(
-  listing: Listing
-): string {
-  if (
-    listing.images &&
-    listing.images.length > 0 &&
-    listing.images[0]
-  ) {
-    return listing.images[0];
-  }
-
-  return PLACEHOLDER_IMAGES[
-    listing.rentalType
-  ];
+function getListingImage(listing: Listing): string {
+  return listing.images?.[0] || PLACEHOLDER_IMAGES[listing.rentalType];
 }
 
 // -----------------------------------------------
 // Convert Unit -> Listing
 // -----------------------------------------------
 
-function unitToListing(
-  p: UnitApiShape
-): Listing {
+function unitToListing(p: UnitApiShape): Listing {
   return {
     _id: p._id,
-
-    name:
-      p.title ||
-      "Untitled unit",
-
-    description:
-      p.description,
-
-    rentalType:
-      p.rentalType,
-
-    price:
-      p.pricePerMonth ?? 0,
-
-    priceUnit:
-      "month",
-
-    furnished:
-      Boolean(p.furnished),
-
-    images:
-      p.images ?? [],
-
-    amenities:
-      p.amenities ?? [],
-
-    isAvailable:
-      p.status === "active",
-
-    href:
-      `/units/${p._id}`,
+    name: p.title || "Untitled unit",
+    description: p.description,
+    rentalType: p.rentalType,
+    price: p.pricePerMonth ?? 0,
+    priceUnit: "month",
+    furnished: Boolean(p.furnished),
+    images: p.images ?? [],
+    amenities: p.amenities ?? [],
+    isAvailable: p.status === "active",
+    href: `/units/${p._id}`,
   };
 }
 
 // -----------------------------------------------
 // Convert Room -> Listing
-//
 // Rooms are always treated as short-term listings.
 // -----------------------------------------------
 
-function roomToListing(
-  r: RoomApiShape
-): Listing {
+function roomToListing(r: RoomApiShape): Listing {
   return {
     _id: r._id,
-
-    name:
-      r.label ||
-      "Untitled room",
-
-    description:
-      r.description,
-
-    rentalType:
-      "short_term",
-
-    price:
-      r.pricePerNight,
-
-    priceUnit:
-      "night",
-
-    furnished:
-      r.furnished,
-
-    images:
-      r.images ?? [],
-
-    amenities:
-      [],
-
-    isAvailable:
-      r.currentTenant === null &&
-      r.status === "active",
-
-    href:
-      `/rooms/${r._id}`,
+    name: r.label || "Untitled room",
+    description: r.description,
+    rentalType: "short_term",
+    price: r.pricePerNight,
+    priceUnit: "night",
+    furnished: r.furnished,
+    images: r.images ?? [],
+    amenities: [],
+    isAvailable: r.currentTenant === null && r.status === "active",
+    href: `/rooms/${r._id}`,
   };
 }
 
 // ───────────────────────────────────────────────
-// Main page
-//
-// ListingsContent uses useSearchParams(), so it is
-// wrapped in Suspense for Next.js 16.
+// Listings page
 // ───────────────────────────────────────────────
 
-export default function ListingsPage() {
-  return (
-    <Suspense
-      fallback={
-        <div className="min-h-screen bg-gray-50">
-          <Navbar />
-
-          <section className="bg-[#7A1B0F] py-14 px-4">
-            <div className="max-w-7xl mx-auto text-center">
-              <h1 className="text-4xl font-bold text-white mb-3">
-                Available Listings
-              </h1>
-
-              <p className="text-white/80 text-lg">
-                Loading listings...
-              </p>
-            </div>
-          </section>
-
-          <div className="max-w-7xl mx-auto px-4 py-10">
-            <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
-              {[1, 2, 3, 4, 5, 6].map(
-                (i) => (
-                  <div
-                    key={i}
-                    className="bg-white rounded-2xl overflow-hidden shadow-sm border border-gray-100 animate-pulse"
-                  >
-                    <div className="h-56 bg-gray-200" />
-
-                    <div className="p-6 space-y-3">
-                      <div className="h-4 bg-gray-200 rounded w-3/4" />
-                      <div className="h-4 bg-gray-200 rounded w-1/2" />
-                      <div className="h-4 bg-gray-200 rounded w-2/3" />
-                      <div className="h-10 bg-gray-200 rounded mt-4" />
-                    </div>
-                  </div>
-                )
-              )}
-            </div>
-          </div>
-
-          <Footer />
-        </div>
-      }
-    >
-      <ListingsContent />
-    </Suspense>
-  );
-}
-
-// ───────────────────────────────────────────────
-// Listings content
-// ───────────────────────────────────────────────
-
-function ListingsContent() {
+export default function ListingsPage({ searchParams }: ListingsPageProps) {
   const router = useRouter();
-  const searchParams =
-    useSearchParams();
+  const query = use(searchParams);
 
-  const [listings, setListings] =
-    useState<Listing[]>([]);
+  const [listings, setListings] = useState<Listing[]>([]);
+  const [loading, setLoading] = useState(true);
+  const [error, setError] = useState("");
+  const [whatsapp, setWhatsapp] = useState("");
 
-  const [loading, setLoading] =
-    useState(true);
+  const [rentalType, setRentalType] = useState<RentalType | "all">(
+    query.type === "long_term" ||
+      query.type === "mid_term" ||
+      query.type === "short_term"
+      ? query.type
+      : "all"
+  );
 
-  const [error, setError] =
-    useState("");
+  const [moveIn, setMoveIn] = useState(
+    typeof query.moveIn === "string" ? query.moveIn : ""
+  );
+  const [moveOut, setMoveOut] = useState(
+    typeof query.moveOut === "string" ? query.moveOut : ""
+  );
+  const [minPrice, setMinPrice] = useState("");
+  const [maxPrice, setMaxPrice] = useState("");
 
-  const initialType =
-    searchParams.get("type");
+  const availableCount = listings.filter(l => l.isAvailable).length;
 
-  const [rentalType, setRentalType] =
-    useState<RentalType | "all">(
-      initialType === "long_term" ||
-      initialType === "mid_term" ||
-      initialType === "short_term"
-        ? initialType
-        : "all"
-    );
+  const fetchListings = useCallback(
+    async (
+      type = rentalType,
+      min = minPrice,
+      max = maxPrice,
+      moveInVal = moveIn,
+      moveOutVal = moveOut
+    ) => {
+      setLoading(true);
+      setError("");
 
-  const [moveIn, setMoveIn] =
-    useState(
-      searchParams.get("moveIn") ?? ""
-    );
+      const dateParams = new URLSearchParams();
+      if (moveInVal) dateParams.set("moveIn", moveInVal);
+      if (moveOutVal) dateParams.set("moveOut", moveOutVal);
+      if (min) dateParams.set("minPrice", min);
+      if (max) dateParams.set("maxPrice", max);
 
-  const [moveOut, setMoveOut] =
-    useState(
-      searchParams.get("moveOut") ?? ""
-    );
+      try {
+        // Determine what should be displayed
+        const wantLongTermUnits = type === "all" || type === "long_term";
+        const wantMidTermUnits = type === "all" || type === "mid_term";
+        const wantRooms = type === "all" || type === "short_term";
 
-  const [minPrice, setMinPrice] =
-    useState("");
+        // There is NO request for rentalType=short_term when fetching units.
+        const longTermParams = new URLSearchParams(dateParams);
+        longTermParams.set("rentalType", "long_term");
 
-  const [maxPrice, setMaxPrice] =
-    useState("");
+        const midTermParams = new URLSearchParams(dateParams);
+        midTermParams.set("rentalType", "mid_term");
 
-  // ─────────────────────────────────────────────
-  // Fetch listings
-  //
-  // PUBLIC LISTINGS RULE:
-  //
-  // all:
-  //   long_term units
-  //   mid_term units
-  //   rooms
-  //
-  // long_term:
-  //   long_term units
-  //
-  // mid_term:
-  //   mid_term units
-  //
-  // short_term:
-  //   rooms ONLY
-  //
-  // short_term units are NEVER requested/displayed.
-  // ─────────────────────────────────────────────
+        // Fetch data
+        const [longTermRes, midTermRes, roomsRes] = await Promise.all([
+          wantLongTermUnits
+            ? fetch(`/api/units?${longTermParams.toString()}`).catch(() => null)
+            : Promise.resolve(null),
 
-  const fetchListings =
-    useCallback(
-      async (
-        type = rentalType,
-        min = minPrice,
-        max = maxPrice,
-        moveInVal = moveIn,
-        moveOutVal = moveOut
-      ) => {
-        setLoading(true);
-        setError("");
+          wantMidTermUnits
+            ? fetch(`/api/units?${midTermParams.toString()}`).catch(() => null)
+            : Promise.resolve(null),
 
-        const dateParams =
-          new URLSearchParams();
+          wantRooms
+            ? fetch(`/api/rooms?${dateParams.toString()}`).catch(() => null)
+            : Promise.resolve(null),
+        ]);
 
-        if (moveInVal) {
-          dateParams.set(
-            "moveIn",
-            moveInVal
-          );
-        }
+        // Parse responses
+        const longTermData = longTermRes?.ok
+          ? await longTermRes.json()
+          : { success: false };
 
-        if (moveOutVal) {
-          dateParams.set(
-            "moveOut",
-            moveOutVal
-          );
-        }
+        const midTermData = midTermRes?.ok
+          ? await midTermRes.json()
+          : { success: false };
 
-        if (min) {
-          dateParams.set(
-            "minPrice",
-            min
-          );
-        }
+        const roomsData = roomsRes?.ok
+          ? await roomsRes.json()
+          : { success: false };
 
-        if (max) {
-          dateParams.set(
-            "maxPrice",
-            max
-          );
-        }
+        // Long-term units
+        // Extra filtering ensures that even if the API accidentally returns
+        // another type, it cannot appear publicly.
+        const longTermUnits: Listing[] = longTermData.success
+          ? longTermData.data
+              .filter(
+                (p: UnitApiShape) =>
+                  p.status === "active" && p.rentalType === "long_term"
+              )
+              .map(unitToListing)
+          : [];
 
-        try {
-          // ---------------------------------------
-          // Determine what should be displayed
-          // ---------------------------------------
+        // Mid-term units
+        const midTermUnits: Listing[] = midTermData.success
+          ? midTermData.data
+              .filter(
+                (p: UnitApiShape) =>
+                  p.status === "active" && p.rentalType === "mid_term"
+              )
+              .map(unitToListing)
+          : [];
 
-          const wantLongTermUnits =
-            type === "all" ||
-            type === "long_term";
+        // Rooms are the public short-term listings.
+        const rooms: Listing[] = roomsData.success
+          ? roomsData.data
+              .filter((r: RoomApiShape) => r.status === "active")
+              .map(roomToListing)
+          : [];
 
-          const wantMidTermUnits =
-            type === "all" ||
-            type === "mid_term";
+        // Combine listings (short-term Units are NOT included)
+        setListings([...longTermUnits, ...midTermUnits, ...rooms]);
 
-          const wantRooms =
-            type === "all" ||
-            type === "short_term";
-
-          // ---------------------------------------
-          // Create API URLs
-          //
-          // Notice that there is NO request for:
-          //
-          // rentalType=short_term
-          //
-          // when fetching units.
-          // ---------------------------------------
-
-          const longTermParams =
-            new URLSearchParams(
-              dateParams
-            );
-
-          longTermParams.set(
-            "rentalType",
-            "long_term"
-          );
-
-          const midTermParams =
-            new URLSearchParams(
-              dateParams
-            );
-
-          midTermParams.set(
-            "rentalType",
-            "mid_term"
-          );
-
-          // ---------------------------------------
-          // Fetch data
-          // ---------------------------------------
-
-          const [
-            longTermRes,
-            midTermRes,
-            roomsRes,
-          ] = await Promise.all([
-            wantLongTermUnits
-              ? fetch(
-                  `/api/units?${longTermParams.toString()}`
-                ).catch(
-                  () => null
-                )
-              : Promise.resolve(
-                  null
-                ),
-
-            wantMidTermUnits
-              ? fetch(
-                  `/api/units?${midTermParams.toString()}`
-                ).catch(
-                  () => null
-                )
-              : Promise.resolve(
-                  null
-                ),
-
-            wantRooms
-              ? fetch(
-                  `/api/rooms?${dateParams.toString()}`
-                ).catch(
-                  () => null
-                )
-              : Promise.resolve(
-                  null
-                ),
-          ]);
-
-          // ---------------------------------------
-          // Parse responses
-          // ---------------------------------------
-
-          const longTermData =
-            longTermRes?.ok
-              ? await longTermRes.json()
-              : {
-                  success: false,
-                };
-
-          const midTermData =
-            midTermRes?.ok
-              ? await midTermRes.json()
-              : {
-                  success: false,
-                };
-
-          const roomsData =
-            roomsRes?.ok
-              ? await roomsRes.json()
-              : {
-                  success: false,
-                };
-
-          // ---------------------------------------
-          // Long-term units
-          //
-          // Extra filtering here ensures that even
-          // if the API accidentally returns another
-          // type, it cannot appear publicly.
-          // ---------------------------------------
-
-          const longTermUnits: Listing[] =
-            longTermData.success
-              ? longTermData.data
-                  .filter(
-                    (
-                      p: UnitApiShape
-                    ) =>
-                      p.status ===
-                        "active" &&
-                      p.rentalType ===
-                        "long_term"
-                  )
-                  .map(
-                    unitToListing
-                  )
-              : [];
-
-          // ---------------------------------------
-          // Mid-term units
-          // ---------------------------------------
-
-          const midTermUnits: Listing[] =
-            midTermData.success
-              ? midTermData.data
-                  .filter(
-                    (
-                      p: UnitApiShape
-                    ) =>
-                      p.status ===
-                        "active" &&
-                      p.rentalType ===
-                        "mid_term"
-                  )
-                  .map(
-                    unitToListing
-                  )
-              : [];
-
-          // ---------------------------------------
-          // Rooms
-          //
-          // Rooms are the public short-term
-          // listings.
-          // ---------------------------------------
-
-          const rooms: Listing[] =
-            roomsData.success
-              ? roomsData.data
-                  .filter(
-                    (
-                      r: RoomApiShape
-                    ) =>
-                      r.status ===
-                      "active"
-                  )
-                  .map(
-                    roomToListing
-                  )
-              : [];
-
-          // ---------------------------------------
-          // Combine listings
-          //
-          // Short-term Units are NOT included.
-          // ---------------------------------------
-
-          setListings([
-            ...longTermUnits,
-            ...midTermUnits,
-            ...rooms,
-          ]);
-
-          // ---------------------------------------
-          // Error handling
-          // ---------------------------------------
-
-          if (
-            !longTermData.success &&
-            wantLongTermUnits
-          ) {
-            setError(
-              (prev) =>
-                prev ||
-                "Long-term listings aren't available right now."
-            );
-          }
-
-          if (
-            !midTermData.success &&
-            wantMidTermUnits
-          ) {
-            setError(
-              (prev) =>
-                prev ||
-                "Mid-term listings aren't available right now."
-            );
-          }
-
-          if (
-            !roomsData.success &&
-            wantRooms
-          ) {
-            setError(
-              (prev) =>
-                prev ||
-                "Rooms aren't available right now."
-            );
-          }
-        } catch (err) {
-          console.error(
-            "Failed to fetch listings:",
-            err
-          );
-
+        // Error handling
+        if (!longTermData.success && wantLongTermUnits) {
           setError(
-            "Something went wrong. Please try again."
+            prev => prev || "Long-term listings aren't available right now."
           );
-        } finally {
-          setLoading(false);
         }
-      },
-      [
-        rentalType,
-        minPrice,
-        maxPrice,
-        moveIn,
-        moveOut,
-      ]
-    );
+
+        if (!midTermData.success && wantMidTermUnits) {
+          setError(
+            prev => prev || "Mid-term listings aren't available right now."
+          );
+        }
+
+        if (!roomsData.success && wantRooms) {
+          setError(prev => prev || "Rooms aren't available right now.");
+        }
+      } catch (err) {
+        console.error("Failed to fetch listings:", err);
+        setError("Something went wrong. Please try again.");
+      } finally {
+        setLoading(false);
+      }
+    },
+    [rentalType, minPrice, maxPrice, moveIn, moveOut]
+  );
 
   // ─────────────────────────────────────────────
   // Initial fetch
@@ -656,9 +283,23 @@ function ListingsContent() {
     fetchListings();
 
     // Only run on mount.
-    // Subsequent fetches are triggered explicitly
-    // by Search/Clear.
+    // Subsequent fetches are triggered explicitly by Search/Clear.
     // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
+
+  // ─────────────────────────────────────────────
+  // WhatsApp number (from property settings)
+  // ─────────────────────────────────────────────
+
+  useEffect(() => {
+    fetch("/api/property-settings")
+      .then(r => r.json())
+      .then(data => {
+        if (data.success) {
+          setWhatsapp(data.data?.whatsapp?.replace(/\D/g, "") ?? "");
+        }
+      })
+      .catch(() => {});
   }, []);
 
   // ─────────────────────────────────────────────
@@ -666,66 +307,27 @@ function ListingsContent() {
   // ─────────────────────────────────────────────
 
   const handleSearch = () => {
-    // Only enforce duration when a specific
-    // rental type is selected and both dates
-    // have been supplied.
-    if (
-      rentalType !== "all" &&
-      moveIn &&
-      moveOut
-    ) {
-      const validationError =
-        validateDuration(
-          rentalType,
-          moveIn,
-          moveOut
-        );
+    // Only enforce duration when a specific rental type is selected
+    // and both dates have been supplied.
+    if (rentalType !== "all" && moveIn && moveOut) {
+      const validationError = validateDuration(rentalType, moveIn, moveOut);
 
       if (validationError) {
-        setError(
-          validationError
-        );
-
+        setError(validationError);
         return;
       }
     }
 
     setError("");
 
-    const params =
-      new URLSearchParams();
+    const params = new URLSearchParams();
+    if (rentalType !== "all") params.set("type", rentalType);
+    if (moveIn) params.set("moveIn", moveIn);
+    if (moveOut) params.set("moveOut", moveOut);
 
-    if (
-      rentalType !== "all"
-    ) {
-      params.set(
-        "type",
-        rentalType
-      );
-    }
+    const queryString = params.toString();
 
-    if (moveIn) {
-      params.set(
-        "moveIn",
-        moveIn
-      );
-    }
-
-    if (moveOut) {
-      params.set(
-        "moveOut",
-        moveOut
-      );
-    }
-
-    const queryString =
-      params.toString();
-
-    router.replace(
-      queryString
-        ? `/listings?${queryString}`
-        : "/listings"
-    );
+    router.replace(queryString ? `/listings?${queryString}` : "/listings");
 
     fetchListings();
   };
@@ -742,17 +344,9 @@ function ListingsContent() {
     setMaxPrice("");
     setError("");
 
-    router.replace(
-      "/listings"
-    );
+    router.replace("/listings");
 
-    fetchListings(
-      "all",
-      "",
-      "",
-      "",
-      ""
-    );
+    fetchListings("all", "", "", "", "");
   };
 
   // ─────────────────────────────────────────────
@@ -760,453 +354,293 @@ function ListingsContent() {
   // ─────────────────────────────────────────────
 
   return (
-    <div className="min-h-screen bg-gray-50">
+    <section className="min-h-screen bg-[#F0E6D3]">
       <Navbar />
+      <div className="px-20">
 
       {/* ── Page Header ── */}
-
-      <section className="bg-[#7A1B0F] py-14 px-4">
-        <div className="max-w-7xl mx-auto text-center">
-          <h1 className="text-4xl font-bold text-white mb-3">
-            Available Listings
-          </h1>
-
-          <p className="text-white/80 text-lg">
-            {loading
-              ? "Loading listings..."
-              : `${listings.length} listing${
-                  listings.length !==
-                  1
-                    ? "s"
-                    : ""
-                } found`}
+      <section className="px-4 sm:px-6 lg:px-8 pt-14 pb-8 md:pt-20 md:pb-10">
+        <div className="max-w-7xl mx-auto">
+          <p className="text-sm font-medium uppercase tracking-[0.2em] text-[#B5532C] mb-4">
+            6142 S Rhodes Ave, Chicago
           </p>
+          <h1 className="font-serif font-normal text-3xl md:text-5xl leading-tight tracking-[-0.01em] text-[#1F3A34] mb-3">
+            Find a home that hosts you
+          </h1>
+          <p className="font-sans text-base md:text-lg leading-relaxed text-[#3C4A46] text-pretty max-w-2xl">Every unit is fully furnished and move-in ready, five minutes from the University of Chicago.</p>
         </div>
       </section>
 
-      <div className="max-w-7xl mx-auto px-4 py-10">
+      <div className="max-w-7xl px-4 pb-16">
         {/* ── Filters Bar ── */}
-
-        <div className="bg-white rounded-2xl shadow-sm border border-gray-100 p-6 mb-8">
+        <div className="p-6 mb-8">
           {/* Rental type tabs */}
-
-          <p className="text-sm font-semibold text-gray-700 mb-3">
-            What are you looking for?
-          </p>
-
           <div className="flex flex-wrap gap-2 mb-6">
-            {RENTAL_TYPE_TABS.map(
-              (tab) => (
-                <button
-                  key={
-                    tab.value
-                  }
-                  onClick={() =>
-                    setRentalType(
-                      tab.value
-                    )
-                  }
-                  className={
-                    "px-4 py-2 rounded-full text-sm font-medium border transition " +
-                    (rentalType ===
-                    tab.value
-                      ? "bg-[#7A1B0F] border-[#7A1B0F] text-white"
-                      : "border-gray-300 text-gray-600 hover:border-[#7A1B0F] hover:text-[#7A1B0F]")
-                  }
-                >
-                  {
-                    tab.label
-                  }
-                </button>
-              )
-            )}
+            {RENTAL_TYPE_TABS.map(tab => (
+              <button
+                key={tab.value}
+                onClick={() => setRentalType(tab.value)}
+                className={
+                  "px-4 py-2 rounded-full text-sm font-medium border transition " +
+                  (rentalType === tab.value
+                    ? "bg-[#1F3A34] border-[#1F3A34] text-[#FFFFFF]"
+                    : "border-[#3C4A46] border-2 text-[#1F2D2A] font-bold hover:border-[#1F3A34] hover:text-[#1F2D2A]")
+                }
+              >
+                {tab.label}
+              </button>
+            ))}
+
+            {(loading || listings.length > 0) && (
+            <p className="text-base py-2 px-4 md:text-l text-[#B5532C] font-sans">
+              {loading
+                ? "Loading listings..."
+                : `${availableCount} ${availableCount === 1 ? "home" : "homes"} available`}
+            </p>
+          )}
+
           </div>
 
-          {rentalType !==
-            "all" && (
-            <p className="text-xs text-gray-500 mb-4">
-              ℹ️{" "}
-              {
-                DURATION_RULES[
-                  rentalType
-                ].helperText
-              }
+          {rentalType !== "all" && (
+            <p className="text-xs text-[#1F3A34]/60 mb-4">
+              {DURATION_RULES[rentalType].helperText}
             </p>
           )}
 
           {/* Filters */}
-
           <div className="flex flex-wrap gap-4 items-end">
-            {/* Move in */}
-
             <div className="flex-1 min-w-[140px]">
-              <label className="block text-sm font-medium text-gray-700 mb-1">
-                Move-in
-              </label>
-
+              <label className={LABEL_CLASS}>Move-in</label>
               <input
                 type="date"
-                value={
-                  moveIn
-                }
-                onChange={(
-                  e
-                ) =>
-                  setMoveIn(
-                    e.target
-                      .value
-                  )
-                }
-                className="w-full px-3 py-2.5 border border-gray-300 rounded-lg text-gray-700 text-sm focus:outline-none focus:ring-2 focus:ring-[#7A1B0F]"
+                value={moveIn}
+                onChange={e => setMoveIn(e.target.value)}
+                className={INPUT_CLASS}
               />
             </div>
 
-            {/* Move out */}
-
             <div className="flex-1 min-w-[140px]">
-              <label className="block text-sm font-medium text-gray-700 mb-1">
-                Move-out
-              </label>
-
+              <label className={LABEL_CLASS}>Move-out</label>
               <input
                 type="date"
-                value={
-                  moveOut
-                }
-                onChange={(
-                  e
-                ) =>
-                  setMoveOut(
-                    e.target
-                      .value
-                  )
-                }
-                className="w-full px-3 py-2.5 border border-gray-300 rounded-lg text-gray-700 text-sm focus:outline-none focus:ring-2 focus:ring-[#7A1B0F]"
+                value={moveOut}
+                onChange={e => setMoveOut(e.target.value)}
+                className={INPUT_CLASS}
               />
             </div>
-
-            {/* Min price */}
 
             <div className="flex-1 min-w-[120px]">
-              <label className="block text-sm font-medium text-gray-700 mb-1">
-                Min Price ($)
-              </label>
-
+              <label className={LABEL_CLASS}>Min Price ($)</label>
               <input
                 type="number"
-                value={
-                  minPrice
-                }
-                onChange={(
-                  e
-                ) =>
-                  setMinPrice(
-                    e.target
-                      .value
-                  )
-                }
+                value={minPrice}
+                onChange={e => setMinPrice(e.target.value)}
                 placeholder="e.g. 50"
-                className="w-full px-3 py-2.5 border border-gray-300 rounded-lg text-gray-700 text-sm focus:outline-none focus:ring-2 focus:ring-[#7A1B0F]"
+                className={INPUT_CLASS}
               />
             </div>
-
-            {/* Max price */}
 
             <div className="flex-1 min-w-[120px]">
-              <label className="block text-sm font-medium text-gray-700 mb-1">
-                Max Price ($)
-              </label>
-
+              <label className={LABEL_CLASS}>Max Price ($)</label>
               <input
                 type="number"
-                value={
-                  maxPrice
-                }
-                onChange={(
-                  e
-                ) =>
-                  setMaxPrice(
-                    e.target
-                      .value
-                  )
-                }
+                value={maxPrice}
+                onChange={e => setMaxPrice(e.target.value)}
                 placeholder="e.g. 2000"
-                className="w-full px-3 py-2.5 border border-gray-300 rounded-lg text-gray-700 text-sm focus:outline-none focus:ring-2 focus:ring-[#7A1B0F]"
+                className={INPUT_CLASS}
               />
             </div>
-
-            {/* Buttons */}
 
             <div className="flex gap-2">
               <button
-                onClick={
-                  handleSearch
-                }
-                className="px-5 py-2.5 bg-[#7A1B0F] hover:opacity-90 text-white text-sm font-semibold rounded-lg transition"
+                onClick={handleSearch}
+                className="px-6 py-2.5 bg-[#B5532C] hover:opacity-90 text-white text-sm font-medium rounded-full transition"
               >
                 Search
               </button>
 
               <button
-                onClick={
-                  handleClear
-                }
-                className="px-5 py-2.5 border border-gray-300 hover:bg-gray-50 text-gray-600 text-sm font-medium rounded-lg transition"
+                onClick={handleClear}
+                className="px-6 py-2.5 border border-[#1F3A34]/20 hover:bg-[#F0E6D3]/60 text-[#1F3A34] text-sm font-medium rounded-full transition"
               >
                 Clear
               </button>
             </div>
           </div>
 
-          {error && (
-            <p className="text-sm text-red-600 mt-3">
-              {error}
-            </p>
-          )}
+          {error && <p className="text-sm text-red-600 mt-3">{error}</p>}
         </div>
 
         {/* ── Loading Skeleton ── */}
-
         {loading && (
           <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
-            {[1, 2, 3, 4, 5, 6].map(
-              (i) => (
-                <div
-                  key={i}
-                  className="bg-white rounded-2xl overflow-hidden shadow-sm border border-gray-100 animate-pulse"
-                >
-                  <div className="h-56 bg-gray-200" />
-
-                  <div className="p-6 space-y-3">
-                    <div className="h-4 bg-gray-200 rounded w-3/4" />
-                    <div className="h-4 bg-gray-200 rounded w-1/2" />
-                    <div className="h-4 bg-gray-200 rounded w-2/3" />
-                    <div className="h-10 bg-gray-200 rounded mt-4" />
-                  </div>
+            {[1, 2, 3, 4, 5, 6].map(i => (
+              <div
+                key={i}
+                className="bg-white rounded-2xl overflow-hidden border border-[#1F3A34]/10 shadow-sm animate-pulse"
+              >
+                <div className="h-56 bg-[#1F3A34]/10" />
+                <div className="p-6 space-y-3">
+                  <div className="h-4 bg-[#1F3A34]/10 rounded w-3/4" />
+                  <div className="h-4 bg-[#1F3A34]/10 rounded w-1/2" />
+                  <div className="h-4 bg-[#1F3A34]/10 rounded w-2/3" />
+                  <div className="h-10 bg-[#1F3A34]/10 rounded-full mt-4" />
                 </div>
-              )
-            )}
+              </div>
+            ))}
           </div>
         )}
 
         {/* ── Error State ── */}
+        {!loading && error && listings.length === 0 && (
+          <div className="text-center py-20">
+            <p className="text-red-600 text-lg mb-4">{error}</p>
 
-        {!loading &&
-          error &&
-          listings.length ===
-            0 && (
-            <div className="text-center py-20">
-              <p className="text-5xl mb-4">
-                ⚠️
-              </p>
-
-              <p className="text-red-500 text-lg mb-4">
-                {error}
-              </p>
-
-              <button
-                onClick={() =>
-                  fetchListings()
-                }
-                className="px-6 py-2.5 bg-[#7A1B0F] text-white rounded-lg hover:opacity-90 transition"
-              >
-                Try Again
-              </button>
-            </div>
-          )}
+            <button
+              onClick={() => fetchListings()}
+              className="px-6 py-2.5 bg-[#B5532C] text-white text-sm font-medium rounded-full hover:opacity-90 transition"
+            >
+              Try Again
+            </button>
+          </div>
+        )}
 
         {/* ── Empty State ── */}
+        {!loading && !error && listings.length === 0 && (
+          <div className="text-center py-20">
+            <h3 className="font-serif font-normal text-2xl text-[#1F3A34] mb-2">
+              No listings found
+            </h3>
 
-        {!loading &&
-          !error &&
-          listings.length ===
-            0 && (
-            <div className="text-center py-20">
-              <p className="text-5xl mb-4">
-                🏠
-              </p>
+            <p className="text-[#1F3A34]/70 mb-6">
+              Try adjusting your filters to see more results.
+            </p>
 
-              <h3 className="text-xl font-semibold text-gray-700 mb-2">
-                No listings found
-              </h3>
-
-              <p className="text-gray-500 mb-6">
-                Try adjusting your
-                filters to see more
-                results.
-              </p>
-
-              <button
-                onClick={
-                  handleClear
-                }
-                className="px-6 py-2.5 bg-[#7A1B0F] text-white rounded-lg hover:opacity-90 transition"
-              >
-                Clear Filters
-              </button>
-            </div>
-          )}
+            <button
+              onClick={handleClear}
+              className="px-6 py-2.5 bg-[#B5532C] text-white text-sm font-medium rounded-full hover:opacity-90 transition"
+            >
+              Clear Filters
+            </button>
+          </div>
+        )}
 
         {/* ── Listings Grid ── */}
+        {!loading && listings.length > 0 && (
+          <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
+            {listings.map(listing => (
+              <Link
+                key={listing._id}
+                href={listing.href}
+                className="group bg-white rounded-2xl overflow-hidden border border-[#1F3A34]/10 flex flex-col shadow-sm hover:shadow-xl hover:-translate-y-1 transition duration-300"
+              >
+                {/* Image */}
+                <div className="relative h-56 overflow-hidden">
+                  <Image
+                    src={getListingImage(listing)}
+                    alt={listing.name || "Listing photo"}
+                    fill
+                    sizes="(max-width: 768px) 100vw, 33vw"
+                    className="object-cover transition duration-500 group-hover:scale-105"
+                  />
 
-        {!loading &&
-          listings.length >
-            0 && (
-            <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
-              {listings.map(
-                (listing) => (
-                  <div
-                    key={
-                      listing._id
-                    }
-                    onClick={() =>
-                      router.push(
-                        listing.href
-                      )
-                    }
-                    className="bg-white rounded-2xl overflow-hidden border border-gray-100 flex flex-col cursor-pointer shadow-sm hover:shadow-xl hover:-translate-y-1 transition duration-300"
-                  >
-                    {/* Image */}
+                  {/* Rental type */}
+                  <span className="absolute top-3 left-3 px-3 py-1 bg-[#1F3A34]/90 text-[#FAF5EC] text-xs font-medium rounded-full">
+                    {RENTAL_TYPE_LABEL[listing.rentalType]}
+                  </span>
+                </div>
 
-                    <div className="relative h-56 overflow-hidden">
-                      <Image
-                        src={getListingImage(
-                          listing
-                        )}
-                        alt={
-                          listing.name ||
-                          "Listing photo"
-                        }
-                        fill
-                        sizes="(max-width: 768px) 100vw, 33vw"
-                        className="object-cover"
-                      />
+                {/* Info */}
+                <div className="p-6 flex flex-col flex-1">
+                  <h3 className="font-serif font-normal text-xl tracking-[-0.01em] text-[#1F3A34] mb-1">
+                    {listing.name}
+                  </h3>
 
-                      {/* Availability */}
+                  <p className="text-[#1F3A34]/70 text-sm mb-3 line-clamp-2">
+                    {listing.description || "No description available."}
+                  </p>
 
-                      <span
-                        className={
-                          "absolute top-3 right-3 px-3 py-1 text-xs font-semibold rounded-full " +
-                          (listing.isAvailable
-                            ? "bg-green-500 text-white"
-                            : "bg-red-500 text-white")
-                        }
-                      >
-                        {listing.isAvailable
-                          ? "Available"
-                          : "Occupied"}
+                  <div className="flex items-center justify-between mb-4">
+                    <p className="text-[#B5532C] font-semibold text-lg">
+                      ${listing.price.toLocaleString()}
+                      <span className="text-[#1F3A34]/50 text-sm font-normal">
+                        /{listing.priceUnit}
                       </span>
+                    </p>
 
-                      {/* Rental type */}
+                    <span className="text-sm text-[#1F3A34]/60">
+                      {listing.furnished ? "Furnished" : "Unfurnished"}
+                    </span>
+                  </div>
 
-                      <span className="absolute top-3 left-3 px-3 py-1 bg-[#7A1B0F] text-white text-xs font-semibold rounded-full">
-                        {
-                          RENTAL_TYPE_LABEL[
-                            listing
-                              .rentalType
-                          ]
-                        }
-                      </span>
-                    </div>
-
-                    {/* Info */}
-
-                    <div className="p-6 flex flex-col flex-1">
-                      <h3 className="text-lg font-bold text-gray-900 mb-1">
-                        {
-                          listing.name
-                        }
-                      </h3>
-
-                      <p className="text-gray-500 text-sm mb-3 line-clamp-2">
-                        {
-                          listing.description ||
-                          "No description available."
-                        }
-                      </p>
-
-                      <div className="flex items-center justify-between mb-4">
-                        <p className="text-[#7A1B0F] font-bold text-lg">
-                          $
-                          {listing.price.toLocaleString()}
-
-                          <span className="text-gray-400 text-sm font-normal">
-                            /
-                            {
-                              listing.priceUnit
-                            }
-                          </span>
-                        </p>
-
-                        <span className="text-sm text-gray-500">
-                          {listing.furnished
-                            ? "Furnished"
-                            : "Unfurnished"}
+                  {/* Amenities */}
+                  {listing.amenities.length > 0 && (
+                    <div className="flex flex-wrap gap-1.5 mb-4">
+                      {listing.amenities.slice(0, 3).map(amenity => (
+                        <span
+                          key={amenity}
+                          className="px-2.5 py-1 bg-[#1F3A34]/10 text-[#1F3A34] text-xs rounded-full"
+                        >
+                          {amenity}
                         </span>
-                      </div>
+                      ))}
 
-                      {/* Amenities */}
-
-                      {listing
-                        .amenities
-                        .length >
-                        0 && (
-                        <div className="flex flex-wrap gap-1.5 mb-4">
-                          {listing.amenities
-                            .slice(
-                              0,
-                              3
-                            )
-                            .map(
-                              (
-                                amenity
-                              ) => (
-                                <span
-                                  key={
-                                    amenity
-                                  }
-                                  className="px-2 py-1 bg-[#7A1B0F]/10 text-[#7A1B0F] text-xs rounded-lg"
-                                >
-                                  ✓{" "}
-                                  {
-                                    amenity
-                                  }
-                                </span>
-                              )
-                            )}
-
-                          {listing
-                            .amenities
-                            .length >
-                            3 && (
-                            <span className="px-2 py-1 bg-gray-100 text-gray-500 text-xs rounded-lg">
-                              +
-                              {listing
-                                .amenities
-                                .length -
-                                3}{" "}
-                              more
-                            </span>
-                          )}
-                        </div>
+                      {listing.amenities.length > 3 && (
+                        <span className="px-2.5 py-1 bg-[#F0E6D3] text-[#1F3A34]/60 text-xs rounded-full">
+                          +{listing.amenities.length - 3} more
+                        </span>
                       )}
+                    </div>
+                  )}
 
-                      {/* View details */}
-
-                      <div className="mt-auto">
-                        <div className="block text-center py-2.5 px-4 bg-[#7A1B0F] hover:opacity-90 text-white font-medium rounded-xl text-sm transition">
-                          View Details →
-                        </div>
-                      </div>
+                  {/* View details */}
+                  <div className="mt-auto">
+                    <div className="py-2.5 group-hover:opacity-90 text-[#B5532C] font-sans font-bold rounded-full text-sm transition">
+                      View Details →
                     </div>
                   </div>
-                )
-              )}
-            </div>
-          )}
+                </div>
+              </Link>
+            ))}
+          </div>
+        )}
       </div>
-
-      <Footer />
     </div>
+
+    {/* ── Help / CTA ── */}
+      <section className="bg-[#1F3A34] py-10 md:py-18 px-6">
+        <div className="max-w-3xl mx-auto text-center">
+          <h2 className="font-serif font-normal text-3xl md:text-4xl leading-tight tracking-[-0.01em] text-[#FAF5EC] mb-4">
+            Not sure which stay fits?
+          </h2>
+
+          <p className="text-base md:text-lg leading-relaxed text-[#FAF5EC]/80 max-w-2xl mx-auto mb-8">
+            Tell us your dates and what you need. We will match you, and for mid
+            and long stays set up a visit before you commit.
+          </p>
+
+          <div className="flex flex-col sm:flex-row gap-3 justify-center">
+            <Link
+              href="/contact"
+              className="px-6 py-3 bg-[#B5532C] hover:opacity-90 text-white text-sm font-bold rounded-full transition duration-200 shadow-lg whitespace-nowrap"
+            >
+              Request a Viewing
+            </Link>
+
+            {whatsapp && (
+              <a
+                href={`https://wa.me/${whatsapp}`}
+                target="_blank"
+                rel="noreferrer"
+                className="px-6 py-3 border-2 border-white text-white text-sm font-bold rounded-full hover:bg-white/10 transition duration-200 whitespace-nowrap"
+              >
+                Chat on WhatsApp
+              </a>
+            )}
+          </div>
+        </div>
+      </section>
+    <Footer />
+    </section>
   );
 }
