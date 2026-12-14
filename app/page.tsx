@@ -262,6 +262,27 @@ const steps = [
   },
 ];
 
+const STEPS = [
+  {
+    number: 1,
+    title: "Tell us what you need",
+    lines: ["A few quick questions match you to short, mid or long-term homes."],
+  },
+  {
+    number: 2,
+    title: "Request a viewing",
+    lines: [
+      "Visit before you commit on mid and long stays.",
+      "Short stays go straight to booking.",
+    ],
+  },
+  {
+    number: 3,
+    title: "Book and move in",
+    lines: ["Confirm online, then arrive to a home that is ready for you."],
+  },
+];
+
 export default async function HomePage() {
   const [featuredListings, stats, whatsappNumber] = await Promise.all([
     getFeaturedListings(),
@@ -285,7 +306,7 @@ export default async function HomePage() {
       />
       <div className="absolute inset-0 bg-gradient-to-r from-[#1F3A34]/80 via-[#1F3A34]/50 to-transparent" />
 
-      <div className="relative z-10 w-full max-w-7xl mx-auto px-6 md:px-12 pt-40">
+      <div className="relative z-10 w-full max-w-7xl mx-auto px-6 md:px-12 pt-38">
         <div className="max-w-xl text-left">
           <h2 className="font-sans text-[#D4BF9B] font-bold tracking-[0.08em] text-sm">
             FURNISHED STAYS IN HYDE PARK, CHICAGO
@@ -328,8 +349,8 @@ export default async function HomePage() {
 
           <h2 className="font-serif text-xl md:text-4xl leading-tight tracking-[-0.01em] text-[#FAF5EC] mb-4">
             Housing is more than a transaction. It 
-            <br className="hidden md:block" />
-            is an experience.
+            <br/>
+             is an experience.
           </h2>
           <p className="font-sans text-base md:text-lg leading-relaxed text-[#FFFFFF] text-pretty max-w-2xl mx-8">
             Coming to view a place should feel exciting, not overwhelming. We remove the
@@ -492,6 +513,39 @@ export default async function HomePage() {
         </div>
       </div>
     </section>
+
+    {/* steps */}
+    <section className="bg-[#FFFFFF] py-8 md:py-16 px-6">
+      <div className="max-w-6xl mx-auto">
+        <div className="max-w-2xl mb-8 md:mb-10">
+          <h2 className="font-serif font-normal text-3xl md:text-3xl leading-tight tracking-[-0.01em] text-[#1F3A34]">
+            Arriving should feel easy
+          </h2>
+        </div>
+        <div className="grid gap-10 md:grid-cols-3 md:gap-8">
+          {STEPS.map((step, i) => (
+            <div key={step.number}>
+              <div className="flex items-center mb-4">
+                <div className="flex h-12 w-12 shrink-0  font-bold font-serif text-2xl text-[#B5532C]">
+                  {step.number}
+                </div>
+              </div>
+
+              <h3 className="font-serif font-normal text-2xl tracking-[-0.01em] text-[#3C4A46] mb-2">
+                {step.title}
+              </h3>
+
+              <div className="space-y-1 text-base leading-relaxed text-[#4A5A55] max-w-xs">
+                {step.lines.map(line => (
+                  <p key={line}>{line}</p>
+                ))}
+              </div>
+            </div>
+          ))}
+        </div>
+
+      </div>
+</section>
 
       <Footer />
 
