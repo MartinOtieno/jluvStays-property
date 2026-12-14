@@ -348,9 +348,7 @@ export default async function HomePage() {
           </p>
 
           <h2 className="font-serif text-xl md:text-4xl leading-tight tracking-[-0.01em] text-[#FAF5EC] mb-4">
-            Housing is more than a transaction. It 
-            <br/>
-             is an experience.
+            Housing is more than a transaction. It<br/> is an experience.
           </h2>
           <p className="font-sans text-base md:text-lg leading-relaxed text-[#FFFFFF] text-pretty max-w-2xl mx-8">
             Coming to view a place should feel exciting, not overwhelming. We remove the
@@ -517,8 +515,8 @@ export default async function HomePage() {
     {/* steps */}
     <section className="bg-[#FFFFFF] py-8 md:py-16 px-6">
       <div className="max-w-6xl mx-auto">
-        <div className="max-w-2xl mb-8 md:mb-10">
-          <h2 className="font-serif font-normal text-3xl md:text-3xl leading-tight tracking-[-0.01em] text-[#1F3A34]">
+        <div className="max-w-2xl mx-auto text-center mb-8 md:mb-10">
+          <h2 className="font-serif font-normal text-4xl md:text-4xl leading-tight tracking-[-0.01em] text-[#1F3A34]">
             Arriving should feel easy
           </h2>
         </div>
@@ -545,6 +543,25 @@ export default async function HomePage() {
         </div>
 
       </div>
+</section>
+{/*wishes*/}
+<section className="bg-[#B5532C] py-8 md:py-16 px-6">
+  <div className="max-w-3xl mx-auto text-center">
+    <h2 className="font-serif font-normal text-3xl md:text-5xl leading-tight tracking-[-0.01em] text-[#FAF5EC] mb-5">
+      Live well. Stay inspired.
+    </h2>
+
+    <p className="text-base md:text-xl leading-relaxed text-[#FAF5EC]/80 max-w-xl mx-auto mb-8">
+      Let us host you at a pivotal moment in your journey.
+    </p>
+
+    <Link
+      href="/listings"
+      className="inline-block px-7 py-3 bg-[#FFFFFF] hover:opacity-90 text-[#1F2D2A] text-sm md:text-base font-medium rounded-full transition duration-200 shadow-lg whitespace-nowrap"
+    >
+      Browse rooms and units
+    </Link>
+  </div>
 </section>
 
       <Footer />
