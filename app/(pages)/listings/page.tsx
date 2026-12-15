@@ -2,12 +2,12 @@
 
 "use client";
 
-import { use, useEffect, useState, useCallback } from "react";
-import Image from "next/image";
+import { use, useEffect, useState, useCallback, useRef } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import Navbar from "@/app/components/Navbar";
 import Footer from "@/app/components/Footer";
+import PhotoCarousel, { toImageUrls } from "@/app/components/PhotoCarousel";
 import { DURATION_RULES, validateDuration } from "@/lib/durationRules";
 
 type RentalType = "long_term" | "mid_term" | "short_term";
@@ -18,10 +18,8 @@ interface UnitApiShape {
   description: string;
   rentalType: RentalType;
   pricePerMonth?: number;
-  furnished?: boolean;
-  images: string[];
+  images: unknown;
   amenities: string[];
-  bedrooms: number;
   status: "active" | "inactive" | "archived";
 }
 
@@ -30,8 +28,7 @@ interface RoomApiShape {
   label: string;
   description: string;
   pricePerNight: number;
-  furnished: boolean;
-  images: string[];
+  images: unknown;
   currentTenant: string | null;
   status: "active" | "inactive";
 }
@@ -44,7 +41,6 @@ interface Listing {
   rentalType: RentalType;
   price: number;
   priceUnit: "month" | "night";
-  furnished: boolean;
   images: string[];
   amenities: string[];
   isAvailable: boolean;
@@ -87,9 +83,37 @@ const INPUT_CLASS =
   "block w-full min-w-0 px-3 py-2.5 border border-[#1F3A34]/20 rounded-lg bg-white text-[#1F3A34] text-sm focus:outline-none focus:ring-2 focus:ring-[#B5532C]";
 const LABEL_CLASS = "block text-sm font-medium text-[#1F3A34] mb-1";
 
-// Round white arrow buttons on the photo carousel
-const ARROW_CLASS =
-  "absolute top-1/2 z-10 flex h-9 w-9 -translate-y-1/2 items-center justify-center rounded-full bg-white/90 text-[#1F3A34] shadow-md transition hover:bg-white hover:scale-105";
+// -----------------------------------------------
+// Fetch rows from an API route
+//
+// Returns null when the request fails, so the page can tell
+// "the API is broken" apart from "there are no listings".
+// Failures are logged to the browser console.
+// -----------------------------------------------
+
+async function getRows<T>(url: string): Promise<T[] | null> {
+  try {
+    const res = await fetch(url);
+
+    if (!res.ok) {
+      console.error(`[listings] ${url} responded with HTTP ${res.status}`);
+      return null;
+    }
+
+    const json = await res.json();
+    const rows = Array.isArray(json) ? json : json?.data;
+
+    if (json?.success === false || !Array.isArray(rows)) {
+      console.error(`[listings] ${url} returned an unexpected response`, json);
+      return null;
+    }
+
+    return rows as T[];
+  } catch (err) {
+    console.error(`[listings] ${url} failed`, err);
+    return null;
+  }
+}
 
 // -----------------------------------------------
 // Convert Unit -> Listing
@@ -103,9 +127,8 @@ function unitToListing(p: UnitApiShape): Listing {
     rentalType: p.rentalType,
     price: p.pricePerMonth ?? 0,
     priceUnit: "month",
-    furnished: Boolean(p.furnished),
-    images: p.images ?? [],
-    amenities: p.amenities ?? [],
+    images: toImageUrls(p.images),
+    amenities: Array.isArray(p.amenities) ? p.amenities : [],
     isAvailable: p.status === "active",
     href: `/units/${p._id}`,
   };
@@ -124,8 +147,7 @@ function roomToListing(r: RoomApiShape): Listing {
     rentalType: "short_term",
     price: r.pricePerNight ?? 0,
     priceUnit: "night",
-    furnished: r.furnished,
-    images: r.images ?? [],
+    images: toImageUrls(r.images),
     amenities: [],
     isAvailable: r.currentTenant === null && r.status === "active",
     href: `/rooms/${r._id}`,
@@ -133,133 +155,36 @@ function roomToListing(r: RoomApiShape): Listing {
 }
 
 // ───────────────────────────────────────────────
-// Listing card with a photo carousel
+// Listing card
 //
-// The whole card is still clickable: the title link is
-// stretched over the card with an ::after overlay. The
-// arrows and dots sit above that overlay (z-10), so
-// clicking them changes the photo instead of opening
-// the listing.
+// "View details" is the card's link (to /units/:id or /rooms/:id).
+// Its ::after overlay stretches over the whole card, so clicking
+// anywhere opens the listing. The carousel arrows and dots sit
+// above that overlay (z-10), so they change the photo instead.
 // ───────────────────────────────────────────────
 
 function ListingCard({ listing }: { listing: Listing }) {
-  const photos = listing.images.filter(Boolean);
-  const slides =
-    photos.length > 0 ? photos : [PLACEHOLDER_IMAGES[listing.rentalType]];
-  const last = slides.length - 1;
-  const hasMultiple = slides.length > 1;
-
-  const [index, setIndex] = useState(0);
-
   return (
     <div className="group relative bg-white rounded-2xl overflow-hidden flex flex-col min-w-0 shadow-sm hover:shadow-xl hover:-translate-y-1 transition duration-300">
-      {/* Image carousel */}
-      <div className="relative w-full h-56 sm:h-64 md:h-72 lg:h-80 overflow-hidden">
-        <div
-          className="flex h-full transition-transform duration-500 ease-out"
-          style={{ transform: `translateX(-${index * 100}%)` }}
-        >
-          {slides.map((src, i) => (
-            <div
-              key={`${src}-${i}`}
-              className="relative h-full w-full shrink-0 overflow-hidden"
-            >
-              {/* Only the current photo and its neighbours are loaded */}
-              {Math.abs(i - index) <= 1 && (
-                <Image
-                  src={src}
-                  alt={`${listing.name || "Listing"} – photo ${i + 1}`}
-                  fill
-                  sizes="(max-width: 768px) 100vw, 50vw"
-                  className="object-cover transition duration-500 group-hover:scale-105"
-                />
-              )}
-            </div>
-          ))}
-        </div>
+      {/* Photos */}
+      <div className="relative">
+        <PhotoCarousel
+          images={listing.images}
+          alt={listing.name}
+          fallback={PLACEHOLDER_IMAGES[listing.rentalType]}
+          className="h-56 sm:h-64 md:h-72 lg:h-80"
+        />
 
-        {/* Rental type */}
         <span className="absolute top-3 left-3 px-3 py-1 bg-[#1F3A34]/90 text-[#FAF5EC] text-xs font-medium rounded-full">
           {RENTAL_TYPE_LABEL[listing.rentalType]}
         </span>
-
-        {hasMultiple && (
-          <>
-            {/* Previous */}
-            {index > 0 && (
-              <button
-                type="button"
-                onClick={() => setIndex(index - 1)}
-                aria-label="Previous photo"
-                className={`${ARROW_CLASS} left-3`}
-              >
-                <svg
-                  className="h-5 w-5"
-                  fill="none"
-                  stroke="currentColor"
-                  strokeWidth="2"
-                  viewBox="0 0 24 24"
-                  aria-hidden="true"
-                >
-                  <path strokeLinecap="round" strokeLinejoin="round" d="M15 19l-7-7 7-7" />
-                </svg>
-              </button>
-            )}
-
-            {/* Next */}
-            {index < last && (
-              <button
-                type="button"
-                onClick={() => setIndex(index + 1)}
-                aria-label="Next photo"
-                className={`${ARROW_CLASS} right-3`}
-              >
-                <svg
-                  className="h-5 w-5"
-                  fill="none"
-                  stroke="currentColor"
-                  strokeWidth="2"
-                  viewBox="0 0 24 24"
-                  aria-hidden="true"
-                >
-                  <path strokeLinecap="round" strokeLinejoin="round" d="M9 5l7 7-7 7" />
-                </svg>
-              </button>
-            )}
-
-            {/* Dots */}
-            <div className="absolute bottom-3 left-1/2 z-10 flex -translate-x-1/2 gap-1.5 rounded-full bg-black/30 px-2 py-1.5">
-              {slides.map((_, i) => (
-                <button
-                  key={i}
-                  type="button"
-                  onClick={() => setIndex(i)}
-                  aria-label={`Show photo ${i + 1}`}
-                  aria-current={i === index}
-                  className={
-                    "h-1.5 rounded-full transition-all " +
-                    (i === index
-                      ? "w-4 bg-white"
-                      : "w-1.5 bg-white/60 hover:bg-white")
-                  }
-                />
-              ))}
-            </div>
-          </>
-        )}
       </div>
 
       {/* Info */}
       <div className="p-4 sm:p-6 flex flex-col flex-1">
         <div className="flex flex-col gap-1 sm:flex-row sm:items-start sm:justify-between sm:gap-4 mb-2">
-          <h3 className="font-sans font-bold text-xl sm:text-2xl tracking-[-0.01em] text-[#1F2D2A] break-words min-w-0">
-            {/* Stretched link: makes the whole card clickable */}
-            <Link
-              href={listing.href}
-              className="after:absolute after:inset-0"
-            >
-              {listing.name}
-            </Link>
+          <h3 className="font-sans font-semibold text-xl sm:text-2xl tracking-[-0.01em] text-[#1F2D2A] break-words min-w-0">
+            {listing.name}
           </h3>
 
           <p className="text-[#B5532C] font-semibold text-lg whitespace-nowrap sm:pt-1">
@@ -270,11 +195,10 @@ function ListingCard({ listing }: { listing: Listing }) {
           </p>
         </div>
 
-        <p className="text-[#4A5A55] font-normal text-sm mb-4 line-clamp-2">
+        <p className="text-[#4A5A55] text-sm mb-4 line-clamp-2">
           {listing.description || "No description available."}
         </p>
 
-        {/* Amenities */}
         {listing.amenities.length > 0 && (
           <div className="flex flex-wrap gap-1.5 mb-4">
             {listing.amenities.slice(0, 3).map(amenity => (
@@ -294,11 +218,14 @@ function ListingCard({ listing }: { listing: Listing }) {
           </div>
         )}
 
-        {/* View details */}
         <div className="mt-auto">
-          <div className="py-2.5 group-hover:opacity-90 text-[#B5532C] font-sans font-bold text-sm transition">
-            View details →
-          </div>
+          <Link
+            href={listing.href}
+            aria-label={`View details for ${listing.name}`}
+            className="inline-flex items-center gap-1 py-2.5 text-sm font-semibold text-[#B5532C] underline-offset-4 hover:underline after:absolute after:inset-0"
+          >
+            View details <span aria-hidden="true">→</span>
+          </Link>
         </div>
       </div>
     </div>
@@ -337,6 +264,9 @@ export default function ListingsPage({ searchParams }: ListingsPageProps) {
   const [minPrice, setMinPrice] = useState("");
   const [maxPrice, setMaxPrice] = useState("");
 
+  // Lets a newer search replace an older one that finishes late.
+  const requestId = useRef(0);
+
   const availableCount = listings.filter(l => l.isAvailable).length;
 
   const fetchListings = useCallback(
@@ -347,109 +277,82 @@ export default function ListingsPage({ searchParams }: ListingsPageProps) {
       moveInVal = moveIn,
       moveOutVal = moveOut
     ) => {
+      const id = ++requestId.current;
       setLoading(true);
       setError("");
 
-      const dateParams = new URLSearchParams();
-      if (moveInVal) dateParams.set("moveIn", moveInVal);
-      if (moveOutVal) dateParams.set("moveOut", moveOutVal);
-      if (min) dateParams.set("minPrice", min);
-      if (max) dateParams.set("maxPrice", max);
+      const params = new URLSearchParams();
+      if (moveInVal) params.set("moveIn", moveInVal);
+      if (moveOutVal) params.set("moveOut", moveOutVal);
+      if (min) params.set("minPrice", min);
+      if (max) params.set("maxPrice", max);
+
+      // There is NO request for rentalType=short_term when fetching units.
+      const unitsUrl = (unitType: "long_term" | "mid_term") => {
+        const p = new URLSearchParams(params);
+        p.set("rentalType", unitType);
+        return `/api/units?${p.toString()}`;
+      };
+
+      const wantLongTerm = type === "all" || type === "long_term";
+      const wantMidTerm = type === "all" || type === "mid_term";
+      const wantRooms = type === "all" || type === "short_term";
 
       try {
-        // Determine what should be displayed
-        const wantLongTermUnits = type === "all" || type === "long_term";
-        const wantMidTermUnits = type === "all" || type === "mid_term";
-        const wantRooms = type === "all" || type === "short_term";
-
-        // There is NO request for rentalType=short_term when fetching units.
-        const longTermParams = new URLSearchParams(dateParams);
-        longTermParams.set("rentalType", "long_term");
-
-        const midTermParams = new URLSearchParams(dateParams);
-        midTermParams.set("rentalType", "mid_term");
-
-        // Fetch data
-        const [longTermRes, midTermRes, roomsRes] = await Promise.all([
-          wantLongTermUnits
-            ? fetch(`/api/units?${longTermParams.toString()}`).catch(() => null)
-            : Promise.resolve(null),
-
-          wantMidTermUnits
-            ? fetch(`/api/units?${midTermParams.toString()}`).catch(() => null)
-            : Promise.resolve(null),
-
-          wantRooms
-            ? fetch(`/api/rooms?${dateParams.toString()}`).catch(() => null)
-            : Promise.resolve(null),
+        const [longRows, midRows, roomRows] = await Promise.all([
+          wantLongTerm ? getRows<UnitApiShape>(unitsUrl("long_term")) : [],
+          wantMidTerm ? getRows<UnitApiShape>(unitsUrl("mid_term")) : [],
+          wantRooms ? getRows<RoomApiShape>(`/api/rooms?${params.toString()}`) : [],
         ]);
 
-        // Parse responses
-        const longTermData = longTermRes?.ok
-          ? await longTermRes.json()
-          : { success: false };
+        // A newer search has started: drop this result.
+        if (id !== requestId.current) return;
 
-        const midTermData = midTermRes?.ok
-          ? await midTermRes.json()
-          : { success: false };
-
-        const roomsData = roomsRes?.ok
-          ? await roomsRes.json()
-          : { success: false };
-
-        // Long-term units
         // Extra filtering ensures that even if the API accidentally returns
-        // another type, it cannot appear publicly.
-        const longTermUnits: Listing[] = longTermData.success
-          ? longTermData.data
-              .filter(
-                (p: UnitApiShape) =>
-                  p.status === "active" && p.rentalType === "long_term"
-              )
-              .map(unitToListing)
-          : [];
+        // another type or status, it cannot appear publicly.
+        const longTermUnits = (longRows ?? [])
+          .filter(p => p.status === "active" && p.rentalType === "long_term")
+          .map(unitToListing);
 
-        // Mid-term units
-        const midTermUnits: Listing[] = midTermData.success
-          ? midTermData.data
-              .filter(
-                (p: UnitApiShape) =>
-                  p.status === "active" && p.rentalType === "mid_term"
-              )
-              .map(unitToListing)
-          : [];
+        const midTermUnits = (midRows ?? [])
+          .filter(p => p.status === "active" && p.rentalType === "mid_term")
+          .map(unitToListing);
 
         // Rooms are the public short-term listings.
-        const rooms: Listing[] = roomsData.success
-          ? roomsData.data
-              .filter((r: RoomApiShape) => r.status === "active")
-              .map(roomToListing)
-          : [];
+        const rooms = (roomRows ?? [])
+          .filter(r => r.status === "active")
+          .map(roomToListing);
 
-        // Combine listings (short-term Units are NOT included)
+        if (process.env.NODE_ENV !== "production") {
+          // "fetched → shown": if the first number is higher, the
+          // active / rentalType filter above is dropping rows.
+          console.info("[listings] fetched → shown", {
+            longTerm: `${longRows?.length ?? "failed"} → ${longTermUnits.length}`,
+            midTerm: `${midRows?.length ?? "failed"} → ${midTermUnits.length}`,
+            rooms: `${roomRows?.length ?? "failed"} → ${rooms.length}`,
+          });
+        }
+
         setListings([...longTermUnits, ...midTermUnits, ...rooms]);
 
-        // Error handling
-        if (!longTermData.success && wantLongTermUnits) {
-          setError(
-            prev => prev || "Long-term listings aren't available right now."
-          );
+        const failures: string[] = [];
+        if (wantLongTerm && longRows === null) {
+          failures.push("Long-term listings aren't available right now.");
         }
-
-        if (!midTermData.success && wantMidTermUnits) {
-          setError(
-            prev => prev || "Mid-term listings aren't available right now."
-          );
+        if (wantMidTerm && midRows === null) {
+          failures.push("Mid-term listings aren't available right now.");
         }
-
-        if (!roomsData.success && wantRooms) {
-          setError(prev => prev || "Rooms aren't available right now.");
+        if (wantRooms && roomRows === null) {
+          failures.push("Rooms aren't available right now.");
         }
+        setError(failures[0] ?? "");
       } catch (err) {
-        console.error("Failed to fetch listings:", err);
-        setError("Something went wrong. Please try again.");
+        console.error("[listings] failed to build the list", err);
+        if (id === requestId.current) {
+          setError("Something went wrong. Please try again.");
+        }
       } finally {
-        setLoading(false);
+        if (id === requestId.current) setLoading(false);
       }
     },
     [rentalType, minPrice, maxPrice, moveIn, moveOut]
@@ -533,7 +436,8 @@ export default function ListingsPage({ searchParams }: ListingsPageProps) {
   // ─────────────────────────────────────────────
 
   return (
-    <div className="min-h-screen bg-[#F0E6D3] overflow-x-hidden">
+    // overflow-x-clip (not -hidden) so the sticky navbar keeps working
+    <div className="min-h-screen bg-[#F0E6D3] overflow-x-clip">
       <Navbar />
 
       {/* One container controls the left/right padding for the header and the content */}
@@ -541,7 +445,7 @@ export default function ListingsPage({ searchParams }: ListingsPageProps) {
 
         {/* ── Page Header ── */}
         <section className="pt-10 pb-6 sm:pt-14 sm:pb-8 md:pt-20 md:pb-10">
-          <p className="text-xs sm:text-sm font-bold uppercase tracking-[0.2em] text-[#B5532C] mb-3 sm:mb-4">
+          <p className="text-xs sm:text-sm font-semibold uppercase tracking-[0.2em] text-[#B5532C] mb-3 sm:mb-4">
             6142 S Rhodes Ave, Chicago
           </p>
           <h1 className="font-serif font-normal text-3xl md:text-5xl leading-tight tracking-[-0.01em] text-[#1F3A34] mb-3">
@@ -563,10 +467,10 @@ export default function ListingsPage({ searchParams }: ListingsPageProps) {
                   key={tab.value}
                   onClick={() => setRentalType(tab.value)}
                   className={
-                    "px-3 py-1.5 sm:px-4 sm:py-2 rounded-full text-sm font-medium border transition " +
+                    "px-3 py-1.5 sm:px-4 sm:py-2 rounded-full text-sm border transition " +
                     (rentalType === tab.value
-                      ? "bg-[#1F3A34] border-[#1F3A34] text-[#FFFFFF]"
-                      : "border-[#3C4A46] border-2 text-[#1F2D2A] font-bold hover:border-[#1F3A34] hover:text-[#1F2D2A]")
+                      ? "bg-[#1F3A34] border-[#1F3A34] text-white font-medium"
+                      : "border-[#3C4A46] border-2 text-[#1F2D2A] font-semibold hover:border-[#1F3A34]")
                   }
                 >
                   {tab.label}
@@ -732,7 +636,7 @@ export default function ListingsPage({ searchParams }: ListingsPageProps) {
           <div className="flex flex-col sm:flex-row gap-3 justify-center">
             <Link
               href="/contact"
-              className="px-6 py-3 bg-[#B5532C] hover:opacity-90 text-white text-sm font-bold rounded-full transition duration-200 shadow-lg whitespace-nowrap"
+              className="px-6 py-3 bg-[#B5532C] hover:opacity-90 text-white text-sm font-semibold rounded-full transition duration-200 shadow-lg whitespace-nowrap"
             >
               Request a Viewing
             </Link>
@@ -742,7 +646,7 @@ export default function ListingsPage({ searchParams }: ListingsPageProps) {
                 href={`https://wa.me/${whatsapp}`}
                 target="_blank"
                 rel="noreferrer"
-                className="px-6 py-3 border-2 border-white text-white text-sm font-bold rounded-full hover:bg-white/10 transition duration-200 whitespace-nowrap"
+                className="px-6 py-3 border-2 border-white text-white text-sm font-semibold rounded-full hover:bg-white/10 transition duration-200 whitespace-nowrap"
               >
                 Chat on WhatsApp
               </a>

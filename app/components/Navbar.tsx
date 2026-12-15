@@ -68,10 +68,10 @@ export default function Navbar() {
   const lightText = isHero && !menuOpen; // white text only over dark hero pages
 
   // Transparent at the top of every page. Once scrolled it gets a frosted
-  // background so the links stay readable. An open mobile menu is solid white.
+  // background so the links stay readable. An open mobile menu is solid cream.
   let navBg = "bg-transparent";
   if (menuOpen) {
-    navBg = "bg-white shadow-sm";
+    navBg = "bg-[#FAF5EC] shadow-sm";
   } else if (scrolled) {
     navBg = isHero
       ? "bg-[#4A5A55]/60 backdrop-blur-md shadow-sm"
@@ -181,7 +181,7 @@ export default function Navbar() {
           <Link href="/" className="flex items-center gap-2">
             <span
               className={`font-serif text-xl font-semibold transition-colors ${
-                lightText ? "text-white" : "text-gray-900"
+                lightText ? "text-white" : "text-[#1F3A34]"
               }`}
             >
               Jluv Stays
@@ -200,7 +200,7 @@ export default function Navbar() {
                   className={`font-medium transition ${
                     lightText
                       ? "text-white/90 hover:text-white"
-                      : "text-gray-600 hover:text-[#7A1B0F]"
+                      : "text-[#1F3A34]/80 hover:text-[#B5532C]"
                   }`}
                 >
                   {link.label}
@@ -220,7 +220,7 @@ export default function Navbar() {
                       className={`relative px-3 h-9 flex items-center justify-center rounded-full transition text-sm font-medium ${
                         lightText
                           ? "text-white/90 hover:text-white hover:bg-white/10"
-                          : "text-gray-500 hover:text-[#3C4A46] hover:bg-[#3C4A46]"
+                          : "text-[#1F3A34]/70 hover:text-[#1F3A34] hover:bg-[#1F3A34]/10"
                       }`}
                       aria-label="Notifications"
                     >
@@ -234,20 +234,20 @@ export default function Navbar() {
 
                     {/* Bell dropdown */}
                     {bellOpen && (
-                      <div className="absolute right-0 mt-2 w-80 bg-white rounded-2xl shadow-xl border border-gray-100 overflow-hidden z-50">
+                      <div className="absolute right-0 mt-2 w-80 bg-white rounded-2xl shadow-xl border border-[#1F3A34]/10 overflow-hidden z-50">
 
                         {/* Header */}
-                        <div className="px-4 py-3 border-b border-gray-100 flex items-center justify-between">
+                        <div className="px-4 py-3 border-b border-[#1F3A34]/10 flex items-center justify-between">
                           <div>
-                            <h3 className="font-semibold text-gray-800 text-sm">Notifications</h3>
+                            <h3 className="font-semibold text-[#1F3A34] text-sm">Notifications</h3>
                             {unreadCount > 0 && (
-                              <p className="text-xs text-gray-400">{unreadCount} unread</p>
+                              <p className="text-xs text-[#1F3A34]/50">{unreadCount} unread</p>
                             )}
                           </div>
                           {unreadCount > 0 && (
                             <button
                               onClick={markAllRead}
-                              className="text-xs text-[#3C4A46] hover:opacity-80 font-medium"
+                              className="text-xs text-[#B5532C] hover:opacity-80 font-medium"
                             >
                               Mark all read
                             </button>
@@ -255,46 +255,46 @@ export default function Navbar() {
                         </div>
 
                         {/* List */}
-                        <div className="max-h-80 overflow-y-auto divide-y divide-gray-50">
+                        <div className="max-h-80 overflow-y-auto divide-y divide-[#1F3A34]/5">
                           {notifLoading ? (
                             <div className="flex justify-center py-8">
-                              <div className="w-5 h-5 border-2 border-[#3C4A46] border-t-transparent rounded-full animate-spin" />
+                              <div className="w-5 h-5 border-2 border-[#B5532C] border-t-transparent rounded-full animate-spin" />
                             </div>
                           ) : notifications.length === 0 ? (
                             <div className="py-10 text-center">
-                              <p className="text-gray-400 text-sm">No notifications yet.</p>
+                              <p className="text-[#1F3A34]/50 text-sm">No notifications yet.</p>
                             </div>
                           ) : (
                             notifications.map(n => (
                               <div
                                 key={n._id}
                                 onClick={() => markRead(n)}
-                                className={`flex gap-3 px-4 py-3.5 cursor-pointer hover:bg-gray-50 transition group relative ${
-                                  !n.isRead ? "bg-[#3C4A46]" : ""
+                                className={`flex gap-3 px-4 py-3.5 cursor-pointer hover:bg-[#F0E6D3]/40 transition group relative ${
+                                  !n.isRead ? "bg-[#F0E6D3]/60" : ""
                                 }`}
                               >
                                 {/* Content */}
                                 <div className="flex-1 min-w-0">
-                                  <p className={`text-sm leading-snug ${!n.isRead ? "font-semibold text-gray-800" : "font-medium text-gray-700"}`}>
+                                  <p className={`text-sm leading-snug ${!n.isRead ? "font-semibold text-[#1F3A34]" : "font-medium text-[#1F3A34]/80"}`}>
                                     {n.title}
                                   </p>
-                                  <p className="text-xs text-gray-500 mt-0.5 line-clamp-2">
+                                  <p className="text-xs text-[#1F3A34]/60 mt-0.5 line-clamp-2">
                                     {n.message}
                                   </p>
-                                  <p className="text-[11px] text-gray-400 mt-1">
+                                  <p className="text-[11px] text-[#1F3A34]/40 mt-1">
                                     {timeAgo(n.createdAt)}
                                   </p>
                                 </div>
 
                                 {/* Unread dot */}
                                 {!n.isRead && (
-                                  <div className="w-2 h-2 rounded-full bg-[#3C4A46] flex-shrink-0 mt-1.5" />
+                                  <div className="w-2 h-2 rounded-full bg-[#B5532C] flex-shrink-0 mt-1.5" />
                                 )}
 
                                 {/* Delete button */}
                                 <button
                                   onClick={e => deleteNotif(e, n._id)}
-                                  className="absolute top-2 right-2 opacity-0 group-hover:opacity-100 text-gray-300 hover:text-red-400 transition px-1.5 py-0.5 rounded text-xs"
+                                  className="absolute top-2 right-2 opacity-0 group-hover:opacity-100 text-[#1F3A34]/30 hover:text-red-500 transition px-1.5 py-0.5 rounded text-xs"
                                   aria-label="Delete notification"
                                 >
                                   Remove
@@ -306,11 +306,11 @@ export default function Navbar() {
 
                         {/* Footer */}
                         {notifications.length > 0 && (
-                          <div className="border-t border-gray-100 px-4 py-2.5 text-center">
+                          <div className="border-t border-[#1F3A34]/10 px-4 py-2.5 text-center">
                             <Link
                               href="/notifications"
                               onClick={() => setBellOpen(false)}
-                              className="text-xs text-[#3C4A46] hover:opacity-80 font-medium"
+                              className="text-xs text-[#B5532C] hover:opacity-80 font-medium"
                             >
                               View all notifications →
                             </Link>
@@ -327,19 +327,19 @@ export default function Navbar() {
                       className={`flex items-center gap-2.5 pl-2 pr-3 py-1.5 rounded-full border transition-all duration-150 ${
                         lightText
                           ? "border-white/40 bg-white/10 backdrop-blur-sm hover:bg-white/20"
-                          : "border-gray-200 bg-white hover:border-[#3C4A46] hover:shadow-sm"
+                          : "border-[#1F3A34]/20 bg-white hover:border-[#B5532C] hover:shadow-sm"
                       }`}
                     >
                       {photo ? (
-                        <Image src={photo} alt={name} width={32} height={32} className="w-8 h-8 rounded-full object-cover ring-2 ring-[#3C4A46]" />
+                        <Image src={photo} alt={name} width={32} height={32} className="w-8 h-8 rounded-full object-cover ring-2 ring-[#1F3A34]/15" />
                       ) : (
-                        <div className="w-8 h-8 rounded-full bg-[#3C4A46] flex items-center justify-center text-white text-sm font-semibold ring-2 ring-[#3C4A46]">
+                        <div className="w-8 h-8 rounded-full bg-[#1F3A34] flex items-center justify-center text-[#FAF5EC] text-sm font-semibold ring-2 ring-[#1F3A34]/15">
                           {name.charAt(0).toUpperCase()}
                         </div>
                       )}
                       <span
                         className={`text-sm font-medium max-w-[100px] truncate ${
-                          lightText ? "text-white" : "text-gray-700"
+                          lightText ? "text-white" : "text-[#1F3A34]"
                         }`}
                       >
                         {name.split(" ")[0]}
@@ -348,19 +348,19 @@ export default function Navbar() {
 
                     {/* Avatar dropdown */}
                     {dropdownOpen && (
-                      <div className="absolute right-0 mt-2 w-56 bg-white rounded-2xl shadow-xl border border-gray-100 overflow-hidden z-50">
+                      <div className="absolute right-0 mt-2 w-56 bg-white rounded-2xl shadow-xl border border-[#1F3A34]/10 overflow-hidden z-50">
                         {/* User info */}
-                        <div className="px-4 py-3.5 bg-gray-50 border-b border-gray-100 flex items-center gap-3">
+                        <div className="px-4 py-3.5 bg-[#FAF5EC] border-b border-[#1F3A34]/10 flex items-center gap-3">
                           {photo ? (
                             <Image src={photo} alt={name} width={36} height={36} className="w-9 h-9 rounded-full object-cover flex-shrink-0" />
                           ) : (
-                            <div className="w-9 h-9 rounded-full bg-[#3C4A46] flex items-center justify-center text-white text-sm font-semibold flex-shrink-0">
+                            <div className="w-9 h-9 rounded-full bg-[#1F3A34] flex items-center justify-center text-[#FAF5EC] text-sm font-semibold flex-shrink-0">
                               {name.charAt(0).toUpperCase()}
                             </div>
                           )}
                           <div className="min-w-0">
-                            <p className="text-sm font-semibold text-gray-800 truncate">{name}</p>
-                            <p className="text-xs text-gray-400 truncate">{session.user?.email}</p>
+                            <p className="text-sm font-semibold text-[#1F3A34] truncate">{name}</p>
+                            <p className="text-xs text-[#1F3A34]/50 truncate">{session.user?.email}</p>
                           </div>
                         </div>
 
@@ -371,7 +371,7 @@ export default function Navbar() {
                               key={item.href}
                               href={item.href}
                               onClick={() => setDropdownOpen(false)}
-                              className="flex items-center gap-3 px-4 py-2.5 text-sm text-gray-700 hover:bg-[#7A1B0F]/10 hover:text-[#7A1B0F] transition-colors"
+                              className="flex items-center gap-3 px-4 py-2.5 text-sm text-[#1F3A34]/80 hover:bg-[#F0E6D3]/60 hover:text-[#B5532C] transition-colors"
                             >
                               {item.label}
                             </Link>
@@ -379,7 +379,7 @@ export default function Navbar() {
                         </div>
 
                         {/* Sign out */}
-                        <div className="border-t border-gray-100 py-1.5">
+                        <div className="border-t border-[#1F3A34]/10 py-1.5">
                           <button
                             onClick={() => signOut({ callbackUrl: "/" })}
                             className="w-full flex items-center gap-3 px-4 py-2.5 text-sm text-red-500 hover:bg-red-50 transition-colors"
@@ -398,7 +398,7 @@ export default function Navbar() {
                     className={`px-4 py-2 text-sm font-medium transition ${
                       lightText
                         ? "text-white/90 hover:text-white"
-                        : "text-gray-700 hover:text-[#7A1B0F]"
+                        : "text-[#1F3A34] hover:text-[#B5532C]"
                     }`}
                   >
                     Sign In
@@ -408,7 +408,7 @@ export default function Navbar() {
                     className={`px-4 py-2 text-sm font-medium rounded-full hover:opacity-90 transition ${
                       lightText
                         ? "bg-[#FAF5EC] text-[#1F2D2A]"
-                        : "bg-[#3C4A46] text-white"
+                        : "bg-[#B5532C] text-white"
                     }`}
                   >
                     Create Account
@@ -418,29 +418,43 @@ export default function Navbar() {
             </div>
           </div>
 
-          {/* Mobile hamburger */}
+          {/* Mobile hamburger (three lines, turns into an X when open) */}
           <button
             onClick={() => setMenuOpen(!menuOpen)}
-            className={`md:hidden px-3 py-2 rounded-lg text-sm font-medium ${
+            className={`md:hidden p-2 rounded-lg transition ${
               lightText
                 ? "text-white hover:bg-white/10"
-                : "text-gray-600 hover:bg-gray-100"
+                : "text-[#1F3A34] hover:bg-[#1F3A34]/10"
             }`}
-            aria-label="Toggle menu"
+            aria-label={menuOpen ? "Close menu" : "Open menu"}
+            aria-expanded={menuOpen}
           >
-            {menuOpen ? "Close" : "Menu"}
+            <svg
+              className="h-6 w-6"
+              fill="none"
+              stroke="currentColor"
+              strokeWidth="2"
+              viewBox="0 0 24 24"
+              aria-hidden="true"
+            >
+              {menuOpen ? (
+                <path strokeLinecap="round" strokeLinejoin="round" d="M6 6l12 12M18 6L6 18" />
+              ) : (
+                <path strokeLinecap="round" strokeLinejoin="round" d="M4 6h16M4 12h16M4 18h16" />
+              )}
+            </svg>
           </button>
         </div>
 
         {/* ── Mobile Menu ── */}
         {menuOpen && (
-          <div className="md:hidden py-4 border-t border-gray-100 space-y-1 max-h-[calc(100vh-4rem)] overflow-y-auto">
+          <div className="md:hidden py-4 border-t border-[#1F3A34]/10 space-y-1 max-h-[calc(100vh-4rem)] overflow-y-auto">
             {NAV_LINKS.map(link => (
               <Link
                 key={link.href}
                 href={link.href}
                 onClick={() => setMenuOpen(false)}
-                className="block text-gray-600 hover:text-[#7A1B0F] py-2.5 px-2 font-medium rounded-lg hover:bg-gray-50 transition"
+                className="block text-[#1F3A34]/80 hover:text-[#B5532C] py-2.5 px-2 font-medium rounded-lg hover:bg-[#F0E6D3]/60 transition"
               >
                 {link.label}
               </Link>
@@ -449,17 +463,17 @@ export default function Navbar() {
             {session ? (
               <>
                 {/* Mobile user info */}
-                <div className="flex items-center gap-3 px-2 py-3 mt-1 border-t border-gray-100">
+                <div className="flex items-center gap-3 px-2 py-3 mt-1 border-t border-[#1F3A34]/10">
                   {photo ? (
                     <Image src={photo} alt={name} width={40} height={40} className="w-10 h-10 rounded-full object-cover" />
                   ) : (
-                    <div className="w-10 h-10 rounded-full bg-[#7A1B0F] flex items-center justify-center text-white font-semibold">
+                    <div className="w-10 h-10 rounded-full bg-[#1F3A34] flex items-center justify-center text-[#FAF5EC] font-semibold">
                       {name.charAt(0).toUpperCase()}
                     </div>
                   )}
                   <div>
-                    <p className="text-sm font-semibold text-gray-800">{name}</p>
-                    <p className="text-xs text-gray-400">{session.user?.email}</p>
+                    <p className="text-sm font-semibold text-[#1F3A34]">{name}</p>
+                    <p className="text-xs text-[#1F3A34]/50">{session.user?.email}</p>
                   </div>
                   {/* Mobile notification badge */}
                   {unreadCount > 0 && (
@@ -478,7 +492,7 @@ export default function Navbar() {
                     key={item.href}
                     href={item.href}
                     onClick={() => setMenuOpen(false)}
-                    className="flex items-center gap-3 text-gray-600 hover:text-[#7A1B0F] py-2.5 px-2 font-medium rounded-lg hover:bg-gray-50 transition"
+                    className="flex items-center gap-3 text-[#1F3A34]/80 hover:text-[#B5532C] py-2.5 px-2 font-medium rounded-lg hover:bg-[#F0E6D3]/60 transition"
                   >
                     {item.label}
                   </Link>
@@ -487,7 +501,7 @@ export default function Navbar() {
                 <Link
                   href="/notifications"
                   onClick={() => setMenuOpen(false)}
-                  className="flex items-center gap-3 text-gray-600 hover:text-[#7A1B0F] py-2.5 px-2 font-medium rounded-lg hover:bg-gray-50 transition"
+                  className="flex items-center gap-3 text-[#1F3A34]/80 hover:text-[#B5532C] py-2.5 px-2 font-medium rounded-lg hover:bg-[#F0E6D3]/60 transition"
                 >
                   Notifications
                   {unreadCount > 0 && (
@@ -505,9 +519,21 @@ export default function Navbar() {
                 </button>
               </>
             ) : (
-              <div className="pt-2 border-t border-gray-100 space-y-2">
-                <Link href="/login"    onClick={() => setMenuOpen(false)} className="block text-gray-600 hover:text-[#7A1B0F] py-2.5 px-2 font-medium rounded-lg hover:bg-gray-50 transition">Sign In</Link>
-                <Link href="/register" onClick={() => setMenuOpen(false)} className="block py-2.5 px-4 bg-[#7A1B0F] text-white rounded-lg font-medium text-center hover:opacity-90 transition">Create Account</Link>
+              <div className="pt-2 border-t border-[#1F3A34]/10 space-y-2">
+                <Link
+                  href="/login"
+                  onClick={() => setMenuOpen(false)}
+                  className="block text-[#1F3A34]/80 hover:text-[#B5532C] py-2.5 px-2 font-medium rounded-lg hover:bg-[#F0E6D3]/60 transition"
+                >
+                  Sign In
+                </Link>
+                <Link
+                  href="/register"
+                  onClick={() => setMenuOpen(false)}
+                  className="block py-2.5 px-4 bg-[#1F3A34] text-white rounded-full font-medium text-center hover:opacity-90 transition"
+                >
+                  Create Account
+                </Link>
               </div>
             )}
           </div>
