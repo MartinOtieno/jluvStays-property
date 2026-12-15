@@ -82,8 +82,9 @@ const PLACEHOLDER_IMAGES: Record<RentalType, string> = {
   short_term: "https://images.unsplash.com/photo-1631049307264-da0ec9d70304?w=800",
 };
 
+// min-w-0 stops native date inputs from overflowing their column on small screens
 const INPUT_CLASS =
-  "w-full px-3 py-2.5 border border-[#1F3A34]/20 rounded-lg bg-white text-[#1F3A34] text-sm focus:outline-none focus:ring-2 focus:ring-[#B5532C]";
+  "block w-full min-w-0 px-3 py-2.5 border border-[#1F3A34]/20 rounded-lg bg-white text-[#1F3A34] text-sm focus:outline-none focus:ring-2 focus:ring-[#B5532C]";
 const LABEL_CLASS = "block text-sm font-medium text-[#1F3A34] mb-1";
 
 // -----------------------------------------------
@@ -363,15 +364,15 @@ export default function ListingsPage({ searchParams }: ListingsPageProps) {
   // ─────────────────────────────────────────────
 
   return (
-    <div className="min-h-screen bg-[#F0E6D3]">
+    <div className="min-h-screen bg-[#F0E6D3] overflow-x-hidden">
       <Navbar />
 
       {/* One container controls the left/right padding for the header and the content */}
-      <div className="max-w-7xl mx-auto px-6 md:px-12 lg:px-24">
+      <div className="max-w-7xl mx-auto px-4 sm:px-6 md:px-12 lg:px-24">
 
         {/* ── Page Header ── */}
-        <section className="pt-14 pb-8 md:pt-20 md:pb-10">
-          <p className="text-sm font-medium uppercase tracking-[0.2em] text-[#B5532C] mb-4">
+        <section className="pt-10 pb-6 sm:pt-14 sm:pb-8 md:pt-20 md:pb-10">
+          <p className="text-xs sm:text-sm font-medium uppercase tracking-[0.2em] text-[#B5532C] mb-3 sm:mb-4">
             6142 S Rhodes Ave, Chicago
           </p>
           <h1 className="font-serif font-normal text-3xl md:text-5xl leading-tight tracking-[-0.01em] text-[#1F3A34] mb-3">
@@ -383,7 +384,7 @@ export default function ListingsPage({ searchParams }: ListingsPageProps) {
           </p>
         </section>
 
-        <div className="pb-16">
+        <div className="pb-12 sm:pb-16">
           {/* ── Filters Bar ── */}
           <div className="mb-8">
             {/* Rental type tabs */}
@@ -393,7 +394,7 @@ export default function ListingsPage({ searchParams }: ListingsPageProps) {
                   key={tab.value}
                   onClick={() => setRentalType(tab.value)}
                   className={
-                    "px-4 py-2 rounded-full text-sm font-medium border transition " +
+                    "px-3 py-1.5 sm:px-4 sm:py-2 rounded-full text-sm font-medium border transition " +
                     (rentalType === tab.value
                       ? "bg-[#1F3A34] border-[#1F3A34] text-[#FFFFFF]"
                       : "border-[#3C4A46] border-2 text-[#1F2D2A] font-bold hover:border-[#1F3A34] hover:text-[#1F2D2A]")
@@ -404,7 +405,7 @@ export default function ListingsPage({ searchParams }: ListingsPageProps) {
               ))}
 
               {(loading || listings.length > 0) && (
-                <p className="text-base md:text-lg py-2 px-4 text-[#B5532C] font-sans">
+                <p className="w-full sm:w-auto text-sm sm:text-base md:text-lg py-1 sm:py-2 sm:px-4 text-[#B5532C] font-sans">
                   {loading
                     ? "Loading listings..."
                     : `${availableCount} ${availableCount === 1 ? "home" : "homes"} available`}
@@ -418,9 +419,9 @@ export default function ListingsPage({ searchParams }: ListingsPageProps) {
               </p>
             )}
 
-            {/* Filters */}
-            <div className="flex flex-wrap gap-4 items-end">
-              <div className="flex-1 min-w-[140px]">
+            {/* Filters: 2-column grid on phones, one row on large screens */}
+            <div className="grid grid-cols-2 gap-3 sm:gap-4 lg:flex lg:flex-wrap lg:items-end">
+              <div className="min-w-0 lg:flex-1 lg:min-w-[140px]">
                 <label className={LABEL_CLASS}>Move-in</label>
                 <input
                   type="date"
@@ -430,7 +431,7 @@ export default function ListingsPage({ searchParams }: ListingsPageProps) {
                 />
               </div>
 
-              <div className="flex-1 min-w-[140px]">
+              <div className="min-w-0 lg:flex-1 lg:min-w-[140px]">
                 <label className={LABEL_CLASS}>Move-out</label>
                 <input
                   type="date"
@@ -440,7 +441,7 @@ export default function ListingsPage({ searchParams }: ListingsPageProps) {
                 />
               </div>
 
-              <div className="flex-1 min-w-[120px]">
+              <div className="min-w-0 lg:flex-1 lg:min-w-[120px]">
                 <label className={LABEL_CLASS}>Min Price ($)</label>
                 <input
                   type="number"
@@ -451,7 +452,7 @@ export default function ListingsPage({ searchParams }: ListingsPageProps) {
                 />
               </div>
 
-              <div className="flex-1 min-w-[120px]">
+              <div className="min-w-0 lg:flex-1 lg:min-w-[120px]">
                 <label className={LABEL_CLASS}>Max Price ($)</label>
                 <input
                   type="number"
@@ -462,17 +463,17 @@ export default function ListingsPage({ searchParams }: ListingsPageProps) {
                 />
               </div>
 
-              <div className="flex gap-2">
+              <div className="col-span-2 flex gap-2 lg:col-span-1">
                 <button
                   onClick={handleSearch}
-                  className="px-6 py-2.5 bg-[#B5532C] hover:opacity-90 text-white text-sm font-medium rounded-full transition"
+                  className="flex-1 lg:flex-none px-6 py-2.5 bg-[#B5532C] hover:opacity-90 text-white text-sm font-medium rounded-full transition"
                 >
                   Search
                 </button>
 
                 <button
                   onClick={handleClear}
-                  className="px-6 py-2.5 border border-[#1F3A34]/20 hover:bg-[#F0E6D3]/60 text-[#1F3A34] text-sm font-medium rounded-full transition"
+                  className="flex-1 lg:flex-none px-6 py-2.5 border border-[#1F3A34]/20 hover:bg-[#F0E6D3]/60 text-[#1F3A34] text-sm font-medium rounded-full transition"
                 >
                   Clear
                 </button>
@@ -490,8 +491,8 @@ export default function ListingsPage({ searchParams }: ListingsPageProps) {
                   key={i}
                   className="bg-white rounded-2xl overflow-hidden border border-[#1F3A34]/10 shadow-sm animate-pulse"
                 >
-                  <div className="h-64 bg-[#1F3A34]/10" />
-                  <div className="p-6 space-y-3">
+                  <div className="h-56 sm:h-64 md:h-72 lg:h-80 bg-[#1F3A34]/10" />
+                  <div className="p-4 sm:p-6 space-y-3">
                     <div className="h-4 bg-[#1F3A34]/10 rounded w-3/4" />
                     <div className="h-4 bg-[#1F3A34]/10 rounded w-1/2" />
                     <div className="h-4 bg-[#1F3A34]/10 rounded w-2/3" />
@@ -504,7 +505,7 @@ export default function ListingsPage({ searchParams }: ListingsPageProps) {
 
           {/* ── Error State ── */}
           {!loading && error && listings.length === 0 && (
-            <div className="text-center py-20">
+            <div className="text-center py-16 sm:py-20">
               <p className="text-red-600 text-lg mb-4">{error}</p>
 
               <button
@@ -518,7 +519,7 @@ export default function ListingsPage({ searchParams }: ListingsPageProps) {
 
           {/* ── Empty State ── */}
           {!loading && !error && listings.length === 0 && (
-            <div className="text-center py-20">
+            <div className="text-center py-16 sm:py-20">
               <h3 className="font-serif font-normal text-2xl text-[#1F3A34] mb-2">
                 No listings found
               </h3>
@@ -536,17 +537,18 @@ export default function ListingsPage({ searchParams }: ListingsPageProps) {
             </div>
           )}
 
-          {/* ── Listings Grid (2 columns) ── */}
+          {/* ── Listings Grid (1 column on phones, 2 from md up) ── */}
           {!loading && listings.length > 0 && (
             <div className="grid grid-cols-1 md:grid-cols-2 gap-6 md:gap-8">
               {listings.map(listing => (
                 <Link
                   key={listing._id}
                   href={listing.href}
-                  className="group bg-white rounded-2xl overflow-hidden border border-[#1F3A34]/10 flex flex-col shadow-sm hover:shadow-xl hover:-translate-y-1 transition duration-300"
+                  className="group bg-white rounded-2xl overflow-hidden flex flex-col min-w-0 shadow-sm hover:shadow-xl hover:-translate-y-1 transition duration-300"
                 >
-                  {/* Image */}
-                  <div className="relative h-64 overflow-hidden">
+                  {/* Image: responsive height (the old `h-100` is not a standard
+                      Tailwind class and was a fixed 400px on phones) */}
+                  <div className="relative w-full h-56 sm:h-64 md:h-72 lg:h-80 overflow-hidden">
                     <Image
                       src={getListingImage(listing)}
                       alt={listing.name || "Listing photo"}
@@ -562,13 +564,13 @@ export default function ListingsPage({ searchParams }: ListingsPageProps) {
                   </div>
 
                   {/* Info */}
-                  <div className="p-6 flex flex-col flex-1">
-                    <div className="flex items-start justify-between gap-4 mb-2">
-                      <h3 className="font-sans font-bold text-2xl tracking-[-0.01em] text-[#1F2D2A]">
+                  <div className="p-4 sm:p-6 flex flex-col flex-1">
+                    <div className="flex flex-col gap-1 sm:flex-row sm:items-start sm:justify-between sm:gap-4 mb-2">
+                      <h3 className="font-sans font-bold text-xl sm:text-2xl tracking-[-0.01em] text-[#1F2D2A] break-words min-w-0">
                         {listing.name}
                       </h3>
 
-                      <p className="text-[#B5532C] font-semibold text-lg whitespace-nowrap pt-1">
+                      <p className="text-[#B5532C] font-semibold text-lg whitespace-nowrap sm:pt-1">
                         ${listing.price.toLocaleString()}
                         <span className="text-[#1F3A34]/50 text-sm font-normal">
                           /{listing.priceUnit}
@@ -615,7 +617,7 @@ export default function ListingsPage({ searchParams }: ListingsPageProps) {
       </div>
 
       {/* ── Help / CTA ── */}
-      <section className="bg-[#1F3A34] py-10 md:py-18 px-6">
+      <section className="bg-[#1F3A34] py-12 md:py-16 px-4 sm:px-6">
         <div className="max-w-3xl mx-auto text-center">
           <h2 className="font-serif font-normal text-3xl md:text-4xl leading-tight tracking-[-0.01em] text-[#FAF5EC] mb-4">
             Not sure which stay fits?

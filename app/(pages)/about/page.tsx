@@ -31,19 +31,19 @@ const VALUES = [
 
 export default function AboutPage() {
   return (
-    <div className="min-h-screen bg-[#FAF5EC]">
+    <div className="min-h-screen bg-[#FAF5EC] overflow-x-hidden">
       <Navbar />
 
       {/* ── Intro ── */}
-      <section className="px-6 md:px-12 lg:px-16 pt-14 pb-16 md:pt-20 md:pb-24">
+      <section className="px-4 sm:px-6 md:px-12 lg:px-16 pt-10 pb-12 sm:pt-14 sm:pb-16 md:pt-20 md:pb-24">
         <div className="max-w-4xl mx-auto text-center">
-          <p className="text-sm font-xl font-bold uppercase tracking-[0.2em] text-[#B5532C] mb-2">
+          <p className="text-sm font-bold uppercase tracking-[0.2em] text-[#B5532C] mb-2">
             About Jluv Stays
           </p>
-          <h1 className="font-serif font-normal text-4xl md:text-6xl leading-tight tracking-[-0.01em] text-[#1F3A34] mb-6">
+          <h1 className="font-serif font-normal text-3xl sm:text-4xl md:text-6xl leading-tight tracking-[-0.01em] text-[#1F3A34] mb-6">
             We host, not just rent.
           </h1>
-          <p className="text-lg md:text-xl leading-relaxed text-[#3C4A46] max-w-2xl mx-auto text-pretty">
+          <p className="text-base sm:text-lg md:text-xl leading-relaxed text-[#3C4A46] max-w-2xl mx-auto text-pretty">
             Jluv Stays offers thoughtfully designed, fully furnished homes for
             students, international students, visiting scholars and working
             professionals who need flexible mid-term housing.
@@ -52,82 +52,81 @@ export default function AboutPage() {
       </section>
 
       {/* ── Founder ── */}
-      <section className=" px-6 md:px-12 lg:px-16 py-5 md:py-10">
-        <div className="max-w-6xl mx-auto grid gap-12 md:gap-16 md:grid-cols-5 items-center">
+      <section className="px-4 sm:px-6 md:px-12 lg:px-16 py-5 md:py-10">
+        <div className="max-w-6xl mx-auto grid gap-8 md:gap-16 md:grid-cols-5 items-center">
 
-          {/* Photo */}
-          <div className="md:col-span-2 relative">
-            <div
-              aria-hidden="true"
-              className="absolute inset-0 translate-x-3 translate-y-3 rounded-2xl"
-            />
-            <div className="relative aspect-[4/5] overflow-hidden rounded-2xl shadow-xl">
+          {/* Photo: capped width and centred on phones so it is never
+              a huge full-width block; fills its column from md up */}
+          <div className="md:col-span-2 relative w-full max-w-xs sm:max-w-sm mx-auto md:max-w-none">
+            <div className="relative aspect-[4/5] w-full overflow-hidden rounded-2xl shadow-xl">
               <Image
                 src="/founder.png"
                 alt={`Portrait of ${FOUNDER_NAME}, founder of Jluv Stays`}
                 fill
-                sizes="(min-width: 768px) 40vw, 100vw"
-                className="object-cover"
+                sizes="(min-width: 768px) 40vw, (min-width: 640px) 384px, 320px"
+                className="object-cover object-top"
               />
             </div>
-
           </div>
 
           {/* Story */}
-          <div className="md:col-span-3">
-            <p className="text-sm font-medium uppercase tracking-[0.2em] text-[#B5532C] mb-4">
+          <div className="md:col-span-3 min-w-0">
+            <p className="text-sm font-medium uppercase tracking-[0.2em] text-[#B5532C] mb-3 sm:mb-4">
               Meet the founder
             </p>
 
-            <h2 className="font-serif font-normal text-3xl md:text-5xl leading-tight tracking-[-0.01em] text-[#1F3A34] mb-8">
+            <h2 className="font-serif font-normal text-3xl md:text-5xl leading-tight tracking-[-0.01em] text-[#1F3A34] mb-6 sm:mb-8 break-words">
               {FOUNDER_NAME}
             </h2>
 
-            <div className="space-y-6">
+            <div className="space-y-5 sm:space-y-6">
               {STORY.map((paragraph, i) => (
-                <div key={i} className="flex gap-4">
-                  <div className="flex h-8 w-8 shrink-0 items-center justify-center font-bold text-4xl font-serif  text-[#B5532C]">
+                <div key={i} className="flex gap-3 sm:gap-4">
+                  <div className="flex h-8 w-8 shrink-0 items-center justify-center font-bold text-3xl sm:text-4xl font-serif text-[#B5532C]">
                     {i + 1}
                   </div>
-                  <p className="text-base md:text-lg leading-relaxed text-[#1F3A34]">
+                  <p className="min-w-0 text-base md:text-lg leading-relaxed text-[#1F3A34]">
                     {paragraph}
                   </p>
                 </div>
               ))}
             </div>
-            <div className="w-150 h-px bg-[#B5532C] font-bold mb-6 my-6" />
+
+            {/* Divider: was a fixed 600px wide line that pushed the page
+                sideways on phones; now it fits its container */}
+            <div className="w-full max-w-xl h-px bg-[#B5532C] my-6" />
 
             <figure className="max-w-3xl">
-
-          <blockquote className="font-serif font-normal text-2xl md:text-xl leading-snug tracking-[-0.01em] text-[#1F2D2A] text-balance">
-            A one-line quote from you, in your own voice.
-          </blockquote>
-        </figure>
+              <blockquote className="font-serif font-normal text-xl md:text-xl leading-snug tracking-[-0.01em] text-[#1F2D2A] text-balance">
+                A one-line quote from you, in your own voice.
+              </blockquote>
+            </figure>
           </div>
         </div>
       </section>
 
-      {/* ── mission & Vision── */}
-      <section className="bg-[#1F3A34] px-6 md:px-12 lg:px-16 py-10 md:py-18">
-        <div className="max-w-6xl mx-auto grid gap-12 md:grid-cols-2 md:gap-0">
+      {/* ── Mission & Vision ── */}
+      <section className="bg-[#1F3A34] px-4 sm:px-6 md:px-12 lg:px-16 py-10 md:py-16">
+        <div className="max-w-6xl mx-auto grid gap-10 md:grid-cols-2 md:gap-0">
 
           {/* Mission */}
           <div className="md:pr-12 lg:pr-16">
             <h2 className="text-sm font-medium uppercase tracking-[0.2em] text-[#D4BF9B] mb-4">
               Our Mission
             </h2>
-            <p className="font-serif font-normal text-xl md:text-xl leading-snug tracking-[-0.01em] text-[#FAF5EC] text-pretty">
+            <p className="font-serif font-normal text-lg sm:text-xl leading-snug tracking-[-0.01em] text-[#FAF5EC] text-pretty">
               To host students and professionals with care by offering move-in-ready
               rooms that remove the stress of transition, so guests can focus on
               learning, growth and purpose.
             </p>
           </div>
+
           {/* Vision */}
-          <div className="pt-12 border-t border-[#FAF5EC]/15 md:pt-0 md:border-t-0 md:border-l md:pl-12 lg:pl-16">
+          <div className="pt-10 border-t border-[#FAF5EC]/15 md:pt-0 md:border-t-0 md:border-l md:pl-12 lg:pl-16">
             <h2 className="text-sm font-medium uppercase tracking-[0.2em] text-[#D4BF9B] mb-4">
               Our Vision
             </h2>
-            <p className="font-serif font-normal text-xl md:text-xl leading-snug tracking-[-0.01em] text-[#FAF5EC] text-pretty">
+            <p className="font-serif font-normal text-lg sm:text-xl leading-snug tracking-[-0.01em] text-[#FAF5EC] text-pretty">
               To become a globally recognizable hosting-first housing brand that turns
               temporary stays into meaningful living experiences.
             </p>
@@ -136,11 +135,12 @@ export default function AboutPage() {
         </div>
       </section>
 
-      <section className="bg-[#FAF5EC] px-6 md:px-12 lg:px-16 py-16 md:py-18">
+      {/* ── Values ── */}
+      <section className="bg-[#FAF5EC] px-4 sm:px-6 md:px-12 lg:px-16 py-12 md:py-16">
         <div className="max-w-6xl mx-auto">
 
           {/* Header */}
-          <div className="max-w-2xl  mb-12 md:mb-10">
+          <div className="max-w-2xl mb-8 md:mb-10">
             <h2 className="font-serif font-normal text-3xl md:text-5xl leading-tight tracking-[-0.01em] text-[#1F3A34] mb-4">
               What we stand for
             </h2>
@@ -150,11 +150,11 @@ export default function AboutPage() {
           </div>
 
           {/* Values */}
-          <div className="grid gap-6 sm:grid-cols-2 lg:grid-cols-3">
+          <div className="grid gap-4 sm:gap-6 sm:grid-cols-2 lg:grid-cols-3">
             {VALUES.map(value => (
               <div
                 key={value.title}
-                className="bg-white rounded-2xl border border-[#1F3A34]/10 p-8 shadow-sm hover:shadow-md hover:-translate-y-1 transition duration-200"
+                className="bg-white rounded-2xl border border-[#1F3A34]/10 p-6 sm:p-8 shadow-sm hover:shadow-md hover:-translate-y-1 transition duration-200"
               >
                 <h3 className="font-serif font-normal text-2xl tracking-[-0.01em] text-[#1F3A34] mb-3">
                   {value.title}
@@ -167,13 +167,15 @@ export default function AboutPage() {
           </div>
         </div>
       </section>
-      <section className="bg-[#F0E6D3] px-6 md:px-12 lg:px-16 py-10 md:py-18">
+
+      {/* ── Stewards ── */}
+      <section className="bg-[#F0E6D3] px-4 sm:px-6 md:px-12 lg:px-16 py-10 md:py-16">
         <div className="max-w-3xl mx-auto text-center">
-          <h2 className="font-serif font-normal text-3xl md:text-3xl leading-tight tracking-[-0.01em] text-[#1F3A34] text-balance mb-4">
+          <h2 className="font-serif font-normal text-2xl sm:text-3xl leading-tight tracking-[-0.01em] text-[#1F3A34] text-balance mb-4">
             Stewards of space and community
           </h2>
 
-          <p className="text-lg md:text-xl leading-relaxed text-[#1F2D2A] text-pretty max-w-3xl mx-auto">
+          <p className="text-base sm:text-lg md:text-xl leading-relaxed text-[#1F2D2A] text-pretty max-w-3xl mx-auto">
             We see ourselves as stewards, not just property owners. Every stay is a
             chance to support someone at a pivotal moment in their journey, and we
             want to host dream chasers near every school and hospital in Chicago.
@@ -181,7 +183,8 @@ export default function AboutPage() {
         </div>
       </section>
 
-      <section className="bg-[#B5532C] py-8 md:py-16 px-6">
+      {/* ── CTA ── */}
+      <section className="bg-[#B5532C] py-10 md:py-16 px-4 sm:px-6">
         <div className="max-w-3xl mx-auto text-center">
           <h2 className="font-serif font-normal text-3xl md:text-5xl leading-tight tracking-[-0.01em] text-[#FAF5EC] mb-5">
             Live well. Stay inspired.
@@ -199,7 +202,8 @@ export default function AboutPage() {
           </Link>
         </div>
       </section>
+
       <Footer />
-  </div>
+    </div>
   );
 }

@@ -40,6 +40,14 @@ const PLACEHOLDER_IMAGES: Record<string, string> = {
     "https://images.unsplash.com/photo-1631049307264-da0ec9d70304?w=800",
 };
 
+// Shared styles (same palette and field style as the listings page)
+const INPUT_CLASS =
+  "block w-full min-w-0 px-3 py-2.5 border border-[#1F3A34]/20 rounded-lg bg-white text-[#1F3A34] text-sm placeholder:text-[#1F3A34]/40 focus:outline-none focus:ring-2 focus:ring-[#B5532C]";
+const LABEL_CLASS = "block text-sm font-medium text-[#1F3A34] mb-1";
+const CARD_CLASS =
+  "bg-white rounded-2xl border border-[#1F3A34]/10 shadow-sm p-5 sm:p-6";
+const PAGE_CONTAINER = "max-w-7xl mx-auto px-4 sm:px-6 md:px-12 lg:px-24";
+
 export default function RoomDetailPage() {
   const { id } = useParams();
   const router = useRouter();
@@ -264,24 +272,21 @@ export default function RoomDetailPage() {
   // ── Loading State ──
   if (loading) {
     return (
-      <div className="min-h-screen bg-gray-50">
+      <div className="min-h-screen bg-[#F0E6D3] overflow-x-hidden">
         <Navbar />
 
-        <div className="max-w-7xl mx-auto px-4 py-10 animate-pulse">
-          <div className="h-96 bg-gray-200 rounded-2xl mb-4" />
+        <div className={`${PAGE_CONTAINER} py-10 animate-pulse`}>
+          <div className="h-64 sm:h-80 md:h-[450px] bg-[#1F3A34]/10 rounded-2xl mb-4" />
 
-          <div className="flex gap-3 mb-6">
+          <div className="grid grid-cols-4 md:grid-cols-6 gap-2 mb-6">
             {[1, 2, 3, 4].map((i) => (
-              <div
-                key={i}
-                className="w-20 h-20 bg-gray-200 rounded-xl"
-              />
+              <div key={i} className="h-16 sm:h-20 bg-[#1F3A34]/10 rounded-xl" />
             ))}
           </div>
 
-          <div className="h-8 bg-gray-200 rounded w-1/2 mb-4" />
-          <div className="h-4 bg-gray-200 rounded w-3/4 mb-2" />
-          <div className="h-4 bg-gray-200 rounded w-2/3" />
+          <div className="h-8 bg-[#1F3A34]/10 rounded w-1/2 mb-4" />
+          <div className="h-4 bg-[#1F3A34]/10 rounded w-3/4 mb-2" />
+          <div className="h-4 bg-[#1F3A34]/10 rounded w-2/3" />
         </div>
 
         <Footer />
@@ -292,23 +297,21 @@ export default function RoomDetailPage() {
   // ── Error State ──
   if (error || !room) {
     return (
-      <div className="min-h-screen bg-gray-50">
+      <div className="min-h-screen bg-[#F0E6D3] overflow-x-hidden">
         <Navbar />
 
-        <div className="max-w-7xl mx-auto px-4 py-20 text-center">
-          <p className="text-5xl mb-4">🏠</p>
-
-          <h2 className="text-2xl font-bold text-gray-800 mb-2">
-            Room Not Found
+        <div className={`${PAGE_CONTAINER} py-16 sm:py-20 text-center`}>
+          <h2 className="font-serif font-normal text-2xl md:text-3xl text-[#1F3A34] mb-2">
+            Room not found
           </h2>
 
-          <p className="text-gray-500 mb-6">{error}</p>
+          <p className="text-[#1F3A34]/70 mb-6">{error}</p>
 
           <Link
-            href="/rooms"
-            className="px-6 py-3 bg-blue-600 text-white rounded-xl hover:bg-blue-700 transition"
+            href="/listings"
+            className="inline-block px-6 py-2.5 bg-[#B5532C] text-white text-sm font-medium rounded-full hover:opacity-90 transition"
           >
-            Back to Rooms
+            Back to listings
           </Link>
         </div>
 
@@ -322,13 +325,13 @@ export default function RoomDetailPage() {
   const roomImages = getRoomImages(room);
 
   return (
-    <div className="min-h-screen bg-gray-50">
+    <div className="min-h-screen bg-[#F0E6D3] overflow-x-hidden">
       <Navbar />
 
       {/* ── Lightbox ── */}
       {lightboxOpen && (
         <div
-          className="fixed inset-0 bg-black/90 z-50 flex items-center justify-center p-4"
+          className="fixed inset-0 bg-black/90 z-50 flex items-center justify-center p-3 sm:p-4"
           onClick={() => setLightboxOpen(false)}
           role="dialog"
           aria-modal="true"
@@ -337,7 +340,7 @@ export default function RoomDetailPage() {
           {/* Close button */}
           <button
             type="button"
-            className="absolute top-4 right-4 text-white text-4xl font-light hover:text-gray-300 z-10"
+            className="absolute top-3 right-4 sm:top-4 text-white text-4xl font-light hover:text-gray-300 z-10"
             onClick={() => setLightboxOpen(false)}
             aria-label="Close gallery"
           >
@@ -348,7 +351,7 @@ export default function RoomDetailPage() {
           {roomImages.length > 1 && (
             <button
               type="button"
-              className="absolute left-4 text-white text-5xl font-light hover:text-gray-300 px-4 z-10"
+              className="absolute left-1 sm:left-4 text-white text-4xl sm:text-5xl font-light hover:text-gray-300 px-2 sm:px-4 z-10"
               onClick={(e) => {
                 e.stopPropagation();
 
@@ -364,7 +367,7 @@ export default function RoomDetailPage() {
 
           {/* Main lightbox image */}
           <div
-            className="relative w-full max-w-4xl h-[70vh]"
+            className="relative w-full max-w-4xl h-[60vh] sm:h-[70vh]"
             onClick={(e) => e.stopPropagation()}
           >
             <Image
@@ -376,12 +379,12 @@ export default function RoomDetailPage() {
             />
 
             {/* Label + counter */}
-            <div className="absolute bottom-4 left-1/2 -translate-x-1/2 flex items-center gap-3">
-              <span className="text-white text-sm bg-black/60 px-4 py-1.5 rounded-full backdrop-blur-sm">
-                📷 {roomImages[activeImage].label}
+            <div className="absolute bottom-2 sm:bottom-4 left-1/2 -translate-x-1/2 flex items-center gap-2 sm:gap-3 max-w-full">
+              <span className="text-white text-xs sm:text-sm bg-black/60 px-3 sm:px-4 py-1.5 rounded-full backdrop-blur-sm truncate">
+                {roomImages[activeImage].label}
               </span>
 
-              <span className="text-white text-sm bg-black/60 px-4 py-1.5 rounded-full backdrop-blur-sm">
+              <span className="text-white text-xs sm:text-sm bg-black/60 px-3 sm:px-4 py-1.5 rounded-full backdrop-blur-sm whitespace-nowrap">
                 {activeImage + 1} / {roomImages.length}
               </span>
             </div>
@@ -391,7 +394,7 @@ export default function RoomDetailPage() {
           {roomImages.length > 1 && (
             <button
               type="button"
-              className="absolute right-4 text-white text-5xl font-light hover:text-gray-300 px-4 z-10"
+              className="absolute right-1 sm:right-4 text-white text-4xl sm:text-5xl font-light hover:text-gray-300 px-2 sm:px-4 z-10"
               onClick={(e) => {
                 e.stopPropagation();
 
@@ -408,8 +411,7 @@ export default function RoomDetailPage() {
           {/* Thumbnail strip in lightbox */}
           {roomImages.length > 1 && (
             <div
-              className="absolute bottom-4 left-1/2 -translate-x-1/2 mt-16 flex gap-2 overflow-x-auto max-w-lg px-4 pb-2"
-              style={{ top: "auto", bottom: "80px" }}
+              className="absolute left-1/2 -translate-x-1/2 bottom-16 sm:bottom-20 flex gap-2 overflow-x-auto w-full max-w-lg px-4 pb-2"
               onClick={(e) => e.stopPropagation()}
             >
               {roomImages.map((img, index) => (
@@ -420,7 +422,7 @@ export default function RoomDetailPage() {
                     e.stopPropagation();
                     setActiveImage(index);
                   }}
-                  className={`relative flex-shrink-0 w-14 h-14 rounded-lg overflow-hidden border-2 transition ${
+                  className={`relative shrink-0 w-12 h-12 sm:w-14 sm:h-14 rounded-lg overflow-hidden border-2 transition ${
                     activeImage === index
                       ? "border-white"
                       : "border-transparent opacity-60 hover:opacity-100"
@@ -441,30 +443,35 @@ export default function RoomDetailPage() {
         </div>
       )}
 
-      <div className="max-w-7xl mx-auto px-4 py-10">
+      <div className={`${PAGE_CONTAINER} pt-8 pb-12 sm:pt-10 sm:pb-16`}>
         {/* ── Breadcrumb ── */}
-        <div className="flex items-center gap-2 text-sm text-gray-500 mb-6">
-          <Link href="/" className="hover:text-blue-600">
+        <nav
+          aria-label="Breadcrumb"
+          className="flex flex-wrap items-center gap-2 text-sm text-[#3C4A46] mb-6"
+        >
+          <Link href="/" className="hover:text-[#B5532C] transition">
             Home
           </Link>
 
-          <span>›</span>
+          <span aria-hidden="true">›</span>
 
-          <Link href="/rooms" className="hover:text-blue-600">
-            Rooms
+          <Link href="/listings" className="hover:text-[#B5532C] transition">
+            Listings
           </Link>
 
-          <span>›</span>
+          <span aria-hidden="true">›</span>
 
-          <span className="text-gray-900 font-medium">{room.name}</span>
-        </div>
+          <span className="text-[#1F3A34] font-medium break-words min-w-0">
+            {room.name}
+          </span>
+        </nav>
 
-        <div className="grid grid-cols-1 lg:grid-cols-3 gap-8">
+        <div className="grid grid-cols-1 lg:grid-cols-3 gap-6 lg:gap-8">
           {/* ── Left Column ── */}
-          <div className="lg:col-span-2 space-y-6">
+          <div className="lg:col-span-2 min-w-0 space-y-6">
             {/* Main Image */}
             <div
-              className="relative h-80 md:h-[450px] rounded-2xl overflow-hidden cursor-zoom-in group"
+              className="relative w-full h-64 sm:h-80 md:h-[420px] lg:h-[450px] rounded-2xl overflow-hidden cursor-zoom-in group shadow-sm"
               onClick={() => setLightboxOpen(true)}
             >
               <Image
@@ -472,7 +479,7 @@ export default function RoomDetailPage() {
                 alt={roomImages[activeImage].label}
                 fill
                 priority
-                sizes="(max-width: 768px) 100vw, 66vw"
+                sizes="(max-width: 1024px) 100vw, 66vw"
                 className="object-cover transition duration-500 group-hover:scale-105"
               />
 
@@ -480,36 +487,34 @@ export default function RoomDetailPage() {
               <div className="absolute inset-0 bg-gradient-to-t from-black/40 via-transparent to-transparent" />
 
               {/* Badges */}
-              <span
-                className={`absolute top-4 right-4 px-4 py-1.5 text-sm font-semibold rounded-full ${
-                  room.isAvailable
-                    ? "bg-green-500 text-white"
-                    : "bg-red-500 text-white"
-                }`}
-              >
-                {room.isAvailable ? "✓ Available" : "✗ Occupied"}
-              </span>
-
-              <span className="absolute top-4 left-4 px-4 py-1.5 bg-blue-600 text-white text-sm font-semibold rounded-full capitalize">
+              <span className="absolute top-3 left-3 sm:top-4 sm:left-4 px-3 py-1 bg-[#1F3A34]/90 text-[#FAF5EC] text-xs font-medium rounded-full capitalize">
                 {room.type}
               </span>
 
+              <span
+                className={`absolute top-3 right-3 sm:top-4 sm:right-4 px-3 py-1 text-xs font-medium rounded-full ${
+                  room.isAvailable
+                    ? "bg-[#FAF5EC] text-[#1F3A34]"
+                    : "bg-[#B5532C] text-white"
+                }`}
+              >
+                {room.isAvailable ? "Available" : "Occupied"}
+              </span>
+
               {/* Image label from DB */}
-              <div className="absolute bottom-4 left-4 flex items-center gap-2">
-                <span className="px-3 py-1.5 bg-black/50 text-white text-sm rounded-full backdrop-blur-sm">
-                  📷 {roomImages[activeImage].label}
-                </span>
-              </div>
+              <span className="absolute bottom-3 left-3 sm:bottom-4 sm:left-4 max-w-[60%] truncate px-3 py-1.5 bg-black/50 text-white text-xs sm:text-sm rounded-full backdrop-blur-sm">
+                {roomImages[activeImage].label}
+              </span>
 
               {/* Counter */}
-              <div className="absolute bottom-4 right-4 px-3 py-1.5 bg-black/50 text-white text-sm rounded-full backdrop-blur-sm">
+              <span className="absolute bottom-3 right-3 sm:bottom-4 sm:right-4 px-3 py-1.5 bg-black/50 text-white text-xs sm:text-sm rounded-full backdrop-blur-sm">
                 {activeImage + 1} / {roomImages.length}
-              </div>
+              </span>
 
-              {/* Click to expand hint */}
-              <div className="absolute inset-0 flex items-center justify-center opacity-0 group-hover:opacity-100 transition duration-300">
+              {/* Click to expand hint (hover devices only) */}
+              <div className="absolute inset-0 hidden md:flex items-center justify-center opacity-0 group-hover:opacity-100 transition duration-300">
                 <span className="text-white text-sm bg-black/50 px-4 py-2 rounded-full backdrop-blur-sm">
-                  🔍 Click to expand
+                  Click to expand
                 </span>
               </div>
             </div>
@@ -517,8 +522,8 @@ export default function RoomDetailPage() {
             {/* ── Thumbnail Gallery ── */}
             {roomImages.length > 1 && (
               <div>
-                <p className="text-sm font-medium text-gray-500 mb-3">
-                  📷 {roomImages.length} photos — click to switch view
+                <p className="text-sm font-medium text-[#3C4A46] mb-3">
+                  {roomImages.length} photos
                 </p>
 
                 <div className="grid grid-cols-4 md:grid-cols-6 gap-2">
@@ -527,17 +532,18 @@ export default function RoomDetailPage() {
                       key={index}
                       type="button"
                       onClick={() => setActiveImage(index)}
-                      className={`relative h-20 rounded-xl overflow-hidden border-2 transition group ${
+                      className={`relative h-16 sm:h-20 rounded-xl overflow-hidden border-2 transition group ${
                         activeImage === index
-                          ? "border-blue-600 shadow-md"
-                          : "border-transparent hover:border-gray-300"
+                          ? "border-[#B5532C] shadow-md"
+                          : "border-transparent hover:border-[#1F3A34]/40"
                       }`}
+                      aria-label={`View ${img.label}`}
                     >
                       <Image
                         src={img.url}
                         alt={img.label}
                         fill
-                        sizes="80px"
+                        sizes="(max-width: 768px) 25vw, 80px"
                         className="object-cover group-hover:scale-105 transition duration-300"
                       />
 
@@ -548,7 +554,7 @@ export default function RoomDetailPage() {
 
                       {/* Active indicator */}
                       {activeImage === index && (
-                        <div className="absolute inset-0 bg-blue-600/20" />
+                        <div className="absolute inset-0 bg-[#B5532C]/20" />
                       )}
                     </button>
                   ))}
@@ -557,53 +563,50 @@ export default function RoomDetailPage() {
             )}
 
             {/* ── Room Details Card ── */}
-            <div className="bg-white rounded-2xl p-6 shadow-sm border border-gray-100">
-              <div className="flex items-start justify-between mb-4">
-                <div>
-                  <h1 className="text-3xl font-bold text-gray-900 mb-2">
+            <div className={CARD_CLASS}>
+              <div className="flex flex-col gap-4 sm:flex-row sm:items-start sm:justify-between mb-4">
+                <div className="min-w-0">
+                  <h1 className="font-serif font-normal text-3xl md:text-4xl leading-tight tracking-[-0.01em] text-[#1F3A34] mb-3 break-words">
                     {room.name}
                   </h1>
 
-                  <div className="flex items-center gap-4 text-gray-500">
+                  <div className="flex flex-wrap items-center gap-x-4 gap-y-1 text-sm text-[#3C4A46]">
                     <span>
-                      👤 {room.capacity}{" "}
+                      {room.capacity}{" "}
                       {room.capacity === 1 ? "person" : "people"}
                     </span>
 
-                    <span>
-                      🏠 <span className="capitalize">{room.type}</span>
-                    </span>
+                    <span className="capitalize">{room.type}</span>
 
                     <span
-                      className={`text-sm font-medium ${
+                      className={`font-medium ${
                         room.isAvailable
-                          ? "text-green-600"
-                          : "text-red-500"
+                          ? "text-[#1F3A34]"
+                          : "text-[#B5532C]"
                       }`}
                     >
-                      {room.isAvailable ? "✓ Available" : "✗ Occupied"}
+                      {room.isAvailable ? "Available" : "Occupied"}
                     </span>
                   </div>
                 </div>
 
-                <div className="text-right">
-                  <p className="text-3xl font-bold text-blue-600">
-                    Ksh {room.pricePerNight.toLocaleString()}
-                  </p>
-
-                  <p className="text-gray-400 text-sm">/month</p>
-                </div>
+                <p className="text-[#B5532C] font-semibold text-2xl whitespace-nowrap sm:text-right">
+                  ${room.pricePerNight.toLocaleString()}
+                  <span className="text-[#1F3A34]/50 text-sm font-normal">
+                    /night
+                  </span>
+                </p>
               </div>
 
-              <hr className="my-5 border-gray-100" />
+              <hr className="my-5 border-[#1F3A34]/10" />
 
               {/* Description */}
               <div className="mb-6">
-                <h2 className="text-lg font-semibold text-gray-900 mb-2">
+                <h2 className="font-serif font-normal text-xl md:text-2xl tracking-[-0.01em] text-[#1F3A34] mb-2">
                   About this room
                 </h2>
 
-                <p className="text-gray-600 leading-relaxed">
+                <p className="text-[#4A5A55] text-sm md:text-base leading-relaxed">
                   {room.description || "No description available."}
                 </p>
               </div>
@@ -611,22 +614,18 @@ export default function RoomDetailPage() {
               {/* Amenities */}
               {room.amenities && room.amenities.length > 0 && (
                 <div>
-                  <h2 className="text-lg font-semibold text-gray-900 mb-3">
+                  <h2 className="font-serif font-normal text-xl md:text-2xl tracking-[-0.01em] text-[#1F3A34] mb-3">
                     Amenities
                   </h2>
 
-                  <div className="grid grid-cols-2 gap-3">
+                  <div className="flex flex-wrap gap-1.5">
                     {room.amenities.map((amenity) => (
-                      <div
+                      <span
                         key={amenity}
-                        className="flex items-center gap-2 text-gray-600 text-sm bg-gray-50 rounded-lg px-3 py-2"
+                        className="px-3 py-1.5 bg-[#F0E6D3] text-[#1F3A34] text-xs sm:text-sm rounded-full"
                       >
-                        <span className="w-5 h-5 bg-blue-100 text-blue-600 rounded-full flex items-center justify-center text-xs font-bold flex-shrink-0">
-                          ✓
-                        </span>
-
                         {amenity}
-                      </div>
+                      </span>
                     ))}
                   </div>
                 </div>
@@ -635,7 +634,7 @@ export default function RoomDetailPage() {
               {/* What you'll see — image labels */}
               {roomImages.length > 1 && (
                 <div className="mt-6">
-                  <h2 className="text-lg font-semibold text-gray-900 mb-3">
+                  <h2 className="font-serif font-normal text-xl md:text-2xl tracking-[-0.01em] text-[#1F3A34] mb-3">
                     What you&apos;ll see
                   </h2>
 
@@ -653,11 +652,11 @@ export default function RoomDetailPage() {
                         }}
                         className={`px-3 py-1.5 text-sm rounded-full border transition ${
                           activeImage === index
-                            ? "bg-blue-600 text-white border-blue-600"
-                            : "bg-white text-gray-600 border-gray-300 hover:border-blue-400 hover:text-blue-600"
+                            ? "bg-[#1F3A34] text-white border-[#1F3A34]"
+                            : "bg-white text-[#1F3A34] border-[#3C4A46]/40 hover:border-[#1F3A34]"
                         }`}
                       >
-                        📷 {img.label}
+                        {img.label}
                       </button>
                     ))}
                   </div>
@@ -667,77 +666,87 @@ export default function RoomDetailPage() {
           </div>
 
           {/* ── Right Column ── */}
-          <div className="space-y-6">
-            {/* ── Booking Card ── */}
-            <div className="bg-white rounded-2xl p-6 shadow-sm border border-gray-100 sticky top-20">
-              <h2 className="text-xl font-bold text-gray-900 mb-1">
-                Book this Room
+          <div className="min-w-0 space-y-6">
+            {/* ── Booking Card (sticky only on large screens) ── */}
+            <div className={`${CARD_CLASS} lg:sticky lg:top-20`}>
+              <h2 className="font-serif font-normal text-2xl tracking-[-0.01em] text-[#1F3A34] mb-1">
+                Book this room
               </h2>
 
-              <p className="text-gray-500 text-sm mb-5">
+              <p className="text-[#3C4A46] text-sm mb-5">
                 Select your dates to confirm availability
               </p>
 
               {bookingSuccess && (
-                <div className="mb-4 p-3 bg-green-50 border border-green-200 rounded-lg text-green-700 text-sm">
-                  ✅ {bookingSuccess}
-                </div>
+                <p
+                  role="status"
+                  className="mb-4 rounded-lg border border-green-200 bg-green-50 px-4 py-3 text-sm text-green-800"
+                >
+                  {bookingSuccess}
+                </p>
               )}
 
               {bookingError && (
-                <div className="mb-4 p-3 bg-red-50 border border-red-200 rounded-lg text-red-600 text-sm">
-                  ⚠️ {bookingError}
-                </div>
+                <p
+                  role="alert"
+                  className="mb-4 rounded-lg border border-red-200 bg-red-50 px-4 py-3 text-sm text-red-700"
+                >
+                  {bookingError}
+                </p>
               )}
 
-              <div className="space-y-4">
-                <div>
-                  <label className="block text-sm font-medium text-gray-700 mb-1">
-                    Check-in Date
+              <div className="flex flex-col gap-4">
+                <div className="block w-full">
+                  <label htmlFor="checkIn" className={LABEL_CLASS}>
+                    Check-in date
                   </label>
 
                   <input
+                    id="checkIn"
                     type="date"
                     value={checkIn}
                     min={today}
                     onChange={(e) => setCheckIn(e.target.value)}
-                    className="w-full px-3 py-2.5 border border-gray-300 rounded-lg text-gray-700 text-sm focus:outline-none focus:ring-2 focus:ring-blue-500"
+                    className={INPUT_CLASS}
                   />
                 </div>
 
-                <div>
-                  <label className="block text-sm font-medium text-gray-700 mb-1">
-                    Check-out Date
+                <div className="block w-full">
+                  <label htmlFor="checkOut" className={LABEL_CLASS}>
+                    Check-out date
                   </label>
 
                   <input
+                    id="checkOut"
                     type="date"
                     value={checkOut}
                     min={checkIn || today}
                     onChange={(e) => setCheckOut(e.target.value)}
-                    className="w-full px-3 py-2.5 border border-gray-300 rounded-lg text-gray-700 text-sm focus:outline-none focus:ring-2 focus:ring-blue-500"
+                    className={INPUT_CLASS}
                   />
                 </div>
 
                 {/* Price Summary */}
                 {nights > 0 && (
-                  <div className="bg-blue-50 rounded-xl p-4 space-y-2 text-sm">
-                    <div className="flex justify-between text-gray-600">
+                  <div className="bg-[#F0E6D3] rounded-xl p-4 space-y-2 text-sm">
+                    <div className="flex justify-between gap-3 text-[#3C4A46]">
                       <span>
-                        Ksh {room.pricePerNight.toLocaleString()} × {nights}{" "}
+                        ${room.pricePerNight.toLocaleString()} × {nights}{" "}
                         night{nights !== 1 ? "s" : ""}
                       </span>
 
-                      <span>Ksh {totalPrice.toLocaleString()}</span>
+                      <span className="whitespace-nowrap">
+                        ${totalPrice.toLocaleString()}
+                      </span>
                     </div>
 
-                    <hr className="border-blue-100" />
+                    <hr className="border-[#1F3A34]/15" />
 
-                    <div className="flex justify-between font-bold text-gray-900">
+                    <div className="flex justify-between gap-3 font-bold text-[#1F3A34]">
                       <span>Total</span>
 
-                      <span className="text-blue-600">
-                        Ksh {totalPrice.toLocaleString()}
+                      <span className="text-[#B5532C] whitespace-nowrap">
+                        ${totalPrice.toLocaleString()}
                       </span>
                     </div>
                   </div>
@@ -747,7 +756,7 @@ export default function RoomDetailPage() {
                   <button
                     onClick={handleBooking}
                     disabled={bookingLoading}
-                    className="w-full py-3 bg-blue-600 hover:bg-blue-700 disabled:bg-blue-400 text-white font-semibold rounded-xl transition"
+                    className="w-full px-6 py-3 bg-[#B5532C] hover:opacity-90 text-white text-sm font-medium rounded-full transition shadow-lg disabled:opacity-60 disabled:cursor-not-allowed"
                   >
                     {bookingLoading
                       ? "Processing..."
@@ -758,7 +767,7 @@ export default function RoomDetailPage() {
                 ) : (
                   <button
                     disabled
-                    className="w-full py-3 bg-gray-200 text-gray-500 font-semibold rounded-xl cursor-not-allowed"
+                    className="w-full px-6 py-3 bg-[#1F3A34]/10 text-[#1F3A34]/50 text-sm font-medium rounded-full cursor-not-allowed"
                   >
                     Room Not Available
                   </button>
@@ -767,60 +776,71 @@ export default function RoomDetailPage() {
             </div>
 
             {/* ── Viewing Request Card ── */}
-            <div className="bg-white rounded-2xl p-6 shadow-sm border border-gray-100">
-              <h2 className="text-xl font-bold text-gray-900 mb-1">
-                Request a Viewing
+            <div className={CARD_CLASS}>
+              <h2 className="font-serif font-normal text-2xl tracking-[-0.01em] text-[#1F3A34] mb-1">
+                Request a viewing
               </h2>
 
-              <p className="text-gray-500 text-sm mb-5">
+              <p className="text-[#3C4A46] text-sm mb-5">
                 Want to see the room first? Schedule a visit.
               </p>
 
               {viewingSuccess && (
-                <div className="mb-4 p-3 bg-green-50 border border-green-200 rounded-lg text-green-700 text-sm">
-                  ✅ {viewingSuccess}
-                </div>
+                <p
+                  role="status"
+                  className="mb-4 rounded-lg border border-green-200 bg-green-50 px-4 py-3 text-sm text-green-800"
+                >
+                  {viewingSuccess}
+                </p>
               )}
 
               {viewingError && (
-                <div className="mb-4 p-3 bg-red-50 border border-red-200 rounded-lg text-red-600 text-sm">
-                  ⚠️ {viewingError}
-                </div>
+                <p
+                  role="alert"
+                  className="mb-4 rounded-lg border border-red-200 bg-red-50 px-4 py-3 text-sm text-red-700"
+                >
+                  {viewingError}
+                </p>
               )}
 
-              <div className="space-y-4">
-                <div>
-                  <label className="block text-sm font-medium text-gray-700 mb-1">
-                    Preferred Date
+              <div className="flex flex-col gap-4">
+                <div className="block w-full">
+                  <label htmlFor="preferredDate" className={LABEL_CLASS}>
+                    Preferred date
                   </label>
 
                   <input
+                    id="preferredDate"
                     type="date"
                     value={preferredDate}
                     min={today}
                     onChange={(e) => setPreferredDate(e.target.value)}
-                    className="w-full px-3 py-2.5 border border-gray-300 rounded-lg text-gray-700 text-sm focus:outline-none focus:ring-2 focus:ring-blue-500"
+                    className={INPUT_CLASS}
                   />
                 </div>
 
-                <div>
-                  <label className="block text-sm font-medium text-gray-700 mb-1">
-                    Message (optional)
+                <div className="block w-full">
+                  <label htmlFor="viewingMessage" className={LABEL_CLASS}>
+                    Message{" "}
+                    <span className="font-normal text-[#1F3A34]/50">
+                      (optional)
+                    </span>
                   </label>
 
                   <textarea
+                    id="viewingMessage"
                     value={message}
                     onChange={(e) => setMessage(e.target.value)}
                     placeholder="Any specific questions or requests..."
                     rows={3}
-                    className="w-full px-3 py-2.5 border border-gray-300 rounded-lg text-gray-700 text-sm focus:outline-none focus:ring-2 focus:ring-blue-500 resize-none"
+                    className={`${INPUT_CLASS} resize-none`}
                   />
                 </div>
 
                 <button
                   onClick={handleViewingRequest}
                   disabled={viewingLoading}
-                  className="w-full py-3 border-2 border-blue-600 text-blue-600 hover:bg-blue-600 hover:text-white disabled:opacity-50 font-semibold rounded-xl transition"
+                  className="w-full px-6 py-3 border-2 border-[#1F3A34] text-[#1F3A34] hover:bg-[#1F3A34] hover:text-white text-sm font-medium rounded-full transition disabled:opacity-60 disabled:cursor-not-allowed"
                 >
                   {viewingLoading
                     ? "Submitting..."
@@ -832,10 +852,10 @@ export default function RoomDetailPage() {
             </div>
 
             <Link
-              href="/rooms"
-              className="block text-center text-sm text-gray-500 hover:text-blue-600 transition"
+              href="/listings"
+              className="block text-center text-sm font-bold text-[#B5532C] hover:opacity-80 transition"
             >
-              ← Back to all rooms
+              ← Back to all listings
             </Link>
           </div>
         </div>
