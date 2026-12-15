@@ -217,7 +217,7 @@ export default function ContactPage() {
           <div className="lg:col-span-3">
             <form
               onSubmit={handleSubmit}
-              className="bg-white rounded-4xl  shadow-sm p-10 md:p-12 mx-20"
+              className="bg-white rounded-4xl  shadow-sm p-10 md:p-12"
             >
               <h2 className="font-serif font-normal text-2xl md:text-3xl tracking-[-0.01em] text-[#1F3A34] mb-2">
                 Send a message
