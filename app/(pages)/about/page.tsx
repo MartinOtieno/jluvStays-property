@@ -12,7 +12,7 @@ export const metadata: Metadata = {
     "Jluv Stays offers thoughtfully designed, fully furnished homes for students, international students, visiting scholars and working professionals who need flexible mid-term housing.",
 };
 
-const FOUNDER_NAME = "Founder’s Name";
+const FOUNDER_NAME = "Anne Achieng";
 
 const STORY = [
   "Where you come from, and the moment you first arrived somewhere new. What did that feel like?",
