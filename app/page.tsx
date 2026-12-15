@@ -211,9 +211,9 @@ const COMMITMENTS = [
 ];
 
 const PHOTOS = [
-  { src: "/uploads/bathroom1.jpeg",  alt: "Furnished living area at 6142 S Rhodes Ave" },
-  { src: "/uploads/environ3.jpeg", alt: "Kitchen with island and stainless steel appliances" },
-  { src: "/uploads/kitchen1.jpeg", alt: "Sunroom at 6142 S Rhodes Ave" },
+  { src: "/rhodes/Bedroom.png",  alt: "Furnished living area at 6142 S Rhodes Ave" },
+  { src: "/rhodes/bathroom.png", alt: "Kitchen with island and stainless steel appliances" },
+  { src: "/rhodes/toilet.png", alt: "Sunroom at 6142 S Rhodes Ave" },
 ];
 
 const FEATURES = [
@@ -297,7 +297,7 @@ export default async function HomePage() {
   {/* ── Hero ── */}
     <section className="relative h-[90vh] flex items-center">
       <Image
-        src="https://images.unsplash.com/photo-1560448204-e02f11c3d0e2?w=1600"
+        src="/rhodes/dining.png"
         alt="Chicago Apartment Building"
         fill
         priority
@@ -383,10 +383,10 @@ export default async function HomePage() {
                 <div className="w-11 h-11 rounded-full  text-[#B5532C] font-serif font-bold text-2xl flex items-center justify-center mb-6">
                   {item.number}
                 </div>
-                <h3 className="text-lg font-semibold font-serif  mb-2">
+                <h3 className="text-lg font-semibold font-serif text-[#3C4A46] mb-2">
                   {item.title}
                 </h3>
-                <p className="text-sm leading-relaxed font-sans">
+                <p className="text-sm leading-relaxed text-[#4A5A55] font-sans">
                   {item.text}
                 </p>
               </div>

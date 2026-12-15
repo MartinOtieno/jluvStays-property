@@ -87,13 +87,9 @@ const INPUT_CLASS =
   "block w-full min-w-0 px-3 py-2.5 border border-[#1F3A34]/20 rounded-lg bg-white text-[#1F3A34] text-sm focus:outline-none focus:ring-2 focus:ring-[#B5532C]";
 const LABEL_CLASS = "block text-sm font-medium text-[#1F3A34] mb-1";
 
-// -----------------------------------------------
-// Get listing image
-// -----------------------------------------------
-
-function getListingImage(listing: Listing): string {
-  return listing.images?.[0] || PLACEHOLDER_IMAGES[listing.rentalType];
-}
+// Round white arrow buttons on the photo carousel
+const ARROW_CLASS =
+  "absolute top-1/2 z-10 flex h-9 w-9 -translate-y-1/2 items-center justify-center rounded-full bg-white/90 text-[#1F3A34] shadow-md transition hover:bg-white hover:scale-105";
 
 // -----------------------------------------------
 // Convert Unit -> Listing
@@ -134,6 +130,179 @@ function roomToListing(r: RoomApiShape): Listing {
     isAvailable: r.currentTenant === null && r.status === "active",
     href: `/rooms/${r._id}`,
   };
+}
+
+// ───────────────────────────────────────────────
+// Listing card with a photo carousel
+//
+// The whole card is still clickable: the title link is
+// stretched over the card with an ::after overlay. The
+// arrows and dots sit above that overlay (z-10), so
+// clicking them changes the photo instead of opening
+// the listing.
+// ───────────────────────────────────────────────
+
+function ListingCard({ listing }: { listing: Listing }) {
+  const photos = listing.images.filter(Boolean);
+  const slides =
+    photos.length > 0 ? photos : [PLACEHOLDER_IMAGES[listing.rentalType]];
+  const last = slides.length - 1;
+  const hasMultiple = slides.length > 1;
+
+  const [index, setIndex] = useState(0);
+
+  return (
+    <div className="group relative bg-white rounded-2xl overflow-hidden flex flex-col min-w-0 shadow-sm hover:shadow-xl hover:-translate-y-1 transition duration-300">
+      {/* Image carousel */}
+      <div className="relative w-full h-56 sm:h-64 md:h-72 lg:h-80 overflow-hidden">
+        <div
+          className="flex h-full transition-transform duration-500 ease-out"
+          style={{ transform: `translateX(-${index * 100}%)` }}
+        >
+          {slides.map((src, i) => (
+            <div
+              key={`${src}-${i}`}
+              className="relative h-full w-full shrink-0 overflow-hidden"
+            >
+              {/* Only the current photo and its neighbours are loaded */}
+              {Math.abs(i - index) <= 1 && (
+                <Image
+                  src={src}
+                  alt={`${listing.name || "Listing"} – photo ${i + 1}`}
+                  fill
+                  sizes="(max-width: 768px) 100vw, 50vw"
+                  className="object-cover transition duration-500 group-hover:scale-105"
+                />
+              )}
+            </div>
+          ))}
+        </div>
+
+        {/* Rental type */}
+        <span className="absolute top-3 left-3 px-3 py-1 bg-[#1F3A34]/90 text-[#FAF5EC] text-xs font-medium rounded-full">
+          {RENTAL_TYPE_LABEL[listing.rentalType]}
+        </span>
+
+        {hasMultiple && (
+          <>
+            {/* Previous */}
+            {index > 0 && (
+              <button
+                type="button"
+                onClick={() => setIndex(index - 1)}
+                aria-label="Previous photo"
+                className={`${ARROW_CLASS} left-3`}
+              >
+                <svg
+                  className="h-5 w-5"
+                  fill="none"
+                  stroke="currentColor"
+                  strokeWidth="2"
+                  viewBox="0 0 24 24"
+                  aria-hidden="true"
+                >
+                  <path strokeLinecap="round" strokeLinejoin="round" d="M15 19l-7-7 7-7" />
+                </svg>
+              </button>
+            )}
+
+            {/* Next */}
+            {index < last && (
+              <button
+                type="button"
+                onClick={() => setIndex(index + 1)}
+                aria-label="Next photo"
+                className={`${ARROW_CLASS} right-3`}
+              >
+                <svg
+                  className="h-5 w-5"
+                  fill="none"
+                  stroke="currentColor"
+                  strokeWidth="2"
+                  viewBox="0 0 24 24"
+                  aria-hidden="true"
+                >
+                  <path strokeLinecap="round" strokeLinejoin="round" d="M9 5l7 7-7 7" />
+                </svg>
+              </button>
+            )}
+
+            {/* Dots */}
+            <div className="absolute bottom-3 left-1/2 z-10 flex -translate-x-1/2 gap-1.5 rounded-full bg-black/30 px-2 py-1.5">
+              {slides.map((_, i) => (
+                <button
+                  key={i}
+                  type="button"
+                  onClick={() => setIndex(i)}
+                  aria-label={`Show photo ${i + 1}`}
+                  aria-current={i === index}
+                  className={
+                    "h-1.5 rounded-full transition-all " +
+                    (i === index
+                      ? "w-4 bg-white"
+                      : "w-1.5 bg-white/60 hover:bg-white")
+                  }
+                />
+              ))}
+            </div>
+          </>
+        )}
+      </div>
+
+      {/* Info */}
+      <div className="p-4 sm:p-6 flex flex-col flex-1">
+        <div className="flex flex-col gap-1 sm:flex-row sm:items-start sm:justify-between sm:gap-4 mb-2">
+          <h3 className="font-sans font-bold text-xl sm:text-2xl tracking-[-0.01em] text-[#1F2D2A] break-words min-w-0">
+            {/* Stretched link: makes the whole card clickable */}
+            <Link
+              href={listing.href}
+              className="after:absolute after:inset-0"
+            >
+              {listing.name}
+            </Link>
+          </h3>
+
+          <p className="text-[#B5532C] font-semibold text-lg whitespace-nowrap sm:pt-1">
+            ${listing.price.toLocaleString()}
+            <span className="text-[#1F3A34]/50 text-sm font-normal">
+              /{listing.priceUnit}
+            </span>
+          </p>
+        </div>
+
+        <p className="text-[#4A5A55] font-normal text-sm mb-4 line-clamp-2">
+          {listing.description || "No description available."}
+        </p>
+
+        {/* Amenities */}
+        {listing.amenities.length > 0 && (
+          <div className="flex flex-wrap gap-1.5 mb-4">
+            {listing.amenities.slice(0, 3).map(amenity => (
+              <span
+                key={amenity}
+                className="px-2.5 py-1 bg-[#F0E6D3] text-[#1F3A34] text-xs rounded-full"
+              >
+                {amenity}
+              </span>
+            ))}
+
+            {listing.amenities.length > 3 && (
+              <span className="px-2.5 py-1 bg-[#F0E6D3] text-[#1F3A34]/60 text-xs rounded-full">
+                +{listing.amenities.length - 3} more
+              </span>
+            )}
+          </div>
+        )}
+
+        {/* View details */}
+        <div className="mt-auto">
+          <div className="py-2.5 group-hover:opacity-90 text-[#B5532C] font-sans font-bold text-sm transition">
+            View details →
+          </div>
+        </div>
+      </div>
+    </div>
+  );
 }
 
 // ───────────────────────────────────────────────
@@ -372,7 +541,7 @@ export default function ListingsPage({ searchParams }: ListingsPageProps) {
 
         {/* ── Page Header ── */}
         <section className="pt-10 pb-6 sm:pt-14 sm:pb-8 md:pt-20 md:pb-10">
-          <p className="text-xs sm:text-sm font-medium uppercase tracking-[0.2em] text-[#B5532C] mb-3 sm:mb-4">
+          <p className="text-xs sm:text-sm font-bold uppercase tracking-[0.2em] text-[#B5532C] mb-3 sm:mb-4">
             6142 S Rhodes Ave, Chicago
           </p>
           <h1 className="font-serif font-normal text-3xl md:text-5xl leading-tight tracking-[-0.01em] text-[#1F3A34] mb-3">
@@ -541,75 +710,7 @@ export default function ListingsPage({ searchParams }: ListingsPageProps) {
           {!loading && listings.length > 0 && (
             <div className="grid grid-cols-1 md:grid-cols-2 gap-6 md:gap-8">
               {listings.map(listing => (
-                <Link
-                  key={listing._id}
-                  href={listing.href}
-                  className="group bg-white rounded-2xl overflow-hidden flex flex-col min-w-0 shadow-sm hover:shadow-xl hover:-translate-y-1 transition duration-300"
-                >
-                  {/* Image: responsive height (the old `h-100` is not a standard
-                      Tailwind class and was a fixed 400px on phones) */}
-                  <div className="relative w-full h-56 sm:h-64 md:h-72 lg:h-80 overflow-hidden">
-                    <Image
-                      src={getListingImage(listing)}
-                      alt={listing.name || "Listing photo"}
-                      fill
-                      sizes="(max-width: 768px) 100vw, 50vw"
-                      className="object-cover transition duration-500 group-hover:scale-105"
-                    />
-
-                    {/* Rental type */}
-                    <span className="absolute top-3 left-3 px-3 py-1 bg-[#1F3A34]/90 text-[#FAF5EC] text-xs font-medium rounded-full">
-                      {RENTAL_TYPE_LABEL[listing.rentalType]}
-                    </span>
-                  </div>
-
-                  {/* Info */}
-                  <div className="p-4 sm:p-6 flex flex-col flex-1">
-                    <div className="flex flex-col gap-1 sm:flex-row sm:items-start sm:justify-between sm:gap-4 mb-2">
-                      <h3 className="font-sans font-bold text-xl sm:text-2xl tracking-[-0.01em] text-[#1F2D2A] break-words min-w-0">
-                        {listing.name}
-                      </h3>
-
-                      <p className="text-[#B5532C] font-semibold text-lg whitespace-nowrap sm:pt-1">
-                        ${listing.price.toLocaleString()}
-                        <span className="text-[#1F3A34]/50 text-sm font-normal">
-                          /{listing.priceUnit}
-                        </span>
-                      </p>
-                    </div>
-
-                    <p className="text-[#4A5A55] font-normal text-sm mb-4 line-clamp-2">
-                      {listing.description || "No description available."}
-                    </p>
-
-                    {/* Amenities */}
-                    {listing.amenities.length > 0 && (
-                      <div className="flex flex-wrap gap-1.5 mb-4">
-                        {listing.amenities.slice(0, 3).map(amenity => (
-                          <span
-                            key={amenity}
-                            className="px-2.5 py-1 bg-[#F0E6D3] text-[#1F3A34] text-xs rounded-full"
-                          >
-                            {amenity}
-                          </span>
-                        ))}
-
-                        {listing.amenities.length > 3 && (
-                          <span className="px-2.5 py-1 bg-[#F0E6D3] text-[#1F3A34]/60 text-xs rounded-full">
-                            +{listing.amenities.length - 3} more
-                          </span>
-                        )}
-                      </div>
-                    )}
-
-                    {/* View details */}
-                    <div className="mt-auto">
-                      <div className="py-2.5 group-hover:opacity-90 text-[#B5532C] font-sans font-bold text-sm transition">
-                        View details →
-                      </div>
-                    </div>
-                  </div>
-                </Link>
+                <ListingCard key={listing._id} listing={listing} />
               ))}
             </div>
           )}
