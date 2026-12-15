@@ -32,7 +32,7 @@ export default function Footer() {
 
   return (
     <footer className="bg-[#14241F] text-[#FAF5EC]/70 border-t border-white/10">
-      <div className="max-w-7xl mx-auto px-6 md:px-12 py-14 md:py-16">
+      <div className="max-w-7xl mx-auto px-6 md:px-12 py-14 md:py-10">
         <div className="grid grid-cols-1 md:grid-cols-3 gap-10 md:gap-12">
 
           {/* Column 1: Brand */}

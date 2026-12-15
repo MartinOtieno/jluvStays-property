@@ -26,6 +26,10 @@ const NAV_LINKS = [
   { href: "/contact", label: "Contact" },
 ];
 
+// Pages that open with a dark hero image: the navbar floats over it with white text.
+// Add any other page that starts with a dark hero, e.g. "/about".
+const HERO_PAGES = ["/"];
+
 // ─── Helpers ─────────────────────────────────────────────────────────────────
 
 function timeAgo(date: string) {
@@ -60,18 +64,19 @@ export default function Navbar() {
   const photo  = (session?.user as { photo?: string })?.photo ?? "";
   const name   = session?.user?.name ?? "";
 
-  // On the home page the navbar floats over the hero with white text.
-  //   - top of page:  fully transparent
-  //   - after scroll: translucent green with blur (text stays white)
-  // On every other page, or when the mobile menu is open, it is solid white with dark text.
-  const isHome    = pathname === "/";
-  const lightText = isHome && !menuOpen;
+  const isHero    = HERO_PAGES.includes(pathname);
+  const lightText = isHero && !menuOpen; // white text only over dark hero pages
 
-  const navBg = !lightText
-    ? "bg-white shadow-sm"
-    : scrolled
-    ? "bg-[#4A5A55]/60 backdrop-blur-md shadow-sm"
-    : "bg-transparent";
+  // Transparent at the top of every page. Once scrolled it gets a frosted
+  // background so the links stay readable. An open mobile menu is solid white.
+  let navBg = "bg-transparent";
+  if (menuOpen) {
+    navBg = "bg-white shadow-sm";
+  } else if (scrolled) {
+    navBg = isHero
+      ? "bg-[#4A5A55]/60 backdrop-blur-md shadow-sm"
+      : "bg-[#FAF5EC]/80 backdrop-blur-md shadow-sm";
+  }
 
   // ── Track scroll position ─────────────────────────────────────────────────
   useEffect(() => {
@@ -166,7 +171,7 @@ export default function Navbar() {
   return (
     <nav
       className={`${
-        isHome ? "fixed inset-x-0" : "sticky"
+        isHero ? "fixed inset-x-0" : "sticky"
       } top-0 z-50 transition-colors duration-300 ${navBg}`}
     >
       <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
@@ -215,7 +220,7 @@ export default function Navbar() {
                       className={`relative px-3 h-9 flex items-center justify-center rounded-full transition text-sm font-medium ${
                         lightText
                           ? "text-white/90 hover:text-white hover:bg-white/10"
-                          : "text-gray-500 hover:text-[#7A1B0F] hover:bg-[#7A1B0F]/10"
+                          : "text-gray-500 hover:text-[#3C4A46] hover:bg-[#3C4A46]"
                       }`}
                       aria-label="Notifications"
                     >
@@ -242,7 +247,7 @@ export default function Navbar() {
                           {unreadCount > 0 && (
                             <button
                               onClick={markAllRead}
-                              className="text-xs text-[#7A1B0F] hover:opacity-80 font-medium"
+                              className="text-xs text-[#3C4A46] hover:opacity-80 font-medium"
                             >
                               Mark all read
                             </button>
@@ -253,7 +258,7 @@ export default function Navbar() {
                         <div className="max-h-80 overflow-y-auto divide-y divide-gray-50">
                           {notifLoading ? (
                             <div className="flex justify-center py-8">
-                              <div className="w-5 h-5 border-2 border-[#7A1B0F] border-t-transparent rounded-full animate-spin" />
+                              <div className="w-5 h-5 border-2 border-[#3C4A46] border-t-transparent rounded-full animate-spin" />
                             </div>
                           ) : notifications.length === 0 ? (
                             <div className="py-10 text-center">
@@ -265,7 +270,7 @@ export default function Navbar() {
                                 key={n._id}
                                 onClick={() => markRead(n)}
                                 className={`flex gap-3 px-4 py-3.5 cursor-pointer hover:bg-gray-50 transition group relative ${
-                                  !n.isRead ? "bg-[#7A1B0F]/10" : ""
+                                  !n.isRead ? "bg-[#3C4A46]" : ""
                                 }`}
                               >
                                 {/* Content */}
@@ -283,7 +288,7 @@ export default function Navbar() {
 
                                 {/* Unread dot */}
                                 {!n.isRead && (
-                                  <div className="w-2 h-2 rounded-full bg-[#7A1B0F] flex-shrink-0 mt-1.5" />
+                                  <div className="w-2 h-2 rounded-full bg-[#3C4A46] flex-shrink-0 mt-1.5" />
                                 )}
 
                                 {/* Delete button */}
@@ -305,7 +310,7 @@ export default function Navbar() {
                             <Link
                               href="/notifications"
                               onClick={() => setBellOpen(false)}
-                              className="text-xs text-[#7A1B0F] hover:opacity-80 font-medium"
+                              className="text-xs text-[#3C4A46] hover:opacity-80 font-medium"
                             >
                               View all notifications →
                             </Link>
@@ -322,13 +327,13 @@ export default function Navbar() {
                       className={`flex items-center gap-2.5 pl-2 pr-3 py-1.5 rounded-full border transition-all duration-150 ${
                         lightText
                           ? "border-white/40 bg-white/10 backdrop-blur-sm hover:bg-white/20"
-                          : "border-gray-200 bg-white hover:border-[#7A1B0F] hover:shadow-sm"
+                          : "border-gray-200 bg-white hover:border-[#3C4A46] hover:shadow-sm"
                       }`}
                     >
                       {photo ? (
-                        <Image src={photo} alt={name} width={32} height={32} className="w-8 h-8 rounded-full object-cover ring-2 ring-[#7A1B0F]/30" />
+                        <Image src={photo} alt={name} width={32} height={32} className="w-8 h-8 rounded-full object-cover ring-2 ring-[#3C4A46]" />
                       ) : (
-                        <div className="w-8 h-8 rounded-full bg-[#7A1B0F] flex items-center justify-center text-white text-sm font-semibold ring-2 ring-[#7A1B0F]/30">
+                        <div className="w-8 h-8 rounded-full bg-[#3C4A46] flex items-center justify-center text-white text-sm font-semibold ring-2 ring-[#3C4A46]">
                           {name.charAt(0).toUpperCase()}
                         </div>
                       )}
@@ -349,7 +354,7 @@ export default function Navbar() {
                           {photo ? (
                             <Image src={photo} alt={name} width={36} height={36} className="w-9 h-9 rounded-full object-cover flex-shrink-0" />
                           ) : (
-                            <div className="w-9 h-9 rounded-full bg-[#7A1B0F] flex items-center justify-center text-white text-sm font-semibold flex-shrink-0">
+                            <div className="w-9 h-9 rounded-full bg-[#3C4A46] flex items-center justify-center text-white text-sm font-semibold flex-shrink-0">
                               {name.charAt(0).toUpperCase()}
                             </div>
                           )}
@@ -403,7 +408,7 @@ export default function Navbar() {
                     className={`px-4 py-2 text-sm font-medium rounded-full hover:opacity-90 transition ${
                       lightText
                         ? "bg-[#FAF5EC] text-[#1F2D2A]"
-                        : "bg-[#7A1B0F] text-white"
+                        : "bg-[#3C4A46] text-white"
                     }`}
                   >
                     Create Account

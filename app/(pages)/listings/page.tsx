@@ -117,9 +117,9 @@ function roomToListing(r: RoomApiShape): Listing {
     name: r.label || "Untitled room",
     description: r.description,
     rentalType: "short_term",
-    price: r.pricePerNight,
     priceUnit: "night",
     furnished: r.furnished,
+    price: r.pricePerNight ?? 0,
     images: r.images ?? [],
     amenities: [],
     isAvailable: r.currentTenant === null && r.status === "active",
@@ -282,9 +282,6 @@ export default function ListingsPage({ searchParams }: ListingsPageProps) {
   useEffect(() => {
     fetchListings();
 
-    // Only run on mount.
-    // Subsequent fetches are triggered explicitly by Search/Clear.
-    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
   // ─────────────────────────────────────────────
@@ -307,8 +304,6 @@ export default function ListingsPage({ searchParams }: ListingsPageProps) {
   // ─────────────────────────────────────────────
 
   const handleSearch = () => {
-    // Only enforce duration when a specific rental type is selected
-    // and both dates have been supplied.
     if (rentalType !== "all" && moveIn && moveOut) {
       const validationError = validateDuration(rentalType, moveIn, moveOut);
 
@@ -356,7 +351,7 @@ export default function ListingsPage({ searchParams }: ListingsPageProps) {
   return (
     <section className="min-h-screen bg-[#F0E6D3]">
       <Navbar />
-      <div className="px-20">
+      <div className="px-24">
 
       {/* ── Page Header ── */}
       <section className="px-4 sm:px-6 lg:px-8 pt-14 pb-8 md:pt-20 md:pb-10">
@@ -552,25 +547,23 @@ export default function ListingsPage({ searchParams }: ListingsPageProps) {
 
                 {/* Info */}
                 <div className="p-6 flex flex-col flex-1">
-                  <h3 className="font-serif font-normal text-xl tracking-[-0.01em] text-[#1F3A34] mb-1">
+                  <div className="flex">
+                    <h3 className="font-sans font-bold text-2xl tracking-[-0.01em] text-[#1F2D2A] mb-1 mr-8">
                     {listing.name}
-                  </h3>
+                    </h3>
 
-                  <p className="text-[#1F3A34]/70 text-sm mb-3 line-clamp-2">
-                    {listing.description || "No description available."}
-                  </p>
-
-                  <div className="flex items-center justify-between mb-4">
                     <p className="text-[#B5532C] font-semibold text-lg">
                       ${listing.price.toLocaleString()}
                       <span className="text-[#1F3A34]/50 text-sm font-normal">
                         /{listing.priceUnit}
                       </span>
                     </p>
+                  </div>
 
-                    <span className="text-sm text-[#1F3A34]/60">
-                      {listing.furnished ? "Furnished" : "Unfurnished"}
-                    </span>
+                  <div className="flex items-center justify-between mb-4">
+                     <p className="text-[#4A5A55] font-normal text-sm mb-3 line-clamp-2">
+                      {listing.description || "No description available."}
+                     </p>
                   </div>
 
                   {/* Amenities */}
@@ -579,7 +572,7 @@ export default function ListingsPage({ searchParams }: ListingsPageProps) {
                       {listing.amenities.slice(0, 3).map(amenity => (
                         <span
                           key={amenity}
-                          className="px-2.5 py-1 bg-[#1F3A34]/10 text-[#1F3A34] text-xs rounded-full"
+                          className="px-2.5 py-1 bg-[#F0E6D3] text-[#1F3A34] text-xs rounded-full"
                         >
                           {amenity}
                         </span>
@@ -596,7 +589,7 @@ export default function ListingsPage({ searchParams }: ListingsPageProps) {
                   {/* View details */}
                   <div className="mt-auto">
                     <div className="py-2.5 group-hover:opacity-90 text-[#B5532C] font-sans font-bold rounded-full text-sm transition">
-                      View Details →
+                      View details →
                     </div>
                   </div>
                 </div>
