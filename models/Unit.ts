@@ -2,34 +2,17 @@ import mongoose, { Schema, Document, Model, Types } from "mongoose";
 
 export type RentalType = "long_term" | "mid_term" | "short_term";
 
-// NOTE: address removed — every unit is in the same single building, so
-// address is no longer per-unit data. See lib/building.ts for the shared
-// building address used across the site instead.
-
-/**
- * Unit = one physical 2-bedroom apartment within the building (renamed
- * from "Property" — the site manages units inside a single building, not
- * separate standalone properties).
- *
- * rentalType is fixed at creation time (units are designated ahead of
- * time, not switched later):
- *   - "long_term"  -> whole unit, tenant brings own furniture, priced monthly
- *   - "mid_term"   -> whole unit, fully furnished by host, priced monthly
- *   - "short_term" -> unit is split into individually-bookable Rooms
- *                     (see Room.ts). The Unit itself is NOT directly
- *                     bookable in this case — its Rooms are.
- *
- * For long_term / mid_term, Unit IS the bookable entity (see Booking.ts,
- * where bookings reference unitId directly and roomId is null).
- */
 export interface IUnit extends Document {
+  Space_id?: string;
+  Space_name?: string;
+  Minimum_Stay_Days: number;
   title: string;
   description: string;
   rentalType: RentalType;
   bedrooms: number;
-  pricePerMonth?: number; // required for long_term / mid_term only
+  pricePerMonth?: number;
   currency: string;
-  furnished?: boolean; // required for long_term / mid_term only (short_term furnishing lives on Room)
+  furnished?: boolean;
   images: string[];
   amenities: string[];
   owner: Types.ObjectId;
@@ -40,34 +23,49 @@ export interface IUnit extends Document {
 
 const unitSchema = new Schema<IUnit>(
   {
+    Space_id: {
+      type: String,
+      trim: true,
+      unique: true,
+      sparse: true, // lets units without a Space_id coexist
+      // store blank as "not set", otherwise two blanks would clash
+      set: (v: string | null | undefined) => v?.trim() || undefined,
+    },
+    Space_name: { type: String, trim: true },
+    Minimum_Stay_Days: {
+      type: Number,
+      default: 1,
+      min: [1, "Minimum stay must be at least 1 day"],
+      validate: {
+        validator: Number.isInteger,
+        message: "Minimum stay must be a whole number of days",
+      },
+    },
+
     title: { type: String, required: true, trim: true },
     description: { type: String, required: true },
-
     rentalType: {
       type: String,
       enum: ["long_term", "mid_term", "short_term"],
       required: true,
-      immutable: true, // enforce "fixed at listing time" at the schema level
+      immutable: true,
     },
-
     bedrooms: { type: Number, default: 2 },
 
-    // Applies to long_term / mid_term only. Short term pricing lives on
-    // the Room subdocuments/collection instead, since price is per-room.
+    // Monthly rent. Required for long_term / mid_term only.
     pricePerMonth: {
       type: Number,
+      min: 0,
       required: function (this: IUnit) {
         return this.rentalType === "long_term" || this.rentalType === "mid_term";
       },
     },
     currency: { type: String, default: "USD" },
 
-    // Whether the HOST furnishes it. long_term = false (tenant furnishes),
-    // mid_term = true. Surfaced in the unit description per your requirement.
     furnished: {
       type: Boolean,
       required: function (this: IUnit) {
-        return this.rentalType !== "short_term"; // short term furnishing lives on Room
+        return this.rentalType !== "short_term";
       },
     },
 
@@ -87,6 +85,7 @@ const unitSchema = new Schema<IUnit>(
 
 unitSchema.index({ rentalType: 1, status: 1 });
 
-const Unit: Model<IUnit> = mongoose.models.Unit || mongoose.model<IUnit>("Unit", unitSchema);
+const Unit: Model<IUnit> =
+  mongoose.models.Unit || mongoose.model<IUnit>("Unit", unitSchema);
 
 export default Unit;

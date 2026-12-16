@@ -75,13 +75,13 @@ export default function AboutPage() {
                   className="object-cover object-top"
                 />
               </div>
-              <figcaption className="mt-2 text-xs text-[#1F3A34]/60">
+              <figcaption className="mt-2 text-xs text-[#1F3A34]">
                 {FOUNDER_NAME}, founder of Jluv Stays
               </figcaption>
             </figure>
 
             {/* Article header */}
-            <p className="text-sm font-medium uppercase tracking-[0.2em] text-[#B5532C] mb-3 sm:mb-4">
+            <p className="text-sm font-bold uppercase tracking-[0.2em] text-[#B5532C] mb-3 sm:mb-4">
               Meet the founder
             </p>
 
