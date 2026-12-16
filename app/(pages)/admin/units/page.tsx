@@ -44,6 +44,39 @@ interface ImageEntry {
 
 const emptyImageEntry: ImageEntry = { url: "", preview: "" };
 
+async function compressImage(file: File, maxSide = 1920, quality = 0.82): Promise<File> {
+  let bitmap: ImageBitmap;
+  try {
+    bitmap = await createImageBitmap(file);
+  } catch {
+    throw new Error("This image format can't be read. Please use a JPG, PNG or WebP.");
+  }
+
+  const scale = Math.min(1, maxSide / Math.max(bitmap.width, bitmap.height));
+  const canvas = document.createElement("canvas");
+  canvas.width = Math.round(bitmap.width * scale);
+  canvas.height = Math.round(bitmap.height * scale);
+
+  const ctx = canvas.getContext("2d");
+  if (!ctx) {
+    bitmap.close();
+    throw new Error("Could not process the image.");
+  }
+
+  ctx.fillStyle = "#fff"; // JPEG has no transparency
+  ctx.fillRect(0, 0, canvas.width, canvas.height);
+  ctx.drawImage(bitmap, 0, 0, canvas.width, canvas.height);
+  bitmap.close();
+
+  const blob = await new Promise<Blob | null>((resolve) =>
+    canvas.toBlob(resolve, "image/jpeg", quality)
+  );
+  if (!blob) throw new Error("Could not compress the image.");
+
+  const name = file.name.replace(/\.[^.]+$/, "") + ".jpg";
+  return new File([blob], name, { type: "image/jpeg" });
+}
+
 export default function AdminUnitsPage() {
   const [units, setUnits] = useState<Unit[]>([]);
   const [loading, setLoading] = useState(true);
@@ -121,42 +154,36 @@ export default function AdminUnitsPage() {
 
   // ---------------- IMAGE UPLOAD ----------------
   const handleImageUpload = async (file: File, index: number) => {
-    setUploadingIndex(index);
+  setUploadingIndex(index);
+  const previous = images[index] ?? { ...emptyImageEntry };
 
-    const reader = new FileReader();
-    reader.onload = (e) => {
-      setImages((prev) => {
-        const updated = [...prev];
-        updated[index] = { ...updated[index], preview: e.target?.result as string };
-        return updated;
-      });
-    };
-    reader.readAsDataURL(file);
+  const setSlot = (entry: ImageEntry) =>
+    setImages((prev) => prev.map((img, i) => (i === index ? entry : img)));
 
-    try {
-      const formData = new FormData();
-      formData.append("files", file);
+  try {
+    const compressed = await compressImage(file);
 
-      const res = await fetch("/api/upload", { method: "POST", body: formData });
-      const data = await res.json();
+    const formData = new FormData();
+    formData.append("files", compressed);
 
-      const uploadedUrl = data?.images?.[0]?.url;
+    const res = await fetch("/api/upload", { method: "POST", body: formData });
+    const data = await res.json().catch(() => null);
+    const uploadedUrl = data?.images?.[0]?.url;
 
-      if (!data.success || !uploadedUrl) {
-        return showMsg("Upload failed or missing URL", true);
-      }
-
-      setImages((prev) => {
-        const updated = [...prev];
-        updated[index] = { ...updated[index], url: uploadedUrl };
-        return updated;
-      });
-    } catch {
-      showMsg("Upload error", true);
-    } finally {
-      setUploadingIndex(null);
+    if (!res.ok || !data?.success || !uploadedUrl) {
+      throw new Error(data?.message || data?.error || `Upload failed (HTTP ${res.status})`);
     }
-  };
+
+    setSlot({ url: uploadedUrl, preview: uploadedUrl });
+  } catch (err) {
+    setSlot(previous);
+    showMsg(err instanceof Error ? err.message : "Upload error", true);
+  } finally {
+    setUploadingIndex(null);
+    const input = fileRefs.current[index];
+    if (input) input.value = ""; // allows retrying the same file
+  }
+};
 
   const handleUrlChange = (index: number, url: string) => {
     setImages((prev) => {

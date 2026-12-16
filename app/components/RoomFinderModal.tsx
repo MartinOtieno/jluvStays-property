@@ -1,4 +1,3 @@
-
 "use client";
 
 import { useMemo, useState } from "react";
@@ -11,7 +10,19 @@ import {
   type RentalType,
 } from "@/lib/durationRules";
 
-const PRIMARY_COLOR = "#7A1B0F";
+// Site palette
+const GREEN = "#1F3A34";
+const TERRACOTTA = "#B5532C";
+const TERRACOTTA_DARK = "#9A4524";
+const CREAM = "#FAF5EC";
+const BEIGE = "#F0E6D3";
+const GOLD = "#D4BF9B";
+
+const SERIF = {
+  fontFamily: "var(--font-fraunces), Fraunces, Georgia, serif",
+  fontWeight: 400,
+  letterSpacing: "-0.01em",
+} as const;
 
 const DURATION_OPTIONS: {
   value: RentalType;
@@ -42,7 +53,7 @@ function formatReadableDate(date: string) {
 
   if (Number.isNaN(parsed.getTime())) return "";
 
-  return parsed.toLocaleDateString("en-KE", {
+  return parsed.toLocaleDateString("en-US", {
     weekday: "short",
     day: "numeric",
     month: "long",
@@ -50,51 +61,36 @@ function formatReadableDate(date: string) {
   });
 }
 
+const dateInputClass =
+  "w-full h-11 pl-10 pr-3 border border-[#D4BF9B] rounded-lg bg-white text-[#1F3A34] font-medium text-sm cursor-pointer focus:outline-none focus:border-[#B5532C] focus:ring-2 focus:ring-[#B5532C]/20 hover:border-[#B5532C]/60 disabled:bg-[#F0E6D3] disabled:text-[#1F3A34]/40 disabled:cursor-not-allowed transition";
+
 export default function RoomFinderModal() {
   const router = useRouter();
 
   const [isOpen, setIsOpen] = useState(false);
   const [step, setStep] = useState<0 | 1>(0);
-
-  const [rentalType, setRentalType] =
-    useState<RentalType | null>(null);
-
+  const [rentalType, setRentalType] = useState<RentalType | null>(null);
   const [moveInDate, setMoveInDate] = useState("");
   const [moveOutDate, setMoveOutDate] = useState("");
-
   const [error, setError] = useState("");
 
-  const rule = rentalType
-    ? DURATION_RULES[rentalType]
-    : null;
+  const rule = rentalType ? DURATION_RULES[rentalType] : null;
 
-  const today = useMemo(
-    () => toDateInputValue(new Date()),
-    []
-  );
+  const today = useMemo(() => toDateInputValue(new Date()), []);
 
   // MOVE-OUT DATE LIMITS
 
   const moveOutBounds = useMemo(() => {
     if (!rule || !moveInDate) {
-      return {
-        min: undefined,
-        max: undefined,
-      };
+      return { min: undefined, max: undefined };
     }
 
     const base = new Date(`${moveInDate}T00:00:00`);
-
-    const min = new Date(
-      base.getTime() + rule.minDays * DAY_MS
-    );
-
+    const min = new Date(base.getTime() + rule.minDays * DAY_MS);
     const max =
       rule.maxDays === Infinity
         ? undefined
-        : new Date(
-            base.getTime() + rule.maxDays * DAY_MS
-          );
+        : new Date(base.getTime() + rule.maxDays * DAY_MS);
 
     return {
       min: toDateInputValue(min),
@@ -161,157 +157,71 @@ export default function RoomFinderModal() {
       <button
         type="button"
         onClick={() => setIsOpen(true)}
-        className="
-          px-5
-          py-2.5
-          bg-white/10
-          hover:bg-white/20
-          border
-          border-white/30
-          text-white
-          font-semibold
-          rounded-full
-          text-sm
-          transition
-          duration-200
-          backdrop-blur-sm
-        "
+        className="px-6 py-3 border-1 text-[#FAF5EC] font-semibold rounded-full text-sm transition duration-200 shadow-md"
       >
-        What Type of Room Are You Looking For?
+        What type of room are you looking for today?
       </button>
 
       {/* MODAL */}
 
       {isOpen && (
         <div
-          className="
-            fixed
-            inset-0
-            z-50
-            flex
-            items-center
-            justify-center
-            bg-black/60
-            backdrop-blur-sm
-            px-4
-            py-5
-          "
+          className="fixed inset-0 z-50 flex items-center justify-center bg-[#1F3A34]/70 backdrop-blur-sm px-4 py-5"
           role="dialog"
           aria-modal="true"
           aria-labelledby="room-finder-heading"
           onClick={close}
         >
           <div
-            className="
-              relative
-              w-full
-              max-w-xl
-              max-h-[90vh]
-              overflow-y-auto
-              bg-white
-              rounded-2xl
-              shadow-2xl
-            "
+            className="relative w-full max-w-xl max-h-[90vh] overflow-y-auto bg-[#FAF5EC] rounded-2xl shadow-2xl"
             onClick={(e) => e.stopPropagation()}
           >
-            {/* HEADER */}
-
-            <div className="px-5 sm:px-6 pt-6 pb-4">
-
+            <div className="px-5 sm:px-7 pt-7 pb-5">
               {/* CLOSE BUTTON */}
 
               <button
                 type="button"
                 onClick={close}
                 aria-label="Close"
-                className="
-                  absolute
-                  top-4
-                  right-4
-                  w-8
-                  h-8
-                  rounded-full
-                  flex
-                  items-center
-                  justify-center
-                  bg-gray-100
-                  text-gray-500
-                  hover:bg-gray-200
-                  hover:text-gray-800
-                  text-lg
-                  transition
-                "
+                className="absolute top-4 right-4 w-8 h-8 rounded-full flex items-center justify-center bg-[#F0E6D3] text-[#1F3A34]/70 hover:bg-[#D4BF9B] hover:text-[#1F3A34] text-lg transition"
               >
                 ×
               </button>
 
               {/* STEP INDICATOR */}
 
-              <div className="flex items-center gap-3 pr-9 mb-5">
-
+              <div className="flex items-center gap-3 pr-9 mb-6">
                 <div className="flex items-center gap-2">
                   <div
-                    className="
-                      w-7
-                      h-7
-                      rounded-full
-                      flex
-                      items-center
-                      justify-center
-                      text-[11px]
-                      font-bold
-                      text-white
-                    "
-                    style={{
-                      backgroundColor: PRIMARY_COLOR,
-                    }}
+                    className="w-7 h-7 rounded-full flex items-center justify-center text-[11px] font-semibold text-[#FAF5EC]"
+                    style={{ backgroundColor: TERRACOTTA }}
                   >
                     1
                   </div>
-
-                  <span className="text-xs font-semibold text-gray-700">
+                  <span className="text-xs font-semibold text-[#1F3A34]">
                     Stay type
                   </span>
                 </div>
 
-                <div className="h-px bg-gray-200 flex-1" />
+                <div className="h-px bg-[#D4BF9B] flex-1" />
 
                 <div className="flex items-center gap-2">
                   <div
-                    className={`
-                      w-7
-                      h-7
-                      rounded-full
-                      flex
-                      items-center
-                      justify-center
-                      text-[11px]
-                      font-bold
-                      ${
-                        step === 1
-                          ? "text-white"
-                          : "bg-gray-100 text-gray-400"
-                      }
-                    `}
-                    style={
+                    className={`w-7 h-7 rounded-full flex items-center justify-center text-[11px] font-semibold ${
                       step === 1
-                        ? { backgroundColor: PRIMARY_COLOR }
-                        : undefined
+                        ? "text-[#FAF5EC]"
+                        : "bg-[#F0E6D3] text-[#1F3A34]/40"
+                    }`}
+                    style={
+                      step === 1 ? { backgroundColor: TERRACOTTA } : undefined
                     }
                   >
                     2
                   </div>
-
                   <span
-                    className={`
-                      text-xs
-                      font-semibold
-                      ${
-                        step === 1
-                          ? "text-gray-700"
-                          : "text-gray-400"
-                      }
-                    `}
+                    className={`text-xs font-semibold ${
+                      step === 1 ? "text-[#1F3A34]" : "text-[#1F3A34]/40"
+                    }`}
                   >
                     Dates
                   </span>
@@ -324,107 +234,50 @@ export default function RoomFinderModal() {
                 <>
                   <div className="mb-5">
                     <p
-                      className="
-                        text-[11px]
-                        font-bold
-                        uppercase
-                        tracking-widest
-                        mb-1.5
-                      "
-                      style={{ color: PRIMARY_COLOR }}
+                      className="text-[11px] font-semibold uppercase tracking-widest mb-1.5"
+                      style={{ color: TERRACOTTA }}
                     >
                       Step 1 of 2
                     </p>
 
                     <h2
                       id="room-finder-heading"
-                      className="
-                        text-2xl
-                        font-bold
-                        text-gray-900
-                        tracking-tight
-                      "
+                      className="text-3xl text-[#1F3A34]"
+                      style={SERIF}
                     >
                       How long do you need a place?
                     </h2>
 
-                    <p className="text-sm text-gray-500 mt-1.5">
+                    <p className="text-sm text-[#1F3A34]/70 mt-2">
                       Choose your preferred stay duration.
                     </p>
                   </div>
 
-                  <div className="space-y-2">
+                  <div className="space-y-2.5">
                     {DURATION_OPTIONS.map((option) => (
                       <button
                         key={option.value}
                         type="button"
-                        onClick={() =>
-                          chooseDuration(option.value)
-                        }
-                        className="
-                          w-full
-                          text-left
-                          px-4
-                          py-3
-                          rounded-xl
-                          border
-                          border-gray-200
-                          hover:border-[#7A1B0F]
-                          hover:bg-[#7A1B0F]/5
-                          transition-all
-                          group
-                        "
+                        onClick={() => chooseDuration(option.value)}
+                        className="w-full text-left px-4 py-3.5 rounded-xl border border-[#D4BF9B] bg-white/60 hover:border-[#B5532C] hover:bg-[#F0E6D3] transition-all group"
                       >
                         <div className="flex items-center gap-3">
-
-                          <div
-                            className="
-                              w-9
-                              h-9
-                              rounded-lg
-                              flex
-                              items-center
-                              justify-center
-                              bg-[#7A1B0F]/10
-                              text-[#7A1B0F]
-                              text-base
-                              flex-shrink-0
-                              group-hover:bg-[#7A1B0F]
-                              group-hover:text-white
-                              transition
-                            "
-                          >
+                          <div className="w-10 h-10 rounded-full flex items-center justify-center bg-[#F0E6D3] text-[#1F3A34] text-base flex-shrink-0 group-hover:bg-[#B5532C] group-hover:text-[#FAF5EC] transition">
                             {option.value === "short_term" && "☀"}
                             {option.value === "mid_term" && "📅"}
                             {option.value === "long_term" && "🏠"}
                           </div>
 
                           <div className="flex-1">
-                            <span className="
-                              block
-                              text-sm
-                              font-bold
-                              text-gray-900
-                            ">
+                            <span className="block text-sm font-semibold text-[#1F3A34]">
                               {option.label}
                             </span>
-
-                            <span className="
-                              block
-                              text-xs
-                              text-gray-500
-                              mt-0.5
-                            ">
+                            <span className="block text-xs text-[#1F3A34]/60 mt-0.5">
                               {option.hint}
                             </span>
                           </div>
 
-                          <span className="
-                            text-gray-300
-                            group-hover:text-[#7A1B0F]
-                            text-xl
-                            transition
-                          ">
+                          <span className="text-[#D4BF9B] group-hover:text-[#B5532C] text-xl transition">
                             →
                           </span>
                         </div>
@@ -438,73 +291,35 @@ export default function RoomFinderModal() {
 
               {step === 1 && rentalType && rule && (
                 <>
-                  {/* TITLE */}
-
                   <div className="mb-5">
                     <p
-                      className="
-                        text-[11px]
-                        font-bold
-                        uppercase
-                        tracking-widest
-                        mb-1.5
-                      "
-                      style={{ color: PRIMARY_COLOR }}
+                      className="text-[11px] font-semibold uppercase tracking-widest mb-1.5"
+                      style={{ color: TERRACOTTA }}
                     >
                       Step 2 of 2
                     </p>
 
                     <h2
                       id="room-finder-heading"
-                      className="
-                        text-2xl
-                        font-bold
-                        text-gray-900
-                        tracking-tight
-                      "
+                      className="text-3xl text-[#1F3A34]"
+                      style={SERIF}
                     >
                       Choose your dates
                     </h2>
 
-                    <p className="text-sm text-gray-500 mt-1.5">
+                    <p className="text-sm text-[#1F3A34]/70 mt-2">
                       Select when you will move in and move out.
                     </p>
                   </div>
 
                   {/* SELECTED STAY */}
 
-                  <div
-                    className="
-                      mb-5
-                      px-3
-                      py-2.5
-                      rounded-lg
-                      border
-                      bg-[#7A1B0F]/5
-                      border-[#7A1B0F]/15
-                      flex
-                      items-center
-                      justify-between
-                      gap-3
-                    "
-                  >
+                  <div className="mb-5 px-4 py-3 rounded-xl border bg-[#F0E6D3] border-[#D4BF9B] flex items-center justify-between gap-3">
                     <div>
-                      <p className="
-                        text-[10px]
-                        uppercase
-                        tracking-wider
-                        font-bold
-                        text-gray-500
-                      ">
+                      <p className="text-[10px] uppercase tracking-wider font-semibold text-[#1F3A34]/60">
                         Selected stay
                       </p>
-
-                      <p className="
-                        text-sm
-                        font-bold
-                        text-gray-900
-                        mt-0.5
-                      ">
+                      <p className="text-sm font-semibold text-[#1F3A34] mt-0.5">
                         {
                           DURATION_OPTIONS.find(
                             (option) => option.value === rentalType
@@ -519,12 +334,7 @@ export default function RoomFinderModal() {
                         setStep(0);
                         setError("");
                       }}
-                      className="
-                        text-xs
-                        font-semibold
-                        text-[#7A1B0F]
-                        hover:underline
-                      "
+                      className="text-xs font-semibold text-[#B5532C] hover:text-[#9A4524] hover:underline"
                     >
                       Change
                     </button>
@@ -532,38 +342,19 @@ export default function RoomFinderModal() {
 
                   {/* DATE SELECTION */}
 
-                  <div className="
-                    grid
-                    grid-cols-1
-                    sm:grid-cols-2
-                    gap-4
-                  ">
-
+                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
                     {/* MOVE IN */}
 
                     <div>
                       <label
                         htmlFor="moveIn"
-                        className="
-                          block
-                          text-xs
-                          font-bold
-                          text-gray-800
-                          mb-1.5
-                        "
+                        className="block text-xs font-semibold text-[#1F3A34] mb-1.5"
                       >
                         Move-in date
                       </label>
 
                       <div className="relative">
-                        <span className="
-                          absolute
-                          left-3
-                          top-1/2
-                          -translate-y-1/2
-                          text-sm
-                          pointer-events-none
-                        ">
+                        <span className="absolute left-3 top-1/2 -translate-y-1/2 text-sm pointer-events-none">
                           📅
                         </span>
 
@@ -577,46 +368,16 @@ export default function RoomFinderModal() {
                             setMoveOutDate("");
                             setError("");
                           }}
-                          className="
-                            w-full
-                            h-11
-                            pl-10
-                            pr-3
-                            border
-                            border-gray-200
-                            rounded-lg
-                            bg-white
-                            text-gray-900
-                            font-medium
-                            text-sm
-                            cursor-pointer
-
-                            focus:outline-none
-                            focus:border-[#7A1B0F]
-                            focus:ring-2
-                            focus:ring-[#7A1B0F]/10
-
-                            hover:border-gray-300
-                            transition
-                          "
+                          className={dateInputClass}
                         />
                       </div>
 
-                      <p className="
-                        mt-1.5
-                        text-[11px]
-                        text-gray-400
-                      ">
+                      <p className="mt-1.5 text-[11px] text-[#1F3A34]/50">
                         When you will arrive
                       </p>
 
                       {moveInDate && (
-                        <div className="
-                          mt-1.5
-                          text-xs
-                          font-semibold
-                          text-[#7A1B0F]
-                        ">
+                        <div className="mt-1.5 text-xs font-semibold text-[#B5532C]">
                           {formatReadableDate(moveInDate)}
                         </div>
                       )}
@@ -627,26 +388,13 @@ export default function RoomFinderModal() {
                     <div>
                       <label
                         htmlFor="moveOut"
-                        className="
-                          block
-                          text-xs
-                          font-bold
-                          text-gray-800
-                          mb-1.5
-                        "
+                        className="block text-xs font-semibold text-[#1F3A34] mb-1.5"
                       >
                         Move-out date
                       </label>
 
                       <div className="relative">
-                        <span className="
-                          absolute
-                          left-3
-                          top-1/2
-                          -translate-y-1/2
-                          text-sm
-                          pointer-events-none
-                        ">
+                        <span className="absolute left-3 top-1/2 -translate-y-1/2 text-sm pointer-events-none">
                           📅
                         </span>
 
@@ -661,61 +409,18 @@ export default function RoomFinderModal() {
                             setMoveOutDate(e.target.value);
                             setError("");
                           }}
-                          className="
-                            w-full
-                            h-11
-                            pl-10
-                            pr-3
-                            border
-                            border-gray-200
-                            rounded-lg
-                            bg-white
-                            text-gray-900
-                            font-medium
-                            text-sm
-                            cursor-pointer
-
-                            focus:outline-none
-                            focus:border-[#7A1B0F]
-                            focus:ring-2
-                            focus:ring-[#7A1B0F]/10
-
-                            hover:border-gray-300
-
-                            disabled:bg-gray-100
-                            disabled:text-gray-400
-                            disabled:cursor-not-allowed
-
-                            transition
-                          "
+                          className={dateInputClass}
                         />
                       </div>
 
-                      {!moveInDate ? (
-                        <p className="
-                          mt-1.5
-                          text-[11px]
-                          text-gray-400
-                        ">
-                          Select move-in first
-                        </p>
-                      ) : (
-                        <p className="
-                          mt-1.5
-                          text-[11px]
-                          text-gray-400
-                        ">
-                          When you will leave
-                        </p>
-                      )}
+                      <p className="mt-1.5 text-[11px] text-[#1F3A34]/50">
+                        {!moveInDate
+                          ? "Select move-in first"
+                          : "When you will leave"}
+                      </p>
 
                       {moveOutDate && (
-                        <div className="
-                          mt-1.5
-                          text-xs
-                          font-semibold
-                          text-[#7A1B0F]
-                        ">
+                        <div className="mt-1.5 text-xs font-semibold text-[#B5532C]">
                           {formatReadableDate(moveOutDate)}
                         </div>
                       )}
@@ -725,54 +430,19 @@ export default function RoomFinderModal() {
                   {/* AVAILABLE DATE RANGE */}
 
                   {moveInDate && moveOutBounds.min && (
-                    <div className="
-                      mt-4
-                      px-3
-                      py-2.5
-                      rounded-lg
-                      bg-slate-50
-                      border
-                      border-slate-200
-                    ">
-                      <div className="
-                        flex
-                        items-center
-                        gap-2
-                      ">
-                        <span className="
-                          w-5
-                          h-5
-                          rounded-full
-                          flex
-                          items-center
-                          justify-center
-                          bg-[#7A1B0F]/10
-                          text-[#7A1B0F]
-                          text-[10px]
-                          font-bold
-                          flex-shrink-0
-                        ">
+                    <div className="mt-4 px-3 py-2.5 rounded-lg bg-[#F0E6D3] border border-[#D4BF9B]">
+                      <div className="flex items-center gap-2">
+                        <span className="w-5 h-5 rounded-full flex items-center justify-center bg-[#1F3A34] text-[#FAF5EC] text-[10px] font-semibold flex-shrink-0">
                           i
                         </span>
 
-                        <p className="
-                          text-xs
-                          text-gray-600
-                        ">
-                          <span className="
-                            font-semibold
-                            text-gray-800
-                          ">
+                        <p className="text-xs text-[#1F3A34]/80">
+                          <span className="font-semibold text-[#1F3A34]">
                             Allowed stay:
                           </span>{" "}
                           {formatReadableDate(moveOutBounds.min)}
-
                           {moveOutBounds.max && (
-                            <>
-                              {" "}
-                              —{" "}
-                              {formatReadableDate(moveOutBounds.max)}
-                            </>
+                            <> — {formatReadableDate(moveOutBounds.max)}</>
                           )}
                         </p>
                       </div>
@@ -781,30 +451,14 @@ export default function RoomFinderModal() {
 
                   {/* HELPER TEXT */}
 
-                  <div className="
-                    mt-4
-                    text-xs
-                    text-gray-500
-                  ">
+                  <div className="mt-4 text-xs text-[#1F3A34]/60">
                     {rule.helperText}
                   </div>
 
                   {/* ERROR */}
 
                   {error && (
-                    <div className="
-                      mt-3
-                      flex
-                      items-start
-                      gap-2
-                      p-2.5
-                      bg-red-50
-                      border
-                      border-red-200
-                      rounded-lg
-                      text-xs
-                      text-red-700
-                    ">
+                    <div className="mt-3 flex items-start gap-2 p-2.5 bg-red-50 border border-red-200 rounded-lg text-xs text-red-700">
                       <span>⚠</span>
                       <span>{error}</span>
                     </div>
@@ -812,33 +466,14 @@ export default function RoomFinderModal() {
 
                   {/* ACTION BUTTONS */}
 
-                  <div className="
-                    flex
-                    gap-2
-                    mt-5
-                    pt-4
-                    border-t
-                    border-gray-100
-                  ">
+                  <div className="flex gap-2 mt-5 pt-4 border-t border-[#D4BF9B]/60">
                     <button
                       type="button"
                       onClick={() => {
                         setStep(0);
                         setError("");
                       }}
-                      className="
-                        px-4
-                        h-10
-                        rounded-lg
-                        border
-                        border-gray-200
-                        text-gray-700
-                        text-xs
-                        font-semibold
-                        hover:bg-gray-50
-                        hover:border-gray-300
-                        transition
-                      "
+                      className="px-5 h-11 rounded-full border border-[#1F3A34]/30 text-[#1F3A34] text-sm font-semibold hover:bg-[#F0E6D3] hover:border-[#1F3A34]/50 transition"
                     >
                       ← Back
                     </button>
@@ -846,19 +481,7 @@ export default function RoomFinderModal() {
                     <button
                       type="button"
                       onClick={submit}
-                      className="
-                        flex-1
-                        h-10
-                        rounded-lg
-                        bg-[#7A1B0F]
-                        hover:bg-[#64160C]
-                        text-white
-                        text-xs
-                        font-bold
-                        transition
-                        shadow-sm
-                        hover:shadow-md
-                      "
+                      className="flex-1 h-11 rounded-full bg-[#B5532C] hover:bg-[#9A4524] text-[#FAF5EC] text-sm font-semibold transition shadow-sm hover:shadow-md"
                     >
                       Show me listings →
                     </button>

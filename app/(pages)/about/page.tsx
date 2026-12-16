@@ -12,13 +12,22 @@ export const metadata: Metadata = {
     "Jluv Stays offers thoughtfully designed, fully furnished homes for students, international students, visiting scholars and working professionals who need flexible mid-term housing.",
 };
 
-const FOUNDER_NAME = "Anne Achieng";
+const FOUNDER_NAME = "Anne Otieno";
 
-const STORY = [
-  "Where you come from, and the moment you first arrived somewhere new. What did that feel like?",
-  "What you wished someone had done for you, and how that became the idea for Jluv Stays.",
-  "What you hope every guest feels when they open the door.",
+const STORY_BEFORE = [
+  "When Anne arrived in the United States from Kenya as an international student, she was stepping into an unfamiliar world with big dreams. Fortunately, her full scholarship at Berea College, a small liberal arts college in Kentucky, included housing. While she was navigating a new country, culture, and education system, finding a place to call home was one less thing she had to worry about.",
+  "It wasn’t until Anne moved to a larger city after college that she realized just how fortunate she had been. Many international students arrive in the United States without a place to stay, faced with the daunting task of navigating an unfamiliar rental market, understanding lease agreements, and securing housing in a country where they have yet to establish roots.",
 ];
+
+const TURNING_POINT = "That realization stayed with her.";
+
+const STORY_AFTER = [
+  "When Anne purchased her first investment property in Chicago, she saw an opportunity to give others the same sense of security and belonging that had shaped her own journey. And so, Jluv Stays was born.",
+  "Today, Anne is committed to creating thoughtfully designed, welcoming spaces where international students, young professionals, and anyone starting a new chapter can feel at home from the moment they arrive.",
+  "Her vision is simple — to give people a comfortable place to land, a sense of belonging, and the freedom to focus on the dreams that brought them there.",
+];
+
+const CLOSING_LINE = "Because at Jluv Stays, we host, not just rent.";
 
 const VALUES = [
   { title: "Warmth", text: "A welcome that feels personal from the first hello." },
@@ -51,60 +60,60 @@ export default function AboutPage() {
         </div>
       </section>
 
-      {/* ── Founder ── */}
-      <section className="px-4 sm:px-6 md:px-12 lg:px-16 py-5 md:py-10">
-        <div className="max-w-6xl mx-auto grid gap-8 md:gap-16 md:grid-cols-5 items-center">
+      {/* ── Founder (article) ── */}
+        <section className="px-4 sm:px-6 md:px-12 lg:px-16 py-8 md:py-10">
+          <article className="max-w-4xl mx-auto flow-root">
 
-          {/* Photo: capped width and centred on phones so it is never
-              a huge full-width block; fills its column from md up */}
-          <div className="md:col-span-2 relative w-full max-w-xs sm:max-w-sm mx-auto md:max-w-none">
-            <div className="relative aspect-[4/5] w-full overflow-hidden rounded-2xl shadow-xl">
-              <Image
-                src="/founder.png"
-                alt={`Portrait of ${FOUNDER_NAME}, founder of Jluv Stays`}
-                fill
-                sizes="(min-width: 768px) 40vw, (min-width: 640px) 384px, 320px"
-                className="object-cover object-top"
-              />
-            </div>
-          </div>
+            {/* Photo: top-left, the text wraps around it from the sm breakpoint up */}
+            <figure className="mb-6 w-40 sm:float-left sm:mr-6 sm:mb-3 sm:w-52 md:mr-8 md:w-72">
+              <div className="relative aspect-[4/5] w-full overflow-hidden rounded-2xl shadow-xl">
+                <Image
+                  src="/founder.png"
+                  alt={`Portrait of ${FOUNDER_NAME}, founder of Jluv Stays`}
+                  fill
+                  sizes="(min-width: 768px) 288px, (min-width: 640px) 208px, 160px"
+                  className="object-cover object-top"
+                />
+              </div>
+              <figcaption className="mt-2 text-xs text-[#1F3A34]/60">
+                {FOUNDER_NAME}, founder of Jluv Stays
+              </figcaption>
+            </figure>
 
-          {/* Story */}
-          <div className="md:col-span-3 min-w-0">
+            {/* Article header */}
             <p className="text-sm font-medium uppercase tracking-[0.2em] text-[#B5532C] mb-3 sm:mb-4">
               Meet the founder
             </p>
 
-            <h2 className="font-serif font-normal text-3xl md:text-5xl leading-tight tracking-[-0.01em] text-[#1F3A34] mb-6 sm:mb-8 break-words">
+            <h2 className="font-serif font-normal text-3xl md:text-5xl leading-tight tracking-[-0.01em] text-[#1F3A34] mb-6 break-words">
               {FOUNDER_NAME}
             </h2>
 
-            <div className="space-y-5 sm:space-y-6">
-              {STORY.map((paragraph, i) => (
-                <div key={i} className="flex gap-3 sm:gap-4">
-                  <div className="flex h-8 w-8 shrink-0 items-center justify-center font-bold text-3xl sm:text-4xl font-serif text-[#B5532C]">
-                    {i + 1}
-                  </div>
-                  <p className="min-w-0 text-base md:text-lg leading-relaxed text-[#1F3A34]">
-                    {paragraph}
-                  </p>
-                </div>
+            {/* Article body */}
+            <div className="space-y-5 text-base md:text-lg leading-relaxed text-[#1F3A34]">
+              {STORY_BEFORE.map(paragraph => (
+                <p key={paragraph}>{paragraph}</p>
+              ))}
+
+              {/* The turning point of the story, set apart */}
+              <p className="font-serif text-2xl md:text-3xl leading-snug tracking-[-0.01em] text-[#B5532C] py-2">
+                {TURNING_POINT}
+              </p>
+
+              {STORY_AFTER.map(paragraph => (
+                <p key={paragraph}>{paragraph}</p>
               ))}
             </div>
 
-            {/* Divider: was a fixed 600px wide line that pushed the page
-                sideways on phones; now it fits its container */}
-            <div className="w-full max-w-xl h-px bg-[#B5532C] my-6" />
+            {/* clear-both keeps the divider and closing line below the photo */}
+            <div className="clear-both w-full max-w-10xl h-px bg-[#B5532C] mt-8 mb-6" />
 
-            <figure className="max-w-3xl">
-              <blockquote className="font-serif font-normal text-xl md:text-xl leading-snug tracking-[-0.01em] text-[#1F2D2A] text-balance">
-                A one-line quote from you, in your own voice.
-              </blockquote>
-            </figure>
-          </div>
-        </div>
-      </section>
+            <p className="font-serif font-normal text-xl md:text-2xl leading-snug tracking-[-0.01em] text-[#1F2D2A] text-balance">
+              {CLOSING_LINE}
+            </p>
 
+          </article>
+        </section>
       {/* ── Mission & Vision ── */}
       <section className="bg-[#1F3A34] px-4 sm:px-6 md:px-12 lg:px-16 py-10 md:py-16">
         <div className="max-w-6xl mx-auto grid gap-10 md:grid-cols-2 md:gap-0">

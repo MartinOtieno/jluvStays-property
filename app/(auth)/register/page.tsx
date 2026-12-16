@@ -9,6 +9,14 @@ import "react-phone-number-input/style.css";
 import toast, { Toaster } from "react-hot-toast";
 import Image from "next/image";
 
+// Site palette: green #1F3A34, terracotta #B5532C, cream #FAF5EC, beige #F0E6D3, gold #D4BF9B
+
+const SERIF = {
+  fontFamily: "var(--font-fraunces), Fraunces, Georgia, serif",
+  fontWeight: 400,
+  letterSpacing: "-0.01em",
+} as const;
+
 // ─── Password strength ────────────────────────────────────────────────────────
 
 function getStrength(password: string): { score: number; label: string; color: string } {
@@ -21,9 +29,9 @@ function getStrength(password: string): { score: number; label: string; color: s
 
   if (score <= 1) return { score, label: "Too weak",  color: "bg-red-500"    };
   if (score === 2) return { score, label: "Weak",      color: "bg-orange-400" };
-  if (score === 3) return { score, label: "Fair",      color: "bg-yellow-400" };
-  if (score === 4) return { score, label: "Good",      color: "bg-sky-400"    };
-  return              { score, label: "Strong",    color: "bg-emerald-500" };
+  if (score === 3) return { score, label: "Fair",      color: "bg-[#D4BF9B]"  };
+  if (score === 4) return { score, label: "Good",      color: "bg-[#B5532C]"  };
+  return              { score, label: "Strong",    color: "bg-[#1F3A34]"  };
 }
 
 const isStrongPassword = (p: string) => getStrength(p).score === 5;
@@ -241,8 +249,9 @@ export default function RegisterPage() {
     }
   };
 
-  const inputCls = "w-full px-4 py-3 bg-white/5 border border-white/10 text-white placeholder-slate-500 rounded-xl focus:outline-none focus:ring-2 focus:ring-[#7A1B0F] focus:border-transparent transition text-sm";
-  const labelCls = "block text-sm font-medium text-slate-300 mb-1.5";
+  const inputCls =
+    "w-full px-4 py-3 bg-white border border-[#D4BF9B] text-[#1F3A34] placeholder-[#1F3A34]/40 rounded-xl focus:outline-none focus:ring-2 focus:ring-[#B5532C]/30 focus:border-[#B5532C] hover:border-[#B5532C]/60 transition text-sm";
+  const labelCls = "block text-sm font-medium text-[#1F3A34] mb-1.5";
 
   return (
     <>
@@ -250,54 +259,59 @@ export default function RegisterPage() {
         position="top-center"
         toastOptions={{
           style: {
-            borderRadius: "10px",
-            background: "#1e293b",
-            color: "#f8fafc",
+            borderRadius: "999px",
+            background: "#1F3A34",
+            color: "#FAF5EC",
             fontSize: "14px",
-            padding: "12px 18px",
+            padding: "12px 20px",
           },
-          success: { iconTheme: { primary: "#22c55e", secondary: "#fff" } },
+          success: { iconTheme: { primary: "#D4BF9B", secondary: "#1F3A34" } },
           error:   { iconTheme: { primary: "#ef4444", secondary: "#fff" } },
         }}
       />
 
-      {/* Phone input dark-theme override */}
+      {/* Phone input light-theme override */}
       <style>{`
         .PhoneInput { display: flex; align-items: center; gap: 8px; }
         .PhoneInputInput {
           flex: 1; background: transparent; border: none; outline: none;
-          color: white; font-size: 14px; padding: 0;
+          color: #1F3A34; font-size: 14px; padding: 0;
         }
-        .PhoneInputInput::placeholder { color: #64748b; }
-        .PhoneInputCountrySelect { background: #0f172a; color: white; border: none; }
-        .PhoneInputCountrySelectArrow { color: #94a3b8; }
+        .PhoneInputInput::placeholder { color: rgba(31, 58, 52, 0.4); }
+        .PhoneInputCountrySelect { background: #FAF5EC; color: #1F3A34; border: none; }
+        .PhoneInputCountrySelectArrow { color: #1F3A34; opacity: 0.5; }
       `}</style>
 
-      <div className="min-h-screen bg-gradient-to-br from-slate-950 via-slate-900 to-slate-950 flex items-center justify-center px-4 py-12">
+      <div className="min-h-screen bg-[#F0E6D3] flex items-center justify-center px-4 py-12">
         <div className="w-full max-w-3xl">
-          <div className="bg-white/5 backdrop-blur-md border border-white/10 rounded-2xl p-8 md:p-10 shadow-2xl">
+          <div className="bg-[#FAF5EC] border border-[#D4BF9B]/70 rounded-2xl p-8 md:p-10 shadow-xl">
 
             {/* Icon + header */}
             <div className="flex justify-center mb-6">
-              <div className="w-14 h-14 rounded-2xl bg-[#7A1B0F] flex items-center justify-center shadow-lg">
-                <svg className="w-7 h-7 text-white" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2}>
-                  <path strokeLinecap="round" strokeLinejoin="round" d="M16 7a4 4 0 11-8 0 4 4 0 018 0zM12 14a7 7 0 00-7 7h14a7 7 0 00-7-7z" />
-                </svg>
-              </div>
+              <div className="flex justify-center">
+              <Link
+                href="/"
+                aria-label="Jluv Stays home"
+                className="text-xl text-[#1F3A34] hover:opacity-80 transition"
+                style={SERIF}
+              >
+                Jluv Stays
+              </Link>
+            </div>
             </div>
             <div className="text-center mb-8">
-              <h1 className="text-2xl font-bold text-white tracking-tight">Create your account</h1>
-              <p className="text-slate-400 text-sm mt-1">Join JluvStays and start booking rooms in Chicago</p>
+              <h1 className="text-3xl text-[#1F3A34]" style={SERIF}>Create your account</h1>
+              <p className="text-[#1F3A34] text-sm mt-2">Join JluvStays and start booking rooms in Chicago</p>
             </div>
 
             <form onSubmit={handleSubmit} className="grid grid-cols-1 md:grid-cols-2 gap-5" noValidate>
 
               {/* Photo upload — full width */}
               <div className="md:col-span-2">
-                <label className={labelCls}>Profile Photo <span className="text-slate-500 font-normal">(optional)</span></label>
+                <label className={labelCls}>Profile Photo <span className="text-[#1F3A34]/50 font-normal">(optional)</span></label>
                 <div
                   onClick={() => fileRef.current?.click()}
-                  className="flex items-center gap-4 p-4 border border-dashed border-white/20 rounded-xl cursor-pointer hover:border-[#7A1B0F] hover:bg-white/5 transition group"
+                  className="flex items-center gap-4 p-4 border border-dashed border-[#D4BF9B] bg-white/50 rounded-xl cursor-pointer hover:border-[#B5532C] hover:bg-[#F0E6D3] transition group"
                 >
                   {photoPreview ? (
                     <Image
@@ -308,15 +322,15 @@ export default function RegisterPage() {
                       className="w-14 h-14 rounded-full object-cover flex-shrink-0"
                     />
                   ) : (
-                    <div className="w-14 h-14 rounded-full bg-white/5 border border-white/10 flex items-center justify-center text-slate-500 group-hover:text-[#7A1B0F] transition flex-shrink-0">
+                    <div className="w-14 h-14 rounded-full bg-[#F0E6D3] border border-[#D4BF9B] flex items-center justify-center text-[#1F3A34]/60 group-hover:text-[#B5532C] transition flex-shrink-0">
                       <UploadIcon />
                     </div>
                   )}
                   <div>
-                    <p className="text-sm text-slate-300 font-medium">
+                    <p className="text-sm text-[#1F3A34] font-medium">
                       {photoFile ? photoFile.name : "Click to upload a photo"}
                     </p>
-                    <p className="text-xs text-slate-500 mt-0.5">PNG, JPG, WEBP — max 5 MB</p>
+                    <p className="text-xs text-[#1F3A34]/50 mt-0.5">PNG, JPG, WEBP — max 5 MB</p>
                   </div>
                   <input
                     ref={fileRef}
@@ -354,11 +368,11 @@ export default function RegisterPage() {
                     onBlur={handleEmailBlur}
                     placeholder="you@example.com"
                     autoComplete="email"
-                    className={`${inputCls} ${emailError ? "border-red-500/60 focus:ring-red-500" : ""}`}
+                    className={`${inputCls} ${emailError ? "border-red-500/70 focus:ring-red-500/30 focus:border-red-500" : ""}`}
                   />
                   {emailChecking && (
                     <span className="absolute right-3 top-1/2 -translate-y-1/2">
-                      <svg className="w-4 h-4 animate-spin text-slate-400" viewBox="0 0 24 24" fill="none">
+                      <svg className="w-4 h-4 animate-spin text-[#1F3A34]/50" viewBox="0 0 24 24" fill="none">
                         <circle className="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" strokeWidth="4"/>
                         <path className="opacity-75" fill="currentColor" d="M4 12a8 8 0 018-8v8H4z"/>
                       </svg>
@@ -366,7 +380,7 @@ export default function RegisterPage() {
                   )}
                 </div>
                 {emailError && (
-                  <p className="text-xs text-red-400 mt-1.5 flex items-center gap-1">
+                  <p className="text-xs text-red-600 mt-1.5 flex items-center gap-1">
                     <XIcon /> {emailError}
                   </p>
                 )}
@@ -375,7 +389,7 @@ export default function RegisterPage() {
               {/* Phone */}
               <div>
                 <label className={labelCls}>Phone Number</label>
-                <div className={`${inputCls} flex items-center`} style={{ padding: "0 16px" }}>
+                <div className={`${inputCls} flex items-center focus-within:ring-2 focus-within:ring-[#B5532C]/30 focus-within:border-[#B5532C]`} style={{ padding: "0 16px" }}>
                   <PhoneInput
                     value={phone}
                     onChange={setPhone}
@@ -386,7 +400,7 @@ export default function RegisterPage() {
                   />
                 </div>
                 {phone && !isValidPhoneNumber(phone) && (
-                  <p className="text-xs text-red-400 mt-1.5 flex items-center gap-1">
+                  <p className="text-xs text-red-600 mt-1.5 flex items-center gap-1">
                     <XIcon /> This phone number is invalid.
                   </p>
                 )}
@@ -401,10 +415,10 @@ export default function RegisterPage() {
                   onChange={handleChange}
                   className={`${inputCls} appearance-none`}
                 >
-                  <option value="male"              className="bg-slate-900">Male</option>
-                  <option value="female"            className="bg-slate-900">Female</option>
-                  <option value="other"             className="bg-slate-900">Other</option>
-                  <option value="prefer_not_to_say" className="bg-slate-900">Prefer not to say</option>
+                  <option value="male"              className="bg-[#FAF5EC]">Male</option>
+                  <option value="female"            className="bg-[#FAF5EC]">Female</option>
+                  <option value="other"             className="bg-[#FAF5EC]">Other</option>
+                  <option value="prefer_not_to_say" className="bg-[#FAF5EC]">Prefer not to say</option>
                 </select>
               </div>
 
@@ -424,7 +438,7 @@ export default function RegisterPage() {
                   <button
                     type="button"
                     onClick={() => setShowPw(v => !v)}
-                    className="absolute right-3 top-1/2 -translate-y-1/2 text-slate-400 hover:text-slate-200 transition"
+                    className="absolute right-3 top-1/2 -translate-y-1/2 text-[#1F3A34]/50 hover:text-[#1F3A34] transition"
                   >
                     {showPw ? <EyeOpen /> : <EyeOff />}
                   </button>
@@ -438,17 +452,17 @@ export default function RegisterPage() {
                         <div
                           key={i}
                           className={`h-1 flex-1 rounded-full transition-all ${
-                            i <= strength.score ? strength.color : "bg-white/10"
+                            i <= strength.score ? strength.color : "bg-[#D4BF9B]/50"
                           }`}
                         />
                       ))}
                     </div>
-                    <p className="text-xs text-slate-400">
-                      Strength: <span className="font-medium text-slate-300">{strength.label}</span>
+                    <p className="text-xs text-[#1F3A34]/60">
+                      Strength: <span className="font-medium text-[#1F3A34]">{strength.label}</span>
                     </p>
                     <div className="grid grid-cols-1 gap-y-1">
                       {pwRules.map(r => (
-                        <p key={r.label} className={`text-[11px] flex items-center gap-1 ${r.met ? "text-emerald-400" : "text-slate-500"}`}>
+                        <p key={r.label} className={`text-[11px] flex items-center gap-1 ${r.met ? "text-[#1F3A34] font-medium" : "text-[#1F3A34]/40"}`}>
                           {r.met ? <CheckIcon /> : <XIcon />} {r.label}
                         </p>
                       ))}
@@ -470,20 +484,20 @@ export default function RegisterPage() {
                     autoComplete="new-password"
                     className={`${inputCls} pr-12 ${
                       form.confirmPassword && form.password !== form.confirmPassword
-                        ? "border-red-500/60 focus:ring-red-500"
+                        ? "border-red-500/70 focus:ring-red-500/30 focus:border-red-500"
                         : ""
                     }`}
                   />
                   <button
                     type="button"
                     onClick={() => setShowConfirm(v => !v)}
-                    className="absolute right-3 top-1/2 -translate-y-1/2 text-slate-400 hover:text-slate-200 transition"
+                    className="absolute right-3 top-1/2 -translate-y-1/2 text-[#1F3A34]/50 hover:text-[#1F3A34] transition"
                   >
                     {showConfirm ? <EyeOpen /> : <EyeOff />}
                   </button>
                 </div>
                 {form.confirmPassword && form.password !== form.confirmPassword && (
-                  <p className="text-xs text-red-400 mt-1.5 flex items-center gap-1">
+                  <p className="text-xs text-red-600 mt-1.5 flex items-center gap-1">
                     <XIcon /> Passwords do not match.
                   </p>
                 )}
@@ -493,7 +507,7 @@ export default function RegisterPage() {
               <button
                 type="submit"
                 disabled={loading}
-                className="md:col-span-2 w-full py-3 bg-[#7A1B0F] hover:opacity-90 active:opacity-100 text-white font-semibold rounded-xl transition-all duration-150 disabled:opacity-60 disabled:cursor-not-allowed flex items-center justify-center gap-2 text-sm mt-2"
+                className="md:col-span-2 w-full py-3.5 bg-[#B5532C] hover:bg-[#9A4524] text-[#FAF5EC] font-semibold rounded-full transition-all duration-150 shadow-sm hover:shadow-md disabled:opacity-60 disabled:cursor-not-allowed flex items-center justify-center gap-2 text-sm mt-2"
               >
                 {loading ? (
                   <>
@@ -509,26 +523,26 @@ export default function RegisterPage() {
 
             {/* Divider */}
             <div className="flex items-center gap-3 my-6">
-              <div className="flex-1 h-px bg-white/10" />
-              <span className="text-xs text-slate-500">Have an account?</span>
-              <div className="flex-1 h-px bg-white/10" />
+              <div className="flex-1 h-px bg-[#D4BF9B]/60" />
+              <span className="text-xs text-[#1F3A34]/50">Have an account?</span>
+              <div className="flex-1 h-px bg-[#D4BF9B]/60" />
             </div>
 
             <Link
               href="/login"
-              className="block w-full py-3 text-center border border-white/10 hover:border-white/20 text-slate-300 hover:text-white text-sm font-medium rounded-xl transition-all duration-150"
+              className="block w-full py-3 text-center border border-[#1F3A34]/30 hover:border-[#1F3A34]/50 hover:bg-[#F0E6D3] text-[#1F3A34] text-sm font-semibold rounded-full transition-all duration-150"
             >
               Sign in instead
             </Link>
           </div>
 
           <div className="text-center mt-6">
-            <Link href="/" className="text-xs text-[#7A1B0F] hover:opacity-80 transition">
+            <Link href="/" className="text-xs font-semibold text-[#B5532C] hover:text-[#9A4524] hover:underline transition">
               Back Home
             </Link>
           </div>
 
-          <p className="text-center text-xs text-slate-600 mt-3">
+          <p className="text-center text-xs text-[#1F3A34]/50 mt-3">
             © {new Date().getFullYear()} JluvStays. All rights reserved.
           </p>
         </div>

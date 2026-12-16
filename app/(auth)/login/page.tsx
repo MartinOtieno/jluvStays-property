@@ -6,10 +6,14 @@ import { signIn } from "next-auth/react";
 import toast, { Toaster } from "react-hot-toast";
 import { useState } from "react";
 
-// role is an access tier ("admin" | "staff" | "tenant" | "guest"), not a
-// job title — the specific position a staff member holds (e.g. "Front
-// Desk Lead") is free text on StaffProfile.position and never affects
-// routing. See models/User.ts and app/api/staff/route.ts.
+// Site palette: green #1F3A34, terracotta #B5532C, cream #FAF5EC, beige #F0E6D3, gold #D4BF9B
+
+const SERIF = {
+  fontFamily: "var(--font-fraunces), Fraunces, Georgia, serif",
+  fontWeight: 400,
+  letterSpacing: "-0.01em",
+} as const;
+
 function getRoleRedirect(role: string): string {
   if (role === "admin") return "/admin";
   if (role === "staff") return "/staff";
@@ -72,48 +76,54 @@ export default function LoginPage() {
     }
   }
 
+  const inputCls =
+    "w-full px-4 py-3 bg-white border border-[#D4BF9B] text-[#1F3A34] placeholder-[#1F3A34]/40 rounded-xl focus:outline-none focus:ring-2 focus:ring-[#B5532C]/30 focus:border-[#B5532C] hover:border-[#B5532C]/60 transition text-sm";
+  const labelCls = "block text-sm font-medium text-[#1F3A34] mb-1.5";
+
   return (
     <>
       <Toaster
         position="top-center"
         toastOptions={{
           style: {
-            borderRadius: "10px",
-            background: "#1e293b",
-            color: "#f8fafc",
+            borderRadius: "999px",
+            background: "#1F3A34",
+            color: "#FAF5EC",
             fontSize: "14px",
-            padding: "12px 18px",
+            padding: "12px 20px",
           },
-          success: { iconTheme: { primary: "#22c55e", secondary: "#fff" } },
+          success: { iconTheme: { primary: "#D4BF9B", secondary: "#1F3A34" } },
           error:   { iconTheme: { primary: "#ef4444", secondary: "#fff" } },
         }}
       />
 
-      <div className="min-h-screen bg-gradient-to-br from-slate-950 via-slate-900 to-slate-950 flex items-center justify-center px-4">
+      <div className="min-h-screen bg-[#F0E6D3] flex items-center justify-center px-4">
         <div className="w-full max-w-md">
-          <div className="bg-white/5 backdrop-blur-md border border-white/10 rounded-2xl p-8 shadow-2xl">
+          <div className="bg-[#FAF5EC] border border-[#D4BF9B]/70 rounded-2xl p-8 shadow-xl">
 
-            {/* ICON */}
-            <div className="flex justify-center mb-6">
-              <div className="w-14 h-14 rounded-2xl bg-[#7A1B0F] flex items-center justify-center shadow-lg">
-                <svg className="w-7 h-7 text-white" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2}>
-                  <path strokeLinecap="round" strokeLinejoin="round"
-                    d="M3 12l2-2m0 0l7-7 7 7M5 10v10a1 1 0 001 1h3m10-11l2 2m-2-2v10a1 1 0 01-1 1h-3m-6 0a1 1 0 001-1v-4a1 1 0 011-1h2a1 1 0 011 1v4a1 1 0 001 1m-6 0h6" />
-                </svg>
-              </div>
-            </div>
+      {/* LOGO */}
+      <div className="flex justify-center mb-6">
+        <Link
+          href="/"
+          aria-label="Jluv Stays home"
+          className="text-xl text-[#1F3A34] hover:opacity-80 transition"
+          style={SERIF}
+        >
+          Jluv Stays
+        </Link>
+      </div>
 
             {/* HEADER */}
             <div className="text-center mb-8">
-              <h1 className="text-2xl font-bold text-white tracking-tight">Welcome back</h1>
-              <p className="text-slate-400 text-sm mt-1">Sign in to manage your room bookings</p>
+              <h1 className="text-3xl text-[#1F3A34]" style={SERIF}>Welcome back</h1>
+              <p className="text-[#1F3A34] text-sm mt-2">Sign in to manage your room bookings</p>
             </div>
 
             <form onSubmit={handleSubmit} className="space-y-5" noValidate>
 
               {/* EMAIL */}
               <div>
-                <label htmlFor="email" className="block text-sm font-medium text-slate-300 mb-1.5">
+                <label htmlFor="email" className={labelCls}>
                   Email address
                 </label>
                 <input
@@ -122,13 +132,13 @@ export default function LoginPage() {
                   type="email"
                   placeholder="you@example.com"
                   autoComplete="email"
-                  className="w-full px-4 py-3 bg-white/5 border border-white/10 text-white placeholder-slate-500 rounded-xl focus:outline-none focus:ring-2 focus:ring-[#7A1B0F] focus:border-transparent transition text-sm"
+                  className={inputCls}
                 />
               </div>
 
               {/* PASSWORD */}
               <div>
-                <label htmlFor="password" className="block text-sm font-medium text-slate-300 mb-1.5">
+                <label htmlFor="password" className={labelCls}>
                   Password
                 </label>
                 <div className="relative">
@@ -138,12 +148,12 @@ export default function LoginPage() {
                     type={showPassword ? "text" : "password"}
                     placeholder="••••••••"
                     autoComplete="current-password"
-                    className="w-full px-4 py-3 pr-12 bg-white/5 border border-white/10 text-white placeholder-slate-500 rounded-xl focus:outline-none focus:ring-2 focus:ring-[#7A1B0F] focus:border-transparent transition text-sm"
+                    className={`${inputCls} pr-12`}
                   />
                   <button
                     type="button"
                     onClick={() => setShowPassword(v => !v)}
-                    className="absolute right-3 top-1/2 -translate-y-1/2 text-slate-400 hover:text-slate-200 transition p-1"
+                    className="absolute right-3 top-1/2 -translate-y-1/2 text-[#1F3A34]/50 hover:text-[#1F3A34] transition p-1"
                     aria-label={showPassword ? "Hide password" : "Show password"}
                   >
                     {showPassword ? (
@@ -164,7 +174,7 @@ export default function LoginPage() {
 
               {/* FORGOT */}
               <div className="flex justify-end -mt-1">
-                <Link href="/forgot-password" className="text-xs text-[#7A1B0F] hover:opacity-80 transition">
+                <Link href="/forgot-password" className="text-xs font-semibold text-[#B5532C] hover:text-[#9A4524] hover:underline transition">
                   Forgot password?
                 </Link>
               </div>
@@ -173,7 +183,7 @@ export default function LoginPage() {
               <button
                 type="submit"
                 disabled={loading}
-                className="w-full py-3 bg-[#7A1B0F] hover:opacity-90 active:opacity-100 text-white font-semibold rounded-xl transition-all duration-150 disabled:opacity-60 disabled:cursor-not-allowed flex items-center justify-center gap-2 text-sm"
+                className="w-full py-3.5 bg-[#B5532C] hover:bg-[#9A4524] text-[#FAF5EC] font-semibold rounded-full transition-all duration-150 shadow-sm hover:shadow-md disabled:opacity-60 disabled:cursor-not-allowed flex items-center justify-center gap-2 text-sm"
               >
                 {loading ? (
                   <>
@@ -189,26 +199,26 @@ export default function LoginPage() {
 
             {/* DIVIDER */}
             <div className="flex items-center gap-3 my-6">
-              <div className="flex-1 h-px bg-white/10" />
-              <span className="text-xs text-slate-500">New here?</span>
-              <div className="flex-1 h-px bg-white/10" />
+              <div className="flex-1 h-px bg-[#D4BF9B]/60" />
+              <span className="text-xs text-[#1F3A34]/50">New here?</span>
+              <div className="flex-1 h-px bg-[#D4BF9B]/60" />
             </div>
 
             <Link
               href="/register"
-              className="block w-full py-3 text-center border border-white/10 hover:border-white/20 text-slate-300 hover:text-white text-sm font-medium rounded-xl transition-all duration-150"
+              className="block w-full py-3 text-center border border-[#1F3A34]/30 hover:border-[#1F3A34]/50 hover:bg-[#F0E6D3] text-[#1F3A34] text-sm font-semibold rounded-full transition-all duration-150"
             >
               Create an account
             </Link>
           </div>
 
           <div className="text-center mt-6">
-            <Link href="/" className="text-xs text-[#7A1B0F] hover:opacity-80 transition">
+            <Link href="/" className="text-xs font-semibold text-[#B5532C] hover:text-[#9A4524] hover:underline transition">
               Back Home
             </Link>
           </div>
 
-          <p className="text-center text-xs text-slate-600 mt-3">
+          <p className="text-center text-xs text-[#1F3A34]/50 mt-3">
             © {new Date().getFullYear()} JluvStays. All rights reserved.
           </p>
         </div>
