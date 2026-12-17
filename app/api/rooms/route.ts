@@ -1,78 +1,209 @@
-// room-booking/src/app/api/rooms/route.ts
 
 import { NextRequest, NextResponse } from "next/server";
 import { getToken } from "next-auth/jwt";
+import mongoose from "mongoose";
 import { connectDB } from "@/lib/db";
 import Room from "@/models/Room";
+import Unit from "@/models/Unit";
 import Booking from "@/models/Booking";
 import { isAdminOrStaff } from "@/lib/roles";
 
-// -----------------------------------------------
-// GET /api/rooms — list rooms, with filters
-// Query params:
-//   minPrice / maxPrice -> against pricePerNight
-//   moveIn / moveOut    -> ISO dates; excludes rooms with an overlapping
-//                          non-cancelled booking in that range
-//   status              -> defaults to "active" if not provided
+const BOOKING_STATUSES = ["pending", "confirmed"];
+
+function parsePrice(value: string | null): number | null {
+  if (value === null || value.trim() === "") return null;
+
+  const parsed = Number(value);
+  return Number.isFinite(parsed) && parsed >= 0 ? parsed : NaN;
+}
+
+function parseDateRange(moveIn: string | null, moveOut: string | null) {
+  if (!moveIn && !moveOut) return null;
+  if (!moveIn || !moveOut) return false;
+
+  const datePattern = /^\d{4}-\d{2}-\d{2}$/;
+
+  if (!datePattern.test(moveIn) || !datePattern.test(moveOut)) {
+    return false;
+  }
+
+  const start = new Date(`${moveIn}T00:00:00.000Z`);
+  const end = new Date(`${moveOut}T00:00:00.000Z`);
+
+  if (
+    Number.isNaN(start.getTime()) ||
+    Number.isNaN(end.getTime()) ||
+    start.toISOString().slice(0, 10) !== moveIn ||
+    end.toISOString().slice(0, 10) !== moveOut ||
+    start >= end
+  ) {
+    return false;
+  }
+
+  return { start, end };
+}
+
+function getPriceFilter(
+  minPrice: number | null,
+  maxPrice: number | null
+): Record<string, number> | null {
+  if (minPrice === null && maxPrice === null) return null;
+
+  const filter: Record<string, number> = {};
+
+  if (minPrice !== null) filter.$gte = minPrice;
+  if (maxPrice !== null) filter.$lte = maxPrice;
+
+  return filter;
+}
+
+// GET /api/rooms
 //
-// NOTE: `type`/`capacity` filters from the old version are gone — Room no
-// longer has those fields (type was the old single/double/suite/family
-// categorization, replaced by the site-level rentalType concept, which
-// for short_term is implicit — every Room IS short_term).
-// -----------------------------------------------
+// Query parameters:
+// minPrice=500
+// maxPrice=2000
+// moveIn=2026-12-20
+// moveOut=2027-01-20
+// status=active | inactive | all
+// unit=OPTIONAL_PARENT_UNIT_ID
+//
+// Only Rooms belonging to active short-term Units are returned.
+// Price filtering uses each Room's pricePerMonth.
+// Availability is checked against bookings for each Room.
 export async function GET(req: NextRequest) {
   try {
     await connectDB();
 
     const { searchParams } = new URL(req.url);
-    const minPrice = searchParams.get("minPrice");
-    const maxPrice = searchParams.get("maxPrice");
+
+    const minPrice = parsePrice(searchParams.get("minPrice"));
+    const maxPrice = parsePrice(searchParams.get("maxPrice"));
     const moveIn = searchParams.get("moveIn");
     const moveOut = searchParams.get("moveOut");
     const status = searchParams.get("status") ?? "active";
+    const unitId = searchParams.get("unit");
 
-    const filter: Record<string, unknown> = { status };
-
-    if (minPrice || maxPrice) {
-      filter.pricePerNight = {};
-      if (minPrice) (filter.pricePerNight as Record<string, number>).$gte = Number(minPrice);
-      if (maxPrice) (filter.pricePerNight as Record<string, number>).$lte = Number(maxPrice);
+    if (!["active", "inactive", "all"].includes(status)) {
+      return NextResponse.json(
+        { success: false, message: "Invalid room status filter" },
+        { status: 400 }
+      );
     }
 
-    let rooms = await Room.find(filter)
-      .populate("unit", "title description bedrooms amenities")
+    if (unitId && !mongoose.Types.ObjectId.isValid(unitId)) {
+      return NextResponse.json(
+        { success: false, message: "Invalid unit ID" },
+        { status: 400 }
+      );
+    }
+
+    if (
+      Number.isNaN(minPrice) ||
+      Number.isNaN(maxPrice) ||
+      (minPrice !== null &&
+        maxPrice !== null &&
+        minPrice > maxPrice)
+    ) {
+      return NextResponse.json(
+        { success: false, message: "Invalid monthly price range" },
+        { status: 400 }
+      );
+    }
+
+    const dateRange = parseDateRange(moveIn, moveOut);
+
+    if (dateRange === false) {
+      return NextResponse.json(
+        { success: false, message: "Invalid moveIn/moveOut date range" },
+        { status: 400 }
+      );
+    }
+
+    // Find eligible parent Units first.
+    const unitFilter: Record<string, any> = {
+      rentalType: "short_term",
+      status: "active",
+    };
+
+    if (unitId) {
+      unitFilter._id = new mongoose.Types.ObjectId(unitId);
+    }
+
+    const activeUnits = await Unit.find(unitFilter).select("_id");
+    const activeUnitIds = activeUnits.map((unit) => unit._id);
+
+    if (activeUnitIds.length === 0) {
+      return NextResponse.json(
+        { success: true, count: 0, data: [] },
+        { status: 200 }
+      );
+    }
+
+    const roomFilter: Record<string, any> = {
+      unit: { $in: activeUnitIds },
+    };
+
+    if (status !== "all") {
+      roomFilter.status = status;
+    }
+
+    const priceFilter = getPriceFilter(minPrice, maxPrice);
+
+    if (priceFilter) {
+      roomFilter.pricePerMonth = priceFilter;
+    }
+
+    let rooms = await Room.find(roomFilter)
+      .populate(
+        "unit",
+        "Space_name Space_id description bedrooms amenities rentalType status"
+      )
       .sort({ createdAt: -1 });
 
-    if (moveIn && moveOut) {
-      const moveInDate = new Date(moveIn);
-      const moveOutDate = new Date(moveOut);
+    // Remove any Room whose populated parent Unit is missing,
+    // inactive, or not short-term.
+    rooms = rooms.filter((room) => {
+      const parent = room.unit as any;
 
-      if (isNaN(moveInDate.getTime()) || isNaN(moveOutDate.getTime()) || moveInDate >= moveOutDate) {
-        return NextResponse.json(
-          { success: false, message: "Invalid moveIn/moveOut date range" },
-          { status: 400 }
-        );
-      }
+      return (
+        parent &&
+        parent.rentalType === "short_term" &&
+        parent.status === "active"
+      );
+    });
 
-      const roomIds = rooms.map((r) => r._id);
+    // Remove Rooms with overlapping pending or confirmed bookings.
+    // Date intervals use [moveIn, moveOut).
+    if (dateRange && rooms.length > 0) {
+      const roomIds = rooms.map((room) => room._id);
 
-      const overlapping = await Booking.find({
+      const bookedRoomIds = await Booking.distinct("room", {
         room: { $in: roomIds },
-        status: { $in: ["pending", "confirmed"] },
-        moveInDate: { $lt: moveOutDate },
-        moveOutDate: { $gt: moveInDate },
-      }).distinct("room");
+        status: { $in: BOOKING_STATUSES },
+        moveInDate: { $lt: dateRange.end },
+        moveOutDate: { $gt: dateRange.start },
+      });
 
-      const bookedIds = new Set(overlapping.map((id) => id.toString()));
-      rooms = rooms.filter((r) => !bookedIds.has(r._id.toString()));
+      const bookedRoomSet = new Set(
+        bookedRoomIds.map((id) => id.toString())
+      );
+
+      rooms = rooms.filter(
+        (room) => !bookedRoomSet.has(room._id.toString())
+      );
     }
 
     return NextResponse.json(
-      { success: true, count: rooms.length, data: rooms },
+      {
+        success: true,
+        count: rooms.length,
+        data: rooms,
+      },
       { status: 200 }
     );
   } catch (error) {
     console.error("GET /api/rooms error:", error);
+
     return NextResponse.json(
       { success: false, message: "Failed to fetch rooms" },
       { status: 500 }
@@ -80,13 +211,15 @@ export async function GET(req: NextRequest) {
   }
 }
 
-// -----------------------------------------------
-// POST /api/rooms — create a new room
-// Restricted to admin/staff, same pattern as /api/units.
-// -----------------------------------------------
+// POST /api/rooms
+// Admin/staff only.
+// Rooms can only belong to active short-term Units.
 export async function POST(req: NextRequest) {
   try {
-    const token = await getToken({ req, secret: process.env.NEXTAUTH_SECRET });
+    const token = await getToken({
+      req,
+      secret: process.env.NEXTAUTH_SECRET,
+    });
 
     if (!token) {
       return NextResponse.json(
@@ -95,8 +228,7 @@ export async function POST(req: NextRequest) {
       );
     }
 
-    const role = token.role as string;
-    if (!isAdminOrStaff(role)) {
+    if (!isAdminOrStaff(token.role as string)) {
       return NextResponse.json(
         { success: false, message: "You don't have permission to create rooms" },
         { status: 403 }
@@ -106,30 +238,121 @@ export async function POST(req: NextRequest) {
     await connectDB();
 
     const body = await req.json();
-    const { unit, label, description, pricePerNight, furnished, images } = body;
 
-    if (!unit || !label || !pricePerNight) {
+    if (!body || typeof body !== "object" || Array.isArray(body)) {
       return NextResponse.json(
-        { success: false, message: "unit, label, and pricePerNight are required" },
+        { success: false, message: "Invalid request body" },
+        { status: 400 }
+      );
+    }
+
+    const {
+      unit,
+      label,
+      description,
+      pricePerMonth,
+      currency,
+      furnished,
+      images,
+      amenities,
+    } = body;
+
+    if (!unit || !mongoose.Types.ObjectId.isValid(unit)) {
+      return NextResponse.json(
+        { success: false, message: "A valid unit ID is required" },
+        { status: 400 }
+      );
+    }
+
+    if (
+      typeof label !== "string" ||
+      !label.trim() ||
+      typeof description !== "string" ||
+      !description.trim()
+    ) {
+      return NextResponse.json(
+        { success: false, message: "Room label and description are required" },
+        { status: 400 }
+      );
+    }
+
+    const monthlyPrice = Number(pricePerMonth);
+
+    if (!Number.isFinite(monthlyPrice) || monthlyPrice <= 0) {
+      return NextResponse.json(
+        { success: false, message: "pricePerMonth must be greater than zero" },
+        { status: 400 }
+      );
+    }
+
+    const parentUnit = await Unit.findById(unit).select(
+      "_id rentalType status"
+    );
+
+    if (!parentUnit) {
+      return NextResponse.json(
+        { success: false, message: "Parent Unit not found" },
+        { status: 404 }
+      );
+    }
+
+    if (parentUnit.rentalType !== "short_term") {
+      return NextResponse.json(
+        {
+          success: false,
+          message: "Rooms can only be created under short-term Units",
+        },
+        { status: 400 }
+      );
+    }
+
+    if (parentUnit.status !== "active") {
+      return NextResponse.json(
+        {
+          success: false,
+          message: "Cannot add a room to an inactive or archived Unit",
+        },
         { status: 400 }
       );
     }
 
     const room = await Room.create({
-      unit,
-      label,
-      description,
-      pricePerNight,
+      unit: parentUnit._id,
+      label: label.trim(),
+      description: description.trim(),
+      pricePerMonth: monthlyPrice,
+      currency: currency || "USD",
       furnished: furnished ?? true,
-      images: images ?? [],
+      images: Array.isArray(images) ? images : [],
+      amenities: Array.isArray(amenities) ? amenities : [],
     });
 
     return NextResponse.json(
-      { success: true, message: "Room created", data: room },
+      {
+        success: true,
+        message: "Room created successfully",
+        data: room,
+      },
       { status: 201 }
     );
-  } catch (error) {
+  } catch (error: unknown) {
     console.error("POST /api/rooms error:", error);
+
+    if (
+      error instanceof mongoose.Error.ValidationError ||
+      (error as { code?: number })?.code === 11000
+    ) {
+      return NextResponse.json(
+        {
+          success: false,
+          message:
+            (error as Error).message ||
+            "A room with this label already exists in this Unit",
+        },
+        { status: 400 }
+      );
+    }
+
     return NextResponse.json(
       { success: false, message: "Failed to create room" },
       { status: 500 }

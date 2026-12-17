@@ -1,43 +1,44 @@
-import mongoose, { Schema, Document, Model, Types } from "mongoose";
+
+import mongoose, {
+  Schema,
+  Document,
+  Model,
+  Types,
+} from "mongoose";
+
 import type { RentalType } from "./Unit";
+import Unit from "./Unit";
+import Room from "./Room";
 
-export type BookingStatus = "pending" | "confirmed" | "cancelled" | "completed";
-export type PriceUnit = "month" | "night";
+export type BookingStatus =
+  | "pending"
+  | "confirmed"
+  | "cancelled"
+  | "completed";
 
-/**
- * Booking is unified across all three rental types, but exactly one of
- * `unit` or `room` is set, never both:
- *
- *   - long_term / mid_term -> `unit` set, `room` null
- *   - short_term            -> `room` set, `unit` null
- *     (the parent unit is still derivable via room.unit if needed for
- *      reporting/dashboards, so we don't duplicate it here)
- *
- * moveInDate/moveOutDate are used for BOTH the quiz's availability search
- * and the actual stay dates once booked — same fields, same overlap query,
- * for daily, monthly, or yearly stays.
- *
- * viewingRequest: long_term/mid_term bookings require a completed viewing
- * request before a booking can be confirmed — short_term skips this
- * entirely per your spec, so the field stays null for short_term bookings.
- */
 export interface IBooking extends Document {
   rentalType: RentalType;
+
   unit: Types.ObjectId | null;
   room: Types.ObjectId | null;
+
   tenant: Types.ObjectId;
+
   moveInDate: Date;
   moveOutDate: Date;
+
   viewingRequest: Types.ObjectId | null;
+
   status: BookingStatus;
-  price: number;
-  priceUnit: PriceUnit;
+
+  pricePerMonth: number;
   currency: string;
+
   createdAt: Date;
   updatedAt: Date;
 }
 
-// Shape for the static overlap-check helper below.
+// Arguments for checking booking availability.
 interface HasOverlapArgs {
   unit?: Types.ObjectId | string | null;
   room?: Types.ObjectId | string | null;
@@ -56,29 +57,36 @@ const bookingSchema = new Schema<IBooking, BookingModel>(
       type: String,
       enum: ["long_term", "mid_term", "short_term"],
       required: true,
+      immutable: true,
     },
 
     unit: {
       type: Schema.Types.ObjectId,
       ref: "Unit",
-      required: function (this: IBooking) {
-        return this.rentalType !== "short_term";
-      },
       default: null,
     },
+
     room: {
       type: Schema.Types.ObjectId,
       ref: "Room",
-      required: function (this: IBooking) {
-        return this.rentalType === "short_term";
-      },
       default: null,
     },
 
-    tenant: { type: Schema.Types.ObjectId, ref: "User", required: true },
+    tenant: {
+      type: Schema.Types.ObjectId,
+      ref: "User",
+      required: true,
+    },
 
-    moveInDate: { type: Date, required: true },
-    moveOutDate: { type: Date, required: true },
+    moveInDate: {
+      type: Date,
+      required: true,
+    },
+
+    moveOutDate: {
+      type: Date,
+      required: true,
+    },
 
     viewingRequest: {
       type: Schema.Types.ObjectId,
@@ -88,47 +96,287 @@ const bookingSchema = new Schema<IBooking, BookingModel>(
 
     status: {
       type: String,
-      enum: ["pending", "confirmed", "cancelled", "completed"],
+      enum: [
+        "pending",
+        "confirmed",
+        "cancelled",
+        "completed",
+      ],
       default: "pending",
     },
 
-    price: { type: Number, required: true },
-    priceUnit: { type: String, enum: ["month", "night"], required: true },
-    currency: { type: String, default: "USD" },
+    // Monthly rental price for all three rental types.
+    pricePerMonth: {
+      type: Number,
+      required: true,
+      min: [0, "Monthly price cannot be negative"],
+      validate: {
+        validator: (value: number) =>
+          Number.isFinite(value) && value > 0,
+        message: "Monthly price must be greater than zero",
+      },
+    },
+
+    currency: {
+      type: String,
+      default: "USD",
+      enum: ["USD", "KES", "EUR", "GBP"],
+    },
   },
-  { timestamps: true }
+  {
+    timestamps: true,
+  }
 );
 
-bookingSchema.index({ unit: 1, moveInDate: 1, moveOutDate: 1 });
-bookingSchema.index({ room: 1, moveInDate: 1, moveOutDate: 1 });
+// --------------------------------------------------
+// BOOKING VALIDATION
+// --------------------------------------------------
+
+bookingSchema.pre("validate", async function () {
+  const isShortTerm = this.rentalType === "short_term";
+
+  // Validate booking dates.
+  if (
+    !(this.moveInDate instanceof Date) ||
+    !(this.moveOutDate instanceof Date) ||
+    Number.isNaN(this.moveInDate.getTime()) ||
+    Number.isNaN(this.moveOutDate.getTime()) ||
+    this.moveOutDate <= this.moveInDate
+  ) {
+    this.invalidate(
+      "moveOutDate",
+      "Move-out date must be after move-in date."
+    );
+  }
+
+  // Exactly one of Unit or Room must be selected.
+  if (isShortTerm) {
+    if (!this.room || this.unit) {
+      this.invalidate(
+        "room",
+        "Short-term bookings must reference a Room only. Unit must be null."
+      );
+      return;
+    }
+  } else {
+    if (!this.unit || this.room) {
+      this.invalidate(
+        "unit",
+        "Long-term and mid-term bookings must reference a Unit only. Room must be null."
+      );
+      return;
+    }
+  }
+
+  // Short-term bookings do not use viewing requests.
+  if (isShortTerm && this.viewingRequest) {
+    this.invalidate(
+      "viewingRequest",
+      "Short-term bookings do not require viewing requests."
+    );
+  }
+
+  // Long-term and mid-term bookings require a viewing
+  // request before confirmation.
+  if (
+    !isShortTerm &&
+    this.status === "confirmed" &&
+    !this.viewingRequest
+  ) {
+    this.invalidate(
+      "viewingRequest",
+      "A completed viewing request is required before confirming this booking."
+    );
+  }
+
+  // Validate short-term Room and its parent Unit.
+  if (isShortTerm && this.room) {
+    const selectedRoom = await Room.findById(this.room)
+      .select("unit status");
+
+    if (!selectedRoom) {
+      this.invalidate(
+        "room",
+        "The selected Room does not exist."
+      );
+      return;
+    }
+
+    if (selectedRoom.status !== "active") {
+      this.invalidate(
+        "room",
+        "The selected Room is not available for booking."
+      );
+      return;
+    }
+
+    const parentUnit = await Unit.findById(selectedRoom.unit)
+      .select("rentalType status");
+
+    if (!parentUnit) {
+      this.invalidate(
+        "room",
+        "The parent Unit does not exist."
+      );
+      return;
+    }
+
+    if (parentUnit.rentalType !== "short_term") {
+      this.invalidate(
+        "room",
+        "Short-term bookings require Rooms belonging to short-term Units."
+      );
+    }
+
+    if (parentUnit.status !== "active") {
+      this.invalidate(
+        "room",
+        "The parent Unit is not active."
+      );
+    }
+  }
+
+  // Validate long-term and mid-term Units.
+  if (!isShortTerm && this.unit) {
+    const selectedUnit = await Unit.findById(this.unit)
+      .select("rentalType status");
+
+    if (!selectedUnit) {
+      this.invalidate(
+        "unit",
+        "The selected Unit does not exist."
+      );
+      return;
+    }
+
+    if (selectedUnit.rentalType !== this.rentalType) {
+      this.invalidate(
+        "rentalType",
+        "Booking rental type must match the Unit rental type."
+      );
+    }
+
+    if (selectedUnit.status !== "active") {
+      this.invalidate(
+        "unit",
+        "Bookings cannot be made for inactive or archived Units."
+      );
+    }
+  }
+});
+
+// --------------------------------------------------
+// DATABASE INDEXES
+// --------------------------------------------------
+
+bookingSchema.index({
+  unit: 1,
+  status: 1,
+  moveInDate: 1,
+  moveOutDate: 1,
+});
+
+bookingSchema.index({
+  room: 1,
+  status: 1,
+  moveInDate: 1,
+  moveOutDate: 1,
+});
+
+bookingSchema.index({
+  tenant: 1,
+  status: 1,
+  createdAt: -1,
+});
+
+// --------------------------------------------------
+// BOOKING AVAILABILITY CHECK
+// --------------------------------------------------
 
 /**
- * Core availability check: does ANY existing, non-cancelled booking on this
- * unit/room overlap the requested [moveInDate, moveOutDate) range?
+ * Checks whether an existing pending or confirmed
+ * booking overlaps the requested date range.
  *
- * Usage:
- *   const isBooked = await Booking.hasOverlap({ room: roomId, moveInDate, moveOutDate });
- *   const isBooked = await Booking.hasOverlap({ unit: unitId, moveInDate, moveOutDate });
+ * Uses half-open intervals:
+ * [moveInDate, moveOutDate)
+ *
+ * This allows one booking to end on the same date
+ * another booking begins.
  */
+
 bookingSchema.statics.hasOverlap = async function (
   this: BookingModel,
-  { unit = null, room = null, moveInDate, moveOutDate, excludeBookingId = null }: HasOverlapArgs
+  {
+    unit = null,
+    room = null,
+    moveInDate,
+    moveOutDate,
+    excludeBookingId = null,
+  }: HasOverlapArgs
 ): Promise<boolean> {
-  const match: Record<string, unknown> = {
-    status: { $in: ["pending", "confirmed"] },
-    moveInDate: { $lt: moveOutDate },
-    moveOutDate: { $gt: moveInDate },
-  };
-  if (unit) match.unit = unit;
-  if (room) match.room = room;
-  if (excludeBookingId) match._id = { $ne: excludeBookingId };
 
-  const conflict = await this.findOne(match).select("_id").lean();
+  // Exactly one resource must be provided.
+  if (Boolean(unit) === Boolean(room)) {
+    throw new Error(
+      "Provide exactly one of unit or room."
+    );
+  }
+
+  // Validate date range.
+  if (
+    !(moveInDate instanceof Date) ||
+    !(moveOutDate instanceof Date) ||
+    Number.isNaN(moveInDate.getTime()) ||
+    Number.isNaN(moveOutDate.getTime()) ||
+    moveOutDate <= moveInDate
+  ) {
+    throw new Error("Invalid booking date range.");
+  }
+
+  const match: Record<string, unknown> = {
+    status: {
+      $in: ["pending", "confirmed"],
+    },
+
+    moveInDate: {
+      $lt: moveOutDate,
+    },
+
+    moveOutDate: {
+      $gt: moveInDate,
+    },
+  };
+
+  if (unit) {
+    match.unit = unit;
+  }
+
+  if (room) {
+    match.room = room;
+  }
+
+  if (excludeBookingId) {
+    match._id = {
+      $ne: excludeBookingId,
+    };
+  }
+
+  const conflict = await this.findOne(match)
+    .select("_id")
+    .lean();
+
   return Boolean(conflict);
 };
 
-const Booking =
+// --------------------------------------------------
+// MODEL EXPORT
+// --------------------------------------------------
+
+const Booking: BookingModel =
   (mongoose.models.Booking as BookingModel) ||
-  mongoose.model<IBooking, BookingModel>("Booking", bookingSchema);
+  mongoose.model<IBooking, BookingModel>(
+    "Booking",
+    bookingSchema
+  );
 
 export default Booking;

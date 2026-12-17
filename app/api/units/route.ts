@@ -1,221 +1,291 @@
-// app/api/units/route.ts
 
 import { NextRequest, NextResponse } from "next/server";
 import { getToken } from "next-auth/jwt";
+import mongoose from "mongoose";
 import { connectDB } from "@/lib/db";
 import Unit from "@/models/Unit";
+import Room from "@/models/Room";
 import Booking from "@/models/Booking";
 import { isAdminOrStaff } from "@/lib/roles";
 
-// -----------------------------------------------
-// GET /api/units — list units, with filters
+const RENTAL_TYPES = ["long_term", "mid_term", "short_term"];
+const UNIT_STATUSES = ["active", "inactive", "archived", "all"];
+const BOOKING_STATUSES = ["pending", "confirmed"];
+
+function parsePrice(value: string | null): number | null {
+  if (value === null || value.trim() === "") return null;
+
+  const parsed = Number(value);
+  return Number.isFinite(parsed) && parsed >= 0 ? parsed : NaN;
+}
+
+function parseDateRange(moveIn: string | null, moveOut: string | null) {
+  if (!moveIn && !moveOut) return null;
+  if (!moveIn || !moveOut) return false;
+
+  // Accept actual calendar dates in YYYY-MM-DD format.
+  const datePattern = /^\d{4}-\d{2}-\d{2}$/;
+
+  if (!datePattern.test(moveIn) || !datePattern.test(moveOut)) {
+    return false;
+  }
+
+  const start = new Date(`${moveIn}T00:00:00.000Z`);
+  const end = new Date(`${moveOut}T00:00:00.000Z`);
+
+  // Reject invalid or normalized calendar dates.
+  if (
+    Number.isNaN(start.getTime()) ||
+    Number.isNaN(end.getTime()) ||
+    start.toISOString().slice(0, 10) !== moveIn ||
+    end.toISOString().slice(0, 10) !== moveOut ||
+    start >= end
+  ) {
+    return false;
+  }
+
+  return { start, end };
+}
+
+function getPriceFilter(
+  minPrice: number | null,
+  maxPrice: number | null
+): Record<string, number> | null {
+  if (minPrice === null && maxPrice === null) return null;
+
+  const filter: Record<string, number> = {};
+
+  if (minPrice !== null) filter.$gte = minPrice;
+  if (maxPrice !== null) filter.$lte = maxPrice;
+
+  return filter;
+}
+
+// GET /api/units
 //
-// Query params:
-//   rentalType  -> "long_term" | "mid_term" | "short_term"
-//   minPrice / maxPrice -> against pricePerMonth
-//   moveIn / moveOut -> ISO dates; excludes units with an
-//                        overlapping non-cancelled booking in that range
-//   status -> defaults to "active"; "all" bypasses filtering
+// Query parameters:
+// rentalType=long_term
+// rentalType=mid_term
+// rentalType=long_term,mid_term
+// minPrice=500
+// maxPrice=2000
+// moveIn=2026-12-20
+// moveOut=2027-01-20
+// status=active | inactive | archived | all
 //
-// NOTE:
-// short_term units are still allowed through this API because
-// the admin Rooms page may need to fetch short_term units in
-// order to assign Rooms to them.
-//
-// The PUBLIC /listings page is responsible for hiding short_term
-// units and displaying Rooms instead.
-// -----------------------------------------------
+// Long/mid-term Units are filtered by their own monthly price.
+// Short-term parent Units are included only when they have
+// a matching active Room.
 export async function GET(req: NextRequest) {
   try {
     await connectDB();
 
     const { searchParams } = new URL(req.url);
 
-    const rentalType = searchParams.get("rentalType");
-    const minPrice = searchParams.get("minPrice");
-    const maxPrice = searchParams.get("maxPrice");
+    const rentalTypeParam = searchParams.get("rentalType");
+    const minPrice = parsePrice(searchParams.get("minPrice"));
+    const maxPrice = parsePrice(searchParams.get("maxPrice"));
     const moveIn = searchParams.get("moveIn");
     const moveOut = searchParams.get("moveOut");
     const status = searchParams.get("status") ?? "active";
 
-    const filter: Record<string, unknown> = {};
+    if (
+      Number.isNaN(minPrice) ||
+      Number.isNaN(maxPrice) ||
+      (minPrice !== null &&
+        maxPrice !== null &&
+        minPrice > maxPrice)
+    ) {
+      return NextResponse.json(
+        { success: false, message: "Invalid monthly price range" },
+        { status: 400 }
+      );
+    }
 
-    // -----------------------------------------------
-    // Status filter
-    // -----------------------------------------------
+    if (!UNIT_STATUSES.includes(status)) {
+      return NextResponse.json(
+        { success: false, message: "Invalid Unit status filter" },
+        { status: 400 }
+      );
+    }
+
+    const dateRange = parseDateRange(moveIn, moveOut);
+
+    if (dateRange === false) {
+      return NextResponse.json(
+        { success: false, message: "Invalid moveIn/moveOut date range" },
+        { status: 400 }
+      );
+    }
+
+    const filter: Record<string, any> = {};
 
     if (status !== "all") {
       filter.status = status;
     }
 
-    // -----------------------------------------------
-    // Rental type filter
-    //
-    // Supports:
-    //   ?rentalType=long_term
-    //   ?rentalType=mid_term
-    //   ?rentalType=short_term
-    //
-    // Also supports multiple types:
-    //   ?rentalType=long_term,mid_term
-    //
-    // This is useful for the public listings page when
-    // "All" is selected.
-    // -----------------------------------------------
-
-    if (rentalType) {
-      const requestedTypes = rentalType
+    if (rentalTypeParam) {
+      const requestedTypes = rentalTypeParam
         .split(",")
         .map((type) => type.trim())
         .filter(Boolean);
 
-      const allowedRentalTypes = [
-        "long_term",
-        "mid_term",
-        "short_term",
-      ];
-
       const invalidType = requestedTypes.some(
-        (type) => !allowedRentalTypes.includes(type)
+        (type) => !RENTAL_TYPES.includes(type)
       );
 
-      if (
-        requestedTypes.length === 0 ||
-        invalidType
-      ) {
+      if (invalidType || requestedTypes.length === 0) {
         return NextResponse.json(
-          {
-            success: false,
-            message: "Invalid rentalType",
-          },
+          { success: false, message: "Invalid rentalType filter" },
           { status: 400 }
         );
       }
 
-      if (requestedTypes.length === 1) {
-        filter.rentalType = requestedTypes[0];
-      } else {
-        filter.rentalType = {
-          $in: requestedTypes,
-        };
-      }
+      filter.rentalType = { $in: requestedTypes };
     }
 
-    // -----------------------------------------------
-    // Price filter
-    // -----------------------------------------------
+    let units = await Unit.find(filter).sort({ createdAt: -1 });
 
-    if (minPrice || maxPrice) {
-      const priceFilter: Record<string, number> = {};
+    const priceFilter = getPriceFilter(minPrice, maxPrice);
 
-      if (minPrice) {
-        const min = Number(minPrice);
-
-        if (Number.isNaN(min)) {
-          return NextResponse.json(
-            {
-              success: false,
-              message: "Invalid minPrice",
-            },
-            { status: 400 }
-          );
-        }
-
-        priceFilter.$gte = min;
-      }
-
-      if (maxPrice) {
-        const max = Number(maxPrice);
-
-        if (Number.isNaN(max)) {
-          return NextResponse.json(
-            {
-              success: false,
-              message: "Invalid maxPrice",
-            },
-            { status: 400 }
-          );
-        }
-
-        priceFilter.$lte = max;
-      }
-
-      filter.pricePerMonth = priceFilter;
-    }
-
-    // -----------------------------------------------
-    // Fetch units
-    // -----------------------------------------------
-
-    let units = await Unit.find(filter).sort({
-      createdAt: -1,
-    });
-
-    // -----------------------------------------------
-    // Availability filtering
-    //
-    // Only applied when BOTH moveIn and moveOut
-    // dates are provided.
-    // -----------------------------------------------
-
-    if (moveIn && moveOut) {
-      const moveInDate = new Date(moveIn);
-      const moveOutDate = new Date(moveOut);
-
-      if (
-        Number.isNaN(moveInDate.getTime()) ||
-        Number.isNaN(moveOutDate.getTime()) ||
-        moveInDate >= moveOutDate
-      ) {
-        return NextResponse.json(
-          {
-            success: false,
-            message:
-              "Invalid moveIn/moveOut date range",
-          },
-          { status: 400 }
-        );
-      }
-
-      const unitIds = units.map(
-        (unit) => unit._id
+    // Apply monthly price filtering.
+    if (priceFilter) {
+      const longAndMidTermUnits = units.filter(
+        (unit) => unit.rentalType !== "short_term"
       );
 
-      // Find units that have an overlapping
-      // pending or confirmed booking.
-      const overlapping =
-        await Booking.find({
+      const shortTermUnits = units.filter(
+        (unit) => unit.rentalType === "short_term"
+      );
+
+      const matchingLongAndMidTerm = longAndMidTermUnits.filter(
+        (unit) => {
+          const price = Number(unit.pricePerMonth);
+
+          return (
+            Number.isFinite(price) &&
+            (minPrice === null || price >= minPrice) &&
+            (maxPrice === null || price <= maxPrice)
+          );
+        }
+      );
+
+      // A short-term parent Unit has no price of its own.
+      // It qualifies only if at least one active Room matches the price.
+      const matchingShortTermRoomUnitIds =
+        shortTermUnits.length > 0
+          ? await Room.distinct("unit", {
+              unit: {
+                $in: shortTermUnits.map((unit) => unit._id),
+              },
+              status: "active",
+              pricePerMonth: priceFilter,
+            })
+          : [];
+
+      const matchingShortTermIds = new Set(
+        matchingShortTermRoomUnitIds.map((id) => id.toString())
+      );
+
+      units = [
+        ...matchingLongAndMidTerm,
+        ...shortTermUnits.filter((unit) =>
+          matchingShortTermIds.has(unit._id.toString())
+        ),
+      ];
+    }
+
+    // Apply booking availability filtering.
+    if (dateRange) {
+      const longAndMidTermUnits = units.filter(
+        (unit) => unit.rentalType !== "short_term"
+      );
+
+      const shortTermUnits = units.filter(
+        (unit) => unit.rentalType === "short_term"
+      );
+
+      // Long/mid-term Units are unavailable if an overlapping
+      // pending or confirmed booking references that Unit.
+      const unavailableUnitIds =
+        longAndMidTermUnits.length > 0
+          ? await Booking.distinct("unit", {
+              unit: {
+                $in: longAndMidTermUnits.map((unit) => unit._id),
+              },
+              status: { $in: BOOKING_STATUSES },
+              moveInDate: { $lt: dateRange.end },
+              moveOutDate: { $gt: dateRange.start },
+            })
+          : [];
+
+      const unavailableUnitSet = new Set(
+        unavailableUnitIds.map((id) => id.toString())
+      );
+
+      const availableLongAndMidTerm = longAndMidTermUnits.filter(
+        (unit) => !unavailableUnitSet.has(unit._id.toString())
+      );
+
+      // Short-term parent Units are available if at least one
+      // matching active Room has no overlapping booking.
+      let availableShortTermUnits: typeof units = [];
+
+      if (shortTermUnits.length > 0) {
+        const roomFilter: Record<string, any> = {
           unit: {
-            $in: unitIds,
+            $in: shortTermUnits.map((unit) => unit._id),
           },
-          status: {
-            $in: ["pending", "confirmed"],
-          },
-          moveInDate: {
-            $lt: moveOutDate,
-          },
-          moveOutDate: {
-            $gt: moveInDate,
-          },
-        }).distinct("unit");
+          status: "active",
+        };
 
-      const bookedIds = new Set(
-        overlapping.map((id) =>
-          id.toString()
-        )
-      );
+        if (priceFilter) {
+          roomFilter.pricePerMonth = priceFilter;
+        }
 
-      units = units.filter(
-        (unit) =>
-          !bookedIds.has(
-            unit._id.toString()
-          )
-      );
+        const activeRooms = await Room.find(roomFilter).select("_id unit");
+
+        const roomIds = activeRooms.map((room) => room._id);
+
+        const bookedRoomIds =
+          roomIds.length > 0
+            ? await Booking.distinct("room", {
+                room: { $in: roomIds },
+                status: { $in: BOOKING_STATUSES },
+                moveInDate: { $lt: dateRange.end },
+                moveOutDate: { $gt: dateRange.start },
+              })
+            : [];
+
+        const bookedRoomSet = new Set(
+          bookedRoomIds.map((id) => id.toString())
+        );
+
+        const unitsWithAvailableRooms = new Set(
+          activeRooms
+            .filter(
+              (room) => !bookedRoomSet.has(room._id.toString())
+            )
+            .map((room) => room.unit.toString())
+        );
+
+        availableShortTermUnits = shortTermUnits.filter((unit) =>
+          unitsWithAvailableRooms.has(unit._id.toString())
+        );
+      }
+
+      units = [
+        ...availableLongAndMidTerm,
+        ...availableShortTermUnits,
+      ];
     }
 
-    // -----------------------------------------------
-    // Response
-    // -----------------------------------------------
+    // Keep results consistently sorted.
+    units.sort(
+      (a, b) =>
+        new Date(b.createdAt).getTime() -
+        new Date(a.createdAt).getTime()
+    );
 
     return NextResponse.json(
       {
@@ -226,32 +296,22 @@ export async function GET(req: NextRequest) {
       { status: 200 }
     );
   } catch (error) {
-    console.error(
-      "GET /api/units error:",
-      error
-    );
+    console.error("GET /api/units error:", error);
 
     return NextResponse.json(
-      {
-        success: false,
-        message: "Failed to fetch units",
-      },
+      { success: false, message: "Failed to fetch Units" },
       { status: 500 }
     );
   }
 }
 
-// -----------------------------------------------
-// POST /api/units — create a new unit listing
-//
-// Restricted to admin and staff.
-// -----------------------------------------------
+// POST /api/units
+// Admin/staff only.
+// Long-term and mid-term Units require pricePerMonth.
+// Short-term parent Units must not have pricePerMonth;
+// their individual Rooms carry their own monthly prices.
 export async function POST(req: NextRequest) {
   try {
-    // -----------------------------------------------
-    // Authentication
-    // -----------------------------------------------
-
     const token = await getToken({
       req,
       secret: process.env.NEXTAUTH_SECRET,
@@ -259,190 +319,165 @@ export async function POST(req: NextRequest) {
 
     if (!token) {
       return NextResponse.json(
-        {
-          success: false,
-          message: "Authentication required",
-        },
+        { success: false, message: "Authentication required" },
         { status: 401 }
       );
     }
 
-    // -----------------------------------------------
-    // Role authorization
-    // -----------------------------------------------
-
-    const role = token.role as string;
-
-    if (!isAdminOrStaff(role)) {
+    if (!isAdminOrStaff(token.role as string)) {
       return NextResponse.json(
-        {
-          success: false,
-          message:
-            "You don't have permission to create units",
-        },
+        { success: false, message: "You don't have permission to create Units" },
         { status: 403 }
       );
     }
 
-    // -----------------------------------------------
-    // Database connection
-    // -----------------------------------------------
-
     await connectDB();
-
-    // -----------------------------------------------
-    // Request body
-    // -----------------------------------------------
 
     const body = await req.json();
 
+    if (!body || typeof body !== "object" || Array.isArray(body)) {
+      return NextResponse.json(
+        { success: false, message: "Invalid request body" },
+        { status: 400 }
+      );
+    }
+
     const {
+      Space_id,
+      Space_name,
       title,
       description,
       rentalType,
       bedrooms,
+      Minimum_Stay_Days,
       pricePerMonth,
-      furnished,
+      currency,
       images,
       amenities,
+      owner: requestedOwner,
     } = body;
 
-    // -----------------------------------------------
-    // Determine owner from session
-    //
-    // Owner is NOT accepted from the client.
-    // -----------------------------------------------
+    const name =
+      typeof Space_name === "string" ? Space_name.trim() :
+      typeof title === "string" ? title.trim() : "";
 
-    const owner =
-      (token.id as string | undefined) ??
-      (token.sub as string | undefined);
-
-    if (!owner) {
+    if (!name || typeof description !== "string" || !description.trim()) {
       return NextResponse.json(
-        {
-          success: false,
-          message:
-            "Could not determine owner from session",
-        },
+        { success: false, message: "Space name and description are required" },
         { status: 400 }
       );
     }
 
-    // -----------------------------------------------
-    // Required fields
-    // -----------------------------------------------
+    if (!RENTAL_TYPES.includes(rentalType)) {
+      return NextResponse.json(
+        { success: false, message: "Invalid rentalType" },
+        { status: 400 }
+      );
+    }
+
+    const ownerId = requestedOwner || token.id || token.sub;
+
+    if (!ownerId || !mongoose.Types.ObjectId.isValid(String(ownerId))) {
+      return NextResponse.json(
+        { success: false, message: "A valid owner ID is required" },
+        { status: 400 }
+      );
+    }
+
+    let monthlyPrice: number | undefined;
+
+    if (rentalType === "short_term") {
+      if (
+        pricePerMonth !== undefined &&
+        pricePerMonth !== null &&
+        pricePerMonth !== ""
+      ) {
+        return NextResponse.json(
+          {
+            success: false,
+            message:
+              "Short-term Units must not have a Unit-level pricePerMonth. Set monthly prices on their Rooms.",
+          },
+          { status: 400 }
+        );
+      }
+    } else {
+      monthlyPrice = Number(pricePerMonth);
+
+      if (!Number.isFinite(monthlyPrice) || monthlyPrice <= 0) {
+        return NextResponse.json(
+          {
+            success: false,
+            message: "pricePerMonth is required and must be greater than zero",
+          },
+          { status: 400 }
+        );
+      }
+    }
+
+    const roomCount = bedrooms === undefined ? 2 : Number(bedrooms);
+    const minimumStay =
+      Minimum_Stay_Days === undefined ? 1 : Number(Minimum_Stay_Days);
 
     if (
-      !title ||
-      !description ||
-      !rentalType
+      !Number.isInteger(roomCount) ||
+      roomCount < 0 ||
+      !Number.isInteger(minimumStay) ||
+      minimumStay < 1
     ) {
       return NextResponse.json(
         {
           success: false,
           message:
-            "title, description and rentalType are required",
+            "bedrooms must be a non-negative integer and Minimum_Stay_Days must be a positive integer",
         },
         { status: 400 }
       );
     }
-
-    // -----------------------------------------------
-    // Validate rental type
-    // -----------------------------------------------
-
-    if (
-      ![
-        "long_term",
-        "mid_term",
-        "short_term",
-      ].includes(rentalType)
-    ) {
-      return NextResponse.json(
-        {
-          success: false,
-          message: "Invalid rentalType",
-        },
-        { status: 400 }
-      );
-    }
-
-    // -----------------------------------------------
-    // Long-term and mid-term require price
-    // -----------------------------------------------
-
-    if (
-      (rentalType === "long_term" ||
-        rentalType === "mid_term") &&
-      !pricePerMonth
-    ) {
-      return NextResponse.json(
-        {
-          success: false,
-          message:
-            "pricePerMonth is required for long_term/mid_term units",
-        },
-        { status: 400 }
-      );
-    }
-
-    // -----------------------------------------------
-    // Long-term and mid-term require furnished
-    // -----------------------------------------------
-
-    if (
-      rentalType !== "short_term" &&
-      furnished === undefined
-    ) {
-      return NextResponse.json(
-        {
-          success: false,
-          message:
-            "furnished is required for long_term/mid_term units",
-        },
-        { status: 400 }
-      );
-    }
-
-    // -----------------------------------------------
-    // Create unit
-    // -----------------------------------------------
 
     const unit = await Unit.create({
-      title,
-      description,
+      ...(Space_id !== undefined ? { Space_id } : {}),
+      Space_name: name,
+      description: description.trim(),
       rentalType,
-      bedrooms,
-      pricePerMonth,
-      furnished,
-      images,
-      amenities,
-      owner,
+      bedrooms: roomCount,
+      Minimum_Stay_Days: minimumStay,
+      ...(monthlyPrice !== undefined
+        ? { pricePerMonth: monthlyPrice }
+        : {}),
+      currency: currency || "USD",
+      images: Array.isArray(images) ? images : [],
+      amenities: Array.isArray(amenities) ? amenities : [],
+      owner: new mongoose.Types.ObjectId(String(ownerId)),
     });
-
-    // -----------------------------------------------
-    // Response
-    // -----------------------------------------------
 
     return NextResponse.json(
       {
         success: true,
-        message: "Unit created",
+        message: "Unit created successfully",
         data: unit,
       },
       { status: 201 }
     );
-  } catch (error) {
-    console.error(
-      "POST /api/units error:",
-      error
-    );
+  } catch (error: unknown) {
+    console.error("POST /api/units error:", error);
+
+    if (error instanceof mongoose.Error.ValidationError) {
+      return NextResponse.json(
+        { success: false, message: error.message },
+        { status: 400 }
+      );
+    }
+
+    if ((error as { code?: number })?.code === 11000) {
+      return NextResponse.json(
+        { success: false, message: "A Unit with this Space ID already exists" },
+        { status: 409 }
+      );
+    }
 
     return NextResponse.json(
-      {
-        success: false,
-        message: "Failed to create unit",
-      },
+      { success: false, message: "Failed to create Unit" },
       { status: 500 }
     );
   }
