@@ -1,3 +1,4 @@
+
 import { NextRequest, NextResponse } from "next/server";
 import mongoose from "mongoose";
 
@@ -15,27 +16,12 @@ import { createNotification } from "@/lib/createNotification";
 
 type RentalType = "long_term" | "mid_term" | "short_term";
 
-type BookingStatus =
-  | "pending"
-  | "confirmed"
-  | "cancelled"
-  | "completed";
-
-const BOOKING_STAFF_POSITIONS = [
-  "property_manager",
-  "receptionist",
-  "accountant",
-];
-
-// ─────────────────────────────────────────────────────────────────────────────
-// Populated types
-// ─────────────────────────────────────────────────────────────────────────────
-
 type PopulatedUnit = {
   _id: mongoose.Types.ObjectId;
-  title?: string;
-  name?: string;
+  Space_name?: string;
+  Space_id?: string;
   pricePerMonth?: number;
+  currency?: string;
   images?: string[];
   rentalType?: RentalType;
 };
@@ -43,9 +29,9 @@ type PopulatedUnit = {
 type PopulatedRoom = {
   _id: mongoose.Types.ObjectId;
   label?: string;
-  name?: string;
-  type?: string;
-  pricePerNight?: number;
+  description?: string;
+  pricePerMonth?: number;
+  currency?: string;
   images?: string[];
 };
 
@@ -55,10 +41,6 @@ type PopulatedTenant = {
   email?: string;
   phone?: string;
 };
-
-// ─────────────────────────────────────────────────────────────────────────────
-// Notification types
-// ─────────────────────────────────────────────────────────────────────────────
 
 type NotificationType =
   | "booking_pending"
@@ -75,6 +57,12 @@ type NotificationPayload = {
   refModel?: "Booking" | "ViewingRequest" | null;
 };
 
+const BOOKING_STAFF_POSITIONS = [
+  "property_manager",
+  "receptionist",
+  "accountant",
+];
+
 // ─────────────────────────────────────────────────────────────────────────────
 // Helper: notify all admins
 // ─────────────────────────────────────────────────────────────────────────────
@@ -85,9 +73,7 @@ async function notifyAdmins(payload: NotificationPayload) {
       role: "admin",
     }).select("_id");
 
-    if (!admins.length) {
-      return;
-    }
+    if (!admins.length) return;
 
     await Promise.all(
       admins.map((admin) =>
@@ -109,16 +95,6 @@ async function notifyAdmins(payload: NotificationPayload) {
 
 // ─────────────────────────────────────────────────────────────────────────────
 // Helper: notify relevant staff
-//
-// IMPORTANT:
-// User.role is "staff".
-// StaffProfile.position contains:
-// property_manager
-// receptionist
-// accountant
-// etc.
-//
-// Therefore we must query StaffProfile, not User.role.
 // ─────────────────────────────────────────────────────────────────────────────
 
 async function notifyStaff(payload: NotificationPayload) {
@@ -130,9 +106,7 @@ async function notifyStaff(payload: NotificationPayload) {
       isActive: true,
     }).select("user");
 
-    if (!staffProfiles.length) {
-      return;
-    }
+    if (!staffProfiles.length) return;
 
     await Promise.all(
       staffProfiles
@@ -156,8 +130,7 @@ async function notifyStaff(payload: NotificationPayload) {
 
 // ─────────────────────────────────────────────────────────────────────────────
 // Helper: calculate whole months
-//
-// Uses 30-day month approximation.
+// Uses a 30-day month approximation.
 // ─────────────────────────────────────────────────────────────────────────────
 
 function wholeMonthsUp(start: Date, end: Date): number {
@@ -165,24 +138,7 @@ function wholeMonthsUp(start: Date, end: Date): number {
 
   return Math.max(
     1,
-    Math.ceil(
-      (end.getTime() - start.getTime()) / msPerMonth
-    )
-  );
-}
-
-// ─────────────────────────────────────────────────────────────────────────────
-// Helper: calculate nights
-// ─────────────────────────────────────────────────────────────────────────────
-
-function nightsBetween(start: Date, end: Date): number {
-  const msPerDay = 1000 * 60 * 60 * 24;
-
-  return Math.max(
-    1,
-    Math.ceil(
-      (end.getTime() - start.getTime()) / msPerDay
-    )
+    Math.ceil((end.getTime() - start.getTime()) / msPerMonth)
   );
 }
 
@@ -190,8 +146,8 @@ function nightsBetween(start: Date, end: Date): number {
 // Helper: format money
 // ─────────────────────────────────────────────────────────────────────────────
 
-function formatMoney(amount: number) {
-  return `KES ${Number(amount || 0).toLocaleString("en-KE")}`;
+function formatMoney(amount: number, currency = "USD") {
+  return `${currency} ${Number(amount || 0).toLocaleString("en-KE")}`;
 }
 
 // ─────────────────────────────────────────────────────────────────────────────
@@ -216,7 +172,6 @@ function isValidObjectId(value?: string | null) {
 
 // ─────────────────────────────────────────────────────────────────────────────
 // POST /api/bookings
-//
 // Create a new booking.
 // ─────────────────────────────────────────────────────────────────────────────
 
@@ -244,16 +199,8 @@ export async function POST(req: NextRequest) {
       viewingRequestId?: string;
     } = body;
 
-    // ───────────────────────────────────────────────────────────────────────
     // Validate required fields
-    // ───────────────────────────────────────────────────────────────────────
-
-    if (
-      !userId ||
-      !rentalType ||
-      !moveInDate ||
-      !moveOutDate
-    ) {
+    if (!userId || !rentalType || !moveInDate || !moveOutDate) {
       return NextResponse.json(
         {
           success: false,
@@ -264,10 +211,7 @@ export async function POST(req: NextRequest) {
       );
     }
 
-    // ───────────────────────────────────────────────────────────────────────
     // Validate user ID
-    // ───────────────────────────────────────────────────────────────────────
-
     if (!isValidObjectId(userId)) {
       return NextResponse.json(
         {
@@ -278,16 +222,9 @@ export async function POST(req: NextRequest) {
       );
     }
 
-    // ───────────────────────────────────────────────────────────────────────
     // Validate rental type
-    // ───────────────────────────────────────────────────────────────────────
-
     if (
-      ![
-        "long_term",
-        "mid_term",
-        "short_term",
-      ].includes(rentalType)
+      !["long_term", "mid_term", "short_term"].includes(rentalType)
     ) {
       return NextResponse.json(
         {
@@ -298,19 +235,14 @@ export async function POST(req: NextRequest) {
       );
     }
 
-    const isShortTerm =
-      rentalType === "short_term";
+    const isShortTerm = rentalType === "short_term";
 
-    // ───────────────────────────────────────────────────────────────────────
     // Validate unit / room
-    // ───────────────────────────────────────────────────────────────────────
-
     if (isShortTerm && !roomId) {
       return NextResponse.json(
         {
           success: false,
-          message:
-            "roomId is required for short_term bookings",
+          message: "roomId is required for short_term bookings",
         },
         { status: 400 }
       );
@@ -347,10 +279,7 @@ export async function POST(req: NextRequest) {
       );
     }
 
-    if (
-      viewingRequestId &&
-      !isValidObjectId(viewingRequestId)
-    ) {
+    if (viewingRequestId && !isValidObjectId(viewingRequestId)) {
       return NextResponse.json(
         {
           success: false,
@@ -360,10 +289,7 @@ export async function POST(req: NextRequest) {
       );
     }
 
-    // ───────────────────────────────────────────────────────────────────────
     // Validate dates
-    // ───────────────────────────────────────────────────────────────────────
-
     const moveIn = new Date(moveInDate);
     const moveOut = new Date(moveOutDate);
 
@@ -384,41 +310,27 @@ export async function POST(req: NextRequest) {
       return NextResponse.json(
         {
           success: false,
-          message:
-            "moveOutDate must be after moveInDate",
+          message: "moveOutDate must be after moveInDate",
         },
         { status: 400 }
       );
     }
 
-    // ───────────────────────────────────────────────────────────────────────
     // Prevent bookings in the past
-    // ───────────────────────────────────────────────────────────────────────
-
     const startOfToday = new Date();
-
-    startOfToday.setHours(
-      0,
-      0,
-      0,
-      0
-    );
+    startOfToday.setHours(0, 0, 0, 0);
 
     if (moveIn < startOfToday) {
       return NextResponse.json(
         {
           success: false,
-          message:
-            "moveInDate cannot be in the past",
+          message: "moveInDate cannot be in the past",
         },
         { status: 400 }
       );
     }
 
-    // ───────────────────────────────────────────────────────────────────────
     // Make sure tenant exists
-    // ───────────────────────────────────────────────────────────────────────
-
     const tenant = await User.findById(userId).select(
       "_id name email phone role"
     );
@@ -433,17 +345,15 @@ export async function POST(req: NextRequest) {
       );
     }
 
-    // ───────────────────────────────────────────────────────────────────────
-    // Variables for price
-    // ───────────────────────────────────────────────────────────────────────
+    // Variables for pricing
+    let pricePerMonth = 0;
+    let currency = "USD";
+    let totalPrice = 0;
+    let durationLabel = "";
 
-    let price: number;
-    let priceUnit: "month" | "night";
-    let durationLabel: string;
-
-    // ───────────────────────────────────────────────────────────────────────
+    // ─────────────────────────────────────────────────────────────────────────
     // SHORT-TERM BOOKING
-    // ───────────────────────────────────────────────────────────────────────
+    // ─────────────────────────────────────────────────────────────────────────
 
     if (isShortTerm) {
       const room = await Room.findById(roomId);
@@ -462,8 +372,7 @@ export async function POST(req: NextRequest) {
         return NextResponse.json(
           {
             success: false,
-            message:
-              "Room is not available for booking",
+            message: "Room is not available for booking",
           },
           { status: 400 }
         );
@@ -487,25 +396,29 @@ export async function POST(req: NextRequest) {
         );
       }
 
-      const nights = nightsBetween(
-        moveIn,
-        moveOut
-      );
+      const months = wholeMonthsUp(moveIn, moveOut);
 
-      price =
-        nights *
-        Number(room.pricePerNight || 0);
+      pricePerMonth = Number(room.pricePerMonth || 0);
+      currency = room.currency || "USD";
 
-      priceUnit = "night";
+      if (pricePerMonth <= 0) {
+        return NextResponse.json(
+          {
+            success: false,
+            message: "Room has an invalid monthly price",
+          },
+          { status: 400 }
+        );
+      }
 
-      durationLabel = `${nights} night${
-        nights > 1 ? "s" : ""
-      }`;
+      totalPrice = months * pricePerMonth;
+
+      durationLabel = `${months} month${months > 1 ? "s" : ""}`;
     }
 
-    // ───────────────────────────────────────────────────────────────────────
+    // ─────────────────────────────────────────────────────────────────────────
     // LONG / MID-TERM BOOKING
-    // ───────────────────────────────────────────────────────────────────────
+    // ─────────────────────────────────────────────────────────────────────────
 
     else {
       const unit = await Unit.findById(unitId);
@@ -524,8 +437,7 @@ export async function POST(req: NextRequest) {
         return NextResponse.json(
           {
             success: false,
-            message:
-              "Unit is not available for booking",
+            message: "Unit is not available for booking",
           },
           { status: 400 }
         );
@@ -549,101 +461,91 @@ export async function POST(req: NextRequest) {
         );
       }
 
-      const months = wholeMonthsUp(
-        moveIn,
-        moveOut
-      );
+      const months = wholeMonthsUp(moveIn, moveOut);
 
-      price =
-        months *
-        Number(unit.pricePerMonth || 0);
+      pricePerMonth = Number(unit.pricePerMonth || 0);
+      currency = unit.currency || "USD";
 
-      priceUnit = "month";
+      if (pricePerMonth <= 0) {
+        return NextResponse.json(
+          {
+            success: false,
+            message: "Unit has an invalid monthly price",
+          },
+          { status: 400 }
+        );
+      }
 
-      durationLabel = `${months} month${
-        months > 1 ? "s" : ""
-      }`;
+      totalPrice = months * pricePerMonth;
+
+      durationLabel = `${months} month${months > 1 ? "s" : ""}`;
     }
 
-    // ───────────────────────────────────────────────────────────────────────
-    // Create booking
-    // ───────────────────────────────────────────────────────────────────────
+    // ─────────────────────────────────────────────────────────────────────────
+    // CREATE BOOKING
+    // ─────────────────────────────────────────────────────────────────────────
 
     const booking = await Booking.create({
       tenant: userId,
       rentalType,
 
-      unit: isShortTerm
-        ? null
-        : unitId,
-
-      room: isShortTerm
-        ? roomId
-        : null,
+      unit: isShortTerm ? null : unitId,
+      room: isShortTerm ? roomId : null,
 
       moveInDate: moveIn,
       moveOutDate: moveOut,
 
-      viewingRequest:
-        viewingRequestId ?? null,
+      viewingRequest: isShortTerm ? null : viewingRequestId ?? null,
 
-      price,
-      priceUnit,
+      pricePerMonth,
+      currency,
 
       status: "pending",
     });
 
-    // ───────────────────────────────────────────────────────────────────────
-    // Populate booking
-    // ───────────────────────────────────────────────────────────────────────
+    // ─────────────────────────────────────────────────────────────────────────
+    // POPULATE BOOKING
+    // ─────────────────────────────────────────────────────────────────────────
 
-    const populatedBooking =
-      await booking.populate<{
-        unit: PopulatedUnit | null;
-        room: PopulatedRoom | null;
-        tenant: PopulatedTenant;
-      }>([
-        {
-          path: "unit",
-          select:
-            "title name pricePerMonth images rentalType",
-        },
-        {
-          path: "room",
-          select:
-            "label name type pricePerNight images",
-        },
-        {
-          path: "tenant",
-          select:
-            "name email phone",
-        },
-      ]);
+    const populatedBooking = await booking.populate<{
+      unit: PopulatedUnit | null;
+      room: PopulatedRoom | null;
+      tenant: PopulatedTenant;
+    }>([
+      {
+        path: "unit",
+        select:
+          "Space_name Space_id pricePerMonth currency images rentalType",
+      },
+      {
+        path: "room",
+        select:
+          "label description pricePerMonth currency images",
+      },
+      {
+        path: "tenant",
+        select: "name email phone",
+      },
+    ]);
 
-    // ───────────────────────────────────────────────────────────────────────
-    // Listing information
-    // ───────────────────────────────────────────────────────────────────────
+    // ─────────────────────────────────────────────────────────────────────────
+    // LISTING INFORMATION
+    // ─────────────────────────────────────────────────────────────────────────
 
     const listingName =
-      populatedBooking.unit?.title ??
-      populatedBooking.unit?.name ??
+      populatedBooking.unit?.Space_name ??
+      populatedBooking.unit?.Space_id ??
       populatedBooking.room?.label ??
-      populatedBooking.room?.name ??
       "the listing";
 
-    const guestName =
-      populatedBooking.tenant?.name ??
-      "A guest";
+    const guestName = populatedBooking.tenant?.name ?? "A guest";
 
-    const moveInFmt =
-      formatDate(moveIn);
+    const moveInFmt = formatDate(moveIn);
+    const moveOutFmt = formatDate(moveOut);
 
-    const moveOutFmt =
-      formatDate(moveOut);
-
-    // ───────────────────────────────────────────────────────────────────────
-    // Notify tenant
-    // ───────────────────────────────────────────────────────────────────────
+    // ─────────────────────────────────────────────────────────────────────────
+    // NOTIFY TENANT
+    // ─────────────────────────────────────────────────────────────────────────
 
     await createNotification({
       userId,
@@ -654,15 +556,15 @@ export async function POST(req: NextRequest) {
         `from ${moveInFmt} to ${moveOutFmt} ` +
         `(${durationLabel}) has been received ` +
         `and is awaiting confirmation. ` +
-        `Total: ${formatMoney(price)}.`,
+        `Total: ${formatMoney(totalPrice, currency)}.`,
       link: "/trips",
       refId: booking._id,
       refModel: "Booking",
     });
 
-    // ───────────────────────────────────────────────────────────────────────
-    // Staff notification payload
-    // ───────────────────────────────────────────────────────────────────────
+    // ─────────────────────────────────────────────────────────────────────────
+    // STAFF NOTIFICATION PAYLOAD
+    // ─────────────────────────────────────────────────────────────────────────
 
     const staffNotifPayload: NotificationPayload = {
       type: "booking_pending",
@@ -671,48 +573,37 @@ export async function POST(req: NextRequest) {
         `${guestName} has requested to book ` +
         `${listingName} from ${moveInFmt} ` +
         `to ${moveOutFmt} for ` +
-        `${formatMoney(price)}. Review and confirm.`,
+        `${formatMoney(totalPrice, currency)}. Review and confirm.`,
       link: "/staff/bookings",
       refId: booking._id,
       refModel: "Booking",
     };
 
-    // ───────────────────────────────────────────────────────────────────────
     // Notify admins
-    // ───────────────────────────────────────────────────────────────────────
-
     await notifyAdmins({
       ...staffNotifPayload,
       link: "/admin/bookings",
     });
 
-    // ───────────────────────────────────────────────────────────────────────
     // Notify relevant staff
-    // ───────────────────────────────────────────────────────────────────────
+    await notifyStaff(staffNotifPayload);
 
-    await notifyStaff(
-      staffNotifPayload
-    );
-
-    // ───────────────────────────────────────────────────────────────────────
-    // Response
-    // ───────────────────────────────────────────────────────────────────────
+    // ─────────────────────────────────────────────────────────────────────────
+    // RESPONSE
+    // ─────────────────────────────────────────────────────────────────────────
 
     return NextResponse.json(
       {
         success: true,
         message:
           `Booking created for ${durationLabel}. ` +
-          `Total: ${formatMoney(price)}`,
+          `Total: ${formatMoney(totalPrice, currency)}`,
         data: populatedBooking,
       },
       { status: 201 }
     );
   } catch (error) {
-    console.error(
-      "POST /api/bookings error:",
-      error
-    );
+    console.error("POST /api/bookings error:", error);
 
     return NextResponse.json(
       {
@@ -726,7 +617,6 @@ export async function POST(req: NextRequest) {
 
 // ─────────────────────────────────────────────────────────────────────────────
 // GET /api/bookings
-//
 // Fetch bookings.
 // ─────────────────────────────────────────────────────────────────────────────
 
@@ -734,32 +624,16 @@ export async function GET(req: NextRequest) {
   try {
     await connectDB();
 
-    const { searchParams } =
-      new URL(req.url);
+    const { searchParams } = new URL(req.url);
 
-    const userId =
-      searchParams.get("userId");
+    const userId = searchParams.get("userId");
+    const unitId = searchParams.get("unitId");
+    const roomId = searchParams.get("roomId");
+    const rentalType = searchParams.get("rentalType");
+    const status = searchParams.get("status");
 
-    const unitId =
-      searchParams.get("unitId");
-
-    const roomId =
-      searchParams.get("roomId");
-
-    const rentalType =
-      searchParams.get("rentalType");
-
-    const status =
-      searchParams.get("status");
-
-    // ───────────────────────────────────────────────────────────────────────
     // Validate query IDs
-    // ───────────────────────────────────────────────────────────────────────
-
-    if (
-      userId &&
-      !isValidObjectId(userId)
-    ) {
+    if (userId && !isValidObjectId(userId)) {
       return NextResponse.json(
         {
           success: false,
@@ -769,10 +643,7 @@ export async function GET(req: NextRequest) {
       );
     }
 
-    if (
-      unitId &&
-      !isValidObjectId(unitId)
-    ) {
+    if (unitId && !isValidObjectId(unitId)) {
       return NextResponse.json(
         {
           success: false,
@@ -782,10 +653,7 @@ export async function GET(req: NextRequest) {
       );
     }
 
-    if (
-      roomId &&
-      !isValidObjectId(roomId)
-    ) {
+    if (roomId && !isValidObjectId(roomId)) {
       return NextResponse.json(
         {
           success: false,
@@ -795,17 +663,10 @@ export async function GET(req: NextRequest) {
       );
     }
 
-    // ───────────────────────────────────────────────────────────────────────
     // Validate rental type
-    // ───────────────────────────────────────────────────────────────────────
-
     if (
       rentalType &&
-      ![
-        "long_term",
-        "mid_term",
-        "short_term",
-      ].includes(rentalType)
+      !["long_term", "mid_term", "short_term"].includes(rentalType)
     ) {
       return NextResponse.json(
         {
@@ -816,18 +677,10 @@ export async function GET(req: NextRequest) {
       );
     }
 
-    // ───────────────────────────────────────────────────────────────────────
     // Validate status
-    // ───────────────────────────────────────────────────────────────────────
-
     if (
       status &&
-      ![
-        "pending",
-        "confirmed",
-        "cancelled",
-        "completed",
-      ].includes(status)
+      !["pending", "confirmed", "cancelled", "completed"].includes(status)
     ) {
       return NextResponse.json(
         {
@@ -838,69 +691,39 @@ export async function GET(req: NextRequest) {
       );
     }
 
-    // ───────────────────────────────────────────────────────────────────────
     // Build filter
-    // ───────────────────────────────────────────────────────────────────────
+    const filter: Record<string, unknown> = {};
 
-    const filter: Record<
-      string,
-      unknown
-    > = {};
+    if (userId) filter.tenant = userId;
+    if (unitId) filter.unit = unitId;
+    if (roomId) filter.room = roomId;
+    if (rentalType) filter.rentalType = rentalType;
+    if (status) filter.status = status;
 
-    if (userId) {
-      filter.tenant = userId;
-    }
-
-    if (unitId) {
-      filter.unit = unitId;
-    }
-
-    if (roomId) {
-      filter.room = roomId;
-    }
-
-    if (rentalType) {
-      filter.rentalType = rentalType;
-    }
-
-    if (status) {
-      filter.status = status;
-    }
-
-    // ───────────────────────────────────────────────────────────────────────
     // Fetch bookings
-    // ───────────────────────────────────────────────────────────────────────
-
-    const bookings =
-      await Booking.find(filter)
-        .populate<{
-          unit: PopulatedUnit | null;
-        }>({
-          path: "unit",
-          select:
-            "title name pricePerMonth images rentalType",
-        })
-        .populate<{
-          room: PopulatedRoom | null;
-        }>({
-          path: "room",
-          select:
-            "label name type pricePerNight images",
-        })
-        .populate<{
-          tenant: PopulatedTenant;
-        }>({
-          path: "tenant",
-          select:
-            "name email phone",
-        })
-        .sort({
-          createdAt: -1,
-        });
-
-    // ───────────────────────────────────────────────────────────────────────
-    // Response
-    // ───────────────────────────────────────────────────────────────────────
+    const bookings = await Booking.find(filter)
+      .populate<{
+        unit: PopulatedUnit | null;
+      }>({
+        path: "unit",
+        select:
+          "Space_name Space_id pricePerMonth currency images rentalType",
+      })
+      .populate<{
+        room: PopulatedRoom | null;
+      }>({
+        path: "room",
+        select: "label description pricePerMonth currency images",
+      })
+      .populate<{
+        tenant: PopulatedTenant;
+      }>({
+        path: "tenant",
+        select: "name email phone",
+      })
+      .sort({
+        createdAt: -1,
+      });
 
     return NextResponse.json(
       {
@@ -911,10 +734,7 @@ export async function GET(req: NextRequest) {
       { status: 200 }
     );
   } catch (error) {
-    console.error(
-      "GET /api/bookings error:",
-      error
-    );
+    console.error("GET /api/bookings error:", error);
 
     return NextResponse.json(
       {

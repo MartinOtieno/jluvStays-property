@@ -1,21 +1,13 @@
+
 import { NextRequest, NextResponse } from "next/server";
 import mongoose from "mongoose";
+
 import { connectDB } from "@/lib/db";
 import Booking from "@/models/Booking";
 import User from "@/models/User";
+import Room from "@/models/Room";
+import StaffProfile from "@/models/StaffProfile";
 import { createNotification } from "@/lib/createNotification";
-
-// These are staff ACCESS ROLES/positions currently used by your
-// notification system.
-//
-// If your User.role is now simply "staff", change this query to:
-// role: "staff"
-// and use StaffProfile.position for the actual staff position.
-const BOOKING_STAFF_POSITIONS = [
-  "property_manager",
-  "receptionist",
-  "accountant",
-];
 
 // ─────────────────────────────────────────────────────────────────────────────
 // Types
@@ -29,8 +21,10 @@ type BookingStatus =
 
 type PopulatedUnit = {
   _id: mongoose.Types.ObjectId;
-  title?: string;
+  Space_name?: string;
+  Space_id?: string;
   pricePerMonth?: number;
+  currency?: string;
   images?: string[];
   rentalType?: string;
 };
@@ -38,7 +32,9 @@ type PopulatedUnit = {
 type PopulatedRoom = {
   _id: mongoose.Types.ObjectId;
   label?: string;
-  pricePerNight?: number;
+  description?: string;
+  pricePerMonth?: number;
+  currency?: string;
   images?: string[];
 };
 
@@ -49,11 +45,7 @@ type PopulatedTenant = {
   phone?: string;
 };
 
-// ─────────────────────────────────────────────────────────────────────────────
-// Helper: notify all admins
-// ─────────────────────────────────────────────────────────────────────────────
-
-async function notifyAdmins(payload: {
+type NotificationPayload = {
   type:
     | "booking_confirmed"
     | "booking_cancelled"
@@ -63,11 +55,27 @@ async function notifyAdmins(payload: {
   message: string;
   link: string;
   refId?: mongoose.Types.ObjectId;
-}) {
+};
+
+// Staff positions are stored in StaffProfile.position,
+// not User.role.
+const BOOKING_STAFF_POSITIONS = [
+  "property_manager",
+  "receptionist",
+  "accountant",
+];
+
+// ─────────────────────────────────────────────────────────────────────────────
+// Helper: notify all admins
+// ─────────────────────────────────────────────────────────────────────────────
+
+async function notifyAdmins(payload: NotificationPayload) {
   try {
     const admins = await User.find({
       role: "admin",
     }).select("_id");
+
+    if (!admins.length) return;
 
     await Promise.all(
       admins.map((admin) =>
@@ -82,8 +90,8 @@ async function notifyAdmins(payload: {
         })
       )
     );
-  } catch (err) {
-    console.error("notifyAdmins error:", err);
+  } catch (error) {
+    console.error("notifyAdmins error:", error);
   }
 }
 
@@ -91,40 +99,63 @@ async function notifyAdmins(payload: {
 // Helper: notify relevant staff
 // ─────────────────────────────────────────────────────────────────────────────
 
-async function notifyStaff(payload: {
-  type:
-    | "booking_confirmed"
-    | "booking_cancelled"
-    | "booking_pending"
-    | "general";
-  title: string;
-  message: string;
-  link: string;
-  refId?: mongoose.Types.ObjectId;
-}) {
+async function notifyStaff(payload: NotificationPayload) {
   try {
-    const staff = await User.find({
-      role: {
+    const staffProfiles = await StaffProfile.find({
+      position: {
         $in: BOOKING_STAFF_POSITIONS,
       },
-    }).select("_id");
+      isActive: true,
+    }).select("user");
+
+    if (!staffProfiles.length) return;
 
     await Promise.all(
-      staff.map((s) =>
-        createNotification({
-          userId: s._id,
-          type: payload.type,
-          title: payload.title,
-          message: payload.message,
-          link: payload.link,
-          refId: payload.refId,
-          refModel: "Booking",
-        })
-      )
+      staffProfiles
+        .filter((profile) => profile.user)
+        .map((profile) =>
+          createNotification({
+            userId: profile.user,
+            type: payload.type,
+            title: payload.title,
+            message: payload.message,
+            link: payload.link,
+            refId: payload.refId,
+            refModel: "Booking",
+          })
+        )
     );
-  } catch (err) {
-    console.error("notifyStaff error:", err);
+  } catch (error) {
+    console.error("notifyStaff error:", error);
   }
+}
+
+// ─────────────────────────────────────────────────────────────────────────────
+// Helper: get listing name
+// ─────────────────────────────────────────────────────────────────────────────
+
+function getListingName(
+  unit: PopulatedUnit | null | undefined,
+  room: PopulatedRoom | null | undefined
+) {
+  return (
+    unit?.Space_name ??
+    unit?.Space_id ??
+    room?.label ??
+    "the listing"
+  );
+}
+
+// ─────────────────────────────────────────────────────────────────────────────
+// Helper: format date
+// ─────────────────────────────────────────────────────────────────────────────
+
+function formatDate(date: Date) {
+  return new Date(date).toLocaleDateString("en-KE", {
+    day: "numeric",
+    month: "short",
+    year: "numeric",
+  });
 }
 
 // ─────────────────────────────────────────────────────────────────────────────
@@ -136,8 +167,6 @@ async function notifyStaff(payload: {
 // pending   -> cancelled
 // confirmed -> completed
 // confirmed -> cancelled
-//
-// `completed` is used when a guest checks out.
 // ─────────────────────────────────────────────────────────────────────────────
 
 export async function PATCH(
@@ -153,10 +182,7 @@ export async function PATCH(
 
     const { id } = await params;
 
-    // ───────────────────────────────────────────────────────────────────────
     // Validate booking ID
-    // ───────────────────────────────────────────────────────────────────────
-
     if (!mongoose.Types.ObjectId.isValid(id)) {
       return NextResponse.json(
         {
@@ -170,10 +196,7 @@ export async function PATCH(
     const body = await req.json();
     const status = body.status as BookingStatus;
 
-    // ───────────────────────────────────────────────────────────────────────
     // Validate status
-    // ───────────────────────────────────────────────────────────────────────
-
     const allowedStatuses: BookingStatus[] = [
       "pending",
       "confirmed",
@@ -192,10 +215,7 @@ export async function PATCH(
       );
     }
 
-    // ───────────────────────────────────────────────────────────────────────
-    // First find the booking so we know its current status
-    // ───────────────────────────────────────────────────────────────────────
-
+    // Find existing booking
     const existingBooking = await Booking.findById(id);
 
     if (!existingBooking) {
@@ -210,10 +230,7 @@ export async function PATCH(
 
     const previousStatus = existingBooking.status;
 
-    // ───────────────────────────────────────────────────────────────────────
     // Prevent invalid status transitions
-    // ───────────────────────────────────────────────────────────────────────
-
     if (
       previousStatus === "cancelled" &&
       status !== "cancelled"
@@ -242,7 +259,7 @@ export async function PATCH(
       );
     }
 
-    // A booking must be confirmed before it can be completed.
+    // A booking must be confirmed before completion.
     if (
       status === "completed" &&
       previousStatus !== "confirmed"
@@ -257,9 +274,9 @@ export async function PATCH(
       );
     }
 
-    // ───────────────────────────────────────────────────────────────────────
-    // Update booking and populate related documents
-    // ───────────────────────────────────────────────────────────────────────
+    // ─────────────────────────────────────────────────────────────────────────
+    // UPDATE BOOKING AND POPULATE RELATED DOCUMENTS
+    // ─────────────────────────────────────────────────────────────────────────
 
     const updated = await Booking.findByIdAndUpdate(
       id,
@@ -273,13 +290,22 @@ export async function PATCH(
     )
       .populate<{
         unit: PopulatedUnit | null;
-      }>("unit", "title pricePerMonth images rentalType")
+      }>(
+        "unit",
+        "Space_name Space_id pricePerMonth currency images rentalType"
+      )
       .populate<{
         room: PopulatedRoom | null;
-      }>("room", "label pricePerNight images")
+      }>(
+        "room",
+        "label description pricePerMonth currency images"
+      )
       .populate<{
         tenant: PopulatedTenant;
-      }>("tenant", "name email phone");
+      }>(
+        "tenant",
+        "name email phone"
+      );
 
     if (!updated) {
       return NextResponse.json(
@@ -291,28 +317,26 @@ export async function PATCH(
       );
     }
 
-    // ───────────────────────────────────────────────────────────────────────
-    // Update room occupancy
+    // ─────────────────────────────────────────────────────────────────────────
+    // UPDATE ROOM OCCUPANCY
     //
     // confirmed = currently assigned
     // cancelled/completed = no longer assigned
-    //
-    // IMPORTANT:
-    // This does NOT affect the check-in/check-out calculations.
-    // Those are based on moveInDate and moveOutDate.
-    // ───────────────────────────────────────────────────────────────────────
+    // ─────────────────────────────────────────────────────────────────────────
 
     if (
       updated.rentalType === "short_term" &&
       updated.room
     ) {
-      const Room = (
-        await import("@/models/Room")
-      ).default;
+      const roomId =
+        typeof updated.room === "object" &&
+        "_id" in updated.room
+          ? updated.room._id
+          : updated.room;
 
       if (status === "confirmed") {
         await Room.findByIdAndUpdate(
-          updated.room._id,
+          roomId,
           {
             currentTenant: updated.tenant._id,
           }
@@ -324,7 +348,7 @@ export async function PATCH(
         status === "completed"
       ) {
         await Room.findByIdAndUpdate(
-          updated.room._id,
+          roomId,
           {
             currentTenant: null,
           }
@@ -332,60 +356,52 @@ export async function PATCH(
       }
     }
 
-    // ───────────────────────────────────────────────────────────────────────
-    // Listing information
-    // ───────────────────────────────────────────────────────────────────────
+    // ─────────────────────────────────────────────────────────────────────────
+    // LISTING INFORMATION
+    // ─────────────────────────────────────────────────────────────────────────
 
-    const listingName =
-      updated.unit?.title ??
-      updated.room?.label ??
-      "the listing";
+    const listingName = getListingName(
+      updated.unit,
+      updated.room
+    );
 
     const guestName =
-      updated.tenant?.name ??
-      "A guest";
+      updated.tenant?.name ?? "A guest";
 
-    const moveInFmt = new Date(
-      updated.moveInDate
-    ).toLocaleDateString("en-KE", {
-      day: "numeric",
-      month: "short",
-      year: "numeric",
-    });
+    const moveInFmt = formatDate(updated.moveInDate);
+    const moveOutFmt = formatDate(updated.moveOutDate);
 
-    const moveOutFmt = new Date(
-      updated.moveOutDate
-    ).toLocaleDateString("en-KE", {
-      day: "numeric",
-      month: "short",
-      year: "numeric",
-    });
-
-    // ───────────────────────────────────────────────────────────────────────
+    // ─────────────────────────────────────────────────────────────────────────
     // CONFIRMED
-    // ───────────────────────────────────────────────────────────────────────
+    // ─────────────────────────────────────────────────────────────────────────
 
     if (
       status === "confirmed" &&
       previousStatus !== "confirmed"
     ) {
-      // Notify the user whose booking was confirmed.
+      // Notify tenant
       await createNotification({
         userId: updated.tenant._id,
         type: "booking_confirmed",
         title: "Booking Confirmed",
-        message: `Your booking for ${listingName} from ${moveInFmt} to ${moveOutFmt} has been confirmed. We look forward to hosting you!`,
+        message:
+          `Your booking for ${listingName} ` +
+          `from ${moveInFmt} to ${moveOutFmt} ` +
+          `has been confirmed. We look forward to hosting you!`,
         link: "/trips",
         refId: updated._id,
         refModel: "Booking",
       });
 
-      // Notify admins and staff.
-      const staffPayload = {
-        type: "booking_confirmed" as const,
+      // Notify admins and staff
+      const staffPayload: NotificationPayload = {
+        type: "booking_confirmed",
         title: "Booking Confirmed",
-        message: `${guestName}'s booking for ${listingName} from ${moveInFmt} to ${moveOutFmt} has been confirmed.`,
+        message:
+          `${guestName}'s booking for ${listingName} ` +
+          `from ${moveInFmt} to ${moveOutFmt} has been confirmed.`,
         refId: updated._id,
+        link: "/staff/bookings",
       };
 
       await notifyAdmins({
@@ -393,35 +409,40 @@ export async function PATCH(
         link: "/admin/bookings",
       });
 
-      await notifyStaff({
-        ...staffPayload,
-        link: "/staff/bookings",
-      });
+      await notifyStaff(staffPayload);
     }
 
-    // ───────────────────────────────────────────────────────────────────────
+    // ─────────────────────────────────────────────────────────────────────────
     // CANCELLED
-    // ───────────────────────────────────────────────────────────────────────
+    // ─────────────────────────────────────────────────────────────────────────
 
     else if (
       status === "cancelled" &&
       previousStatus !== "cancelled"
     ) {
+      // Notify tenant
       await createNotification({
         userId: updated.tenant._id,
         type: "booking_cancelled",
         title: "Booking Cancelled",
-        message: `Your booking for ${listingName} from ${moveInFmt} to ${moveOutFmt} has been cancelled. Contact us if you have any questions.`,
+        message:
+          `Your booking for ${listingName} ` +
+          `from ${moveInFmt} to ${moveOutFmt} ` +
+          `has been cancelled. Contact us if you have any questions.`,
         link: "/trips",
         refId: updated._id,
         refModel: "Booking",
       });
 
-      const staffPayload = {
-        type: "booking_cancelled" as const,
+      // Notify admins and staff
+      const staffPayload: NotificationPayload = {
+        type: "booking_cancelled",
         title: "Booking Cancelled",
-        message: `${guestName}'s booking for ${listingName} from ${moveInFmt} to ${moveOutFmt} has been cancelled.`,
+        message:
+          `${guestName}'s booking for ${listingName} ` +
+          `from ${moveInFmt} to ${moveOutFmt} has been cancelled.`,
         refId: updated._id,
+        link: "/staff/bookings",
       };
 
       await notifyAdmins({
@@ -429,55 +450,57 @@ export async function PATCH(
         link: "/admin/bookings",
       });
 
-      await notifyStaff({
-        ...staffPayload,
-        link: "/staff/bookings",
-      });
+      await notifyStaff(staffPayload);
     }
 
-    // ───────────────────────────────────────────────────────────────────────
+    // ─────────────────────────────────────────────────────────────────────────
     // COMPLETED
-    //
-    // This is what your Check-out button should eventually call.
-    // ───────────────────────────────────────────────────────────────────────
+    // ─────────────────────────────────────────────────────────────────────────
 
     else if (
       status === "completed" &&
       previousStatus === "confirmed"
     ) {
-      // Notify the guest that the stay has been completed.
+      // Notify tenant
       await createNotification({
         userId: updated.tenant._id,
         type: "general",
         title: "Stay Completed ✅",
-        message: `Your stay at ${listingName} from ${moveInFmt} to ${moveOutFmt} has been completed. Thank you for staying with us!`,
+        message:
+          `Your stay at ${listingName} ` +
+          `from ${moveInFmt} to ${moveOutFmt} ` +
+          `has been completed. Thank you for staying with us!`,
         link: "/trips",
         refId: updated._id,
         refModel: "Booking",
       });
 
-      // Notify admins.
+      // Notify admins
       await notifyAdmins({
         type: "general",
         title: "Guest Checked Out ✅",
-        message: `${guestName} has checked out from ${listingName}. Stay: ${moveInFmt} to ${moveOutFmt}.`,
+        message:
+          `${guestName} has checked out from ${listingName}. ` +
+          `Stay: ${moveInFmt} to ${moveOutFmt}.`,
         link: "/admin/bookings",
         refId: updated._id,
       });
 
-      // Notify relevant staff.
+      // Notify relevant staff
       await notifyStaff({
         type: "general",
         title: "Guest Checked Out ✅",
-        message: `${guestName} has checked out from ${listingName}. Stay: ${moveInFmt} to ${moveOutFmt}.`,
+        message:
+          `${guestName} has checked out from ${listingName}. ` +
+          `Stay: ${moveInFmt} to ${moveOutFmt}.`,
         link: "/staff/bookings",
         refId: updated._id,
       });
     }
 
-    // ───────────────────────────────────────────────────────────────────────
-    // Return updated booking
-    // ───────────────────────────────────────────────────────────────────────
+    // ─────────────────────────────────────────────────────────────────────────
+    // RESPONSE
+    // ─────────────────────────────────────────────────────────────────────────
 
     return NextResponse.json({
       success: true,
@@ -517,10 +540,7 @@ export async function GET(
 
     const { id } = await params;
 
-    // ───────────────────────────────────────────────────────────────────────
     // Validate booking ID
-    // ───────────────────────────────────────────────────────────────────────
-
     if (!mongoose.Types.ObjectId.isValid(id)) {
       return NextResponse.json(
         {
@@ -531,20 +551,26 @@ export async function GET(
       );
     }
 
-    // ───────────────────────────────────────────────────────────────────────
     // Fetch booking
-    // ───────────────────────────────────────────────────────────────────────
-
     const booking = await Booking.findById(id)
       .populate<{
         unit: PopulatedUnit | null;
-      }>("unit", "title pricePerMonth images rentalType")
+      }>(
+        "unit",
+        "Space_name Space_id pricePerMonth currency images rentalType"
+      )
       .populate<{
         room: PopulatedRoom | null;
-      }>("room", "label pricePerNight images")
+      }>(
+        "room",
+        "label description pricePerMonth currency images"
+      )
       .populate<{
         tenant: PopulatedTenant;
-      }>("tenant", "name email phone");
+      }>(
+        "tenant",
+        "name email phone"
+      );
 
     if (!booking) {
       return NextResponse.json(

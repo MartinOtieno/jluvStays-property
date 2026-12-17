@@ -8,9 +8,16 @@ import Room from "@/models/Room";
 import Booking from "@/models/Booking";
 import { isAdminOrStaff } from "@/lib/roles";
 
-const RENTAL_TYPES = ["long_term", "mid_term", "short_term"];
-const UNIT_STATUSES = ["active", "inactive", "archived", "all"];
-const BOOKING_STATUSES = ["pending", "confirmed"];
+const RENTAL_TYPES = ["long_term", "mid_term", "short_term"] as const;
+const UNIT_STATUSES = ["active", "inactive", "archived", "all"] as const;
+
+// Explicitly type the statuses to prevent TypeScript from inferring string[].
+type BlockingBookingStatus = "pending" | "confirmed";
+
+const BOOKING_STATUSES: BlockingBookingStatus[] = [
+  "pending",
+  "confirmed",
+];
 
 function parsePrice(value: string | null): number | null {
   if (value === null || value.trim() === "") return null;
@@ -23,7 +30,6 @@ function parseDateRange(moveIn: string | null, moveOut: string | null) {
   if (!moveIn && !moveOut) return null;
   if (!moveIn || !moveOut) return false;
 
-  // Accept actual calendar dates in YYYY-MM-DD format.
   const datePattern = /^\d{4}-\d{2}-\d{2}$/;
 
   if (!datePattern.test(moveIn) || !datePattern.test(moveOut)) {
@@ -33,7 +39,6 @@ function parseDateRange(moveIn: string | null, moveOut: string | null) {
   const start = new Date(`${moveIn}T00:00:00.000Z`);
   const end = new Date(`${moveOut}T00:00:00.000Z`);
 
-  // Reject invalid or normalized calendar dates.
   if (
     Number.isNaN(start.getTime()) ||
     Number.isNaN(end.getTime()) ||
@@ -62,20 +67,6 @@ function getPriceFilter(
 }
 
 // GET /api/units
-//
-// Query parameters:
-// rentalType=long_term
-// rentalType=mid_term
-// rentalType=long_term,mid_term
-// minPrice=500
-// maxPrice=2000
-// moveIn=2026-12-20
-// moveOut=2027-01-20
-// status=active | inactive | archived | all
-//
-// Long/mid-term Units are filtered by their own monthly price.
-// Short-term parent Units are included only when they have
-// a matching active Room.
 export async function GET(req: NextRequest) {
   try {
     await connectDB();
@@ -102,7 +93,7 @@ export async function GET(req: NextRequest) {
       );
     }
 
-    if (!UNIT_STATUSES.includes(status)) {
+    if (!UNIT_STATUSES.includes(status as (typeof UNIT_STATUSES)[number])) {
       return NextResponse.json(
         { success: false, message: "Invalid Unit status filter" },
         { status: 400 }
@@ -131,7 +122,8 @@ export async function GET(req: NextRequest) {
         .filter(Boolean);
 
       const invalidType = requestedTypes.some(
-        (type) => !RENTAL_TYPES.includes(type)
+        (type) =>
+          !RENTAL_TYPES.includes(type as (typeof RENTAL_TYPES)[number])
       );
 
       if (invalidType || requestedTypes.length === 0) {
@@ -170,8 +162,6 @@ export async function GET(req: NextRequest) {
         }
       );
 
-      // A short-term parent Unit has no price of its own.
-      // It qualifies only if at least one active Room matches the price.
       const matchingShortTermRoomUnitIds =
         shortTermUnits.length > 0
           ? await Room.distinct("unit", {
@@ -205,8 +195,7 @@ export async function GET(req: NextRequest) {
         (unit) => unit.rentalType === "short_term"
       );
 
-      // Long/mid-term Units are unavailable if an overlapping
-      // pending or confirmed booking references that Unit.
+      // Check long-term and mid-term Unit bookings.
       const unavailableUnitIds =
         longAndMidTermUnits.length > 0
           ? await Booking.distinct("unit", {
@@ -227,8 +216,7 @@ export async function GET(req: NextRequest) {
         (unit) => !unavailableUnitSet.has(unit._id.toString())
       );
 
-      // Short-term parent Units are available if at least one
-      // matching active Room has no overlapping booking.
+      // Check short-term Room bookings.
       let availableShortTermUnits: typeof units = [];
 
       if (shortTermUnits.length > 0) {
@@ -307,9 +295,6 @@ export async function GET(req: NextRequest) {
 
 // POST /api/units
 // Admin/staff only.
-// Long-term and mid-term Units require pricePerMonth.
-// Short-term parent Units must not have pricePerMonth;
-// their individual Rooms carry their own monthly prices.
 export async function POST(req: NextRequest) {
   try {
     const token = await getToken({
@@ -326,7 +311,10 @@ export async function POST(req: NextRequest) {
 
     if (!isAdminOrStaff(token.role as string)) {
       return NextResponse.json(
-        { success: false, message: "You don't have permission to create Units" },
+        {
+          success: false,
+          message: "You don't have permission to create Units",
+        },
         { status: 403 }
       );
     }
@@ -358,17 +346,27 @@ export async function POST(req: NextRequest) {
     } = body;
 
     const name =
-      typeof Space_name === "string" ? Space_name.trim() :
-      typeof title === "string" ? title.trim() : "";
+      typeof Space_name === "string"
+        ? Space_name.trim()
+        : typeof title === "string"
+          ? title.trim()
+          : "";
 
     if (!name || typeof description !== "string" || !description.trim()) {
       return NextResponse.json(
-        { success: false, message: "Space name and description are required" },
+        {
+          success: false,
+          message: "Space name and description are required",
+        },
         { status: 400 }
       );
     }
 
-    if (!RENTAL_TYPES.includes(rentalType)) {
+    if (
+      !RENTAL_TYPES.includes(
+        rentalType as (typeof RENTAL_TYPES)[number]
+      )
+    ) {
       return NextResponse.json(
         { success: false, message: "Invalid rentalType" },
         { status: 400 }
@@ -408,7 +406,8 @@ export async function POST(req: NextRequest) {
         return NextResponse.json(
           {
             success: false,
-            message: "pricePerMonth is required and must be greater than zero",
+            message:
+              "pricePerMonth is required and must be greater than zero",
           },
           { status: 400 }
         );
@@ -416,6 +415,7 @@ export async function POST(req: NextRequest) {
     }
 
     const roomCount = bedrooms === undefined ? 2 : Number(bedrooms);
+
     const minimumStay =
       Minimum_Stay_Days === undefined ? 1 : Number(Minimum_Stay_Days);
 
@@ -471,7 +471,10 @@ export async function POST(req: NextRequest) {
 
     if ((error as { code?: number })?.code === 11000) {
       return NextResponse.json(
-        { success: false, message: "A Unit with this Space ID already exists" },
+        {
+          success: false,
+          message: "A Unit with this Space ID already exists",
+        },
         { status: 409 }
       );
     }

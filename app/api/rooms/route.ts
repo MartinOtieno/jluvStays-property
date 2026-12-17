@@ -8,7 +8,14 @@ import Unit from "@/models/Unit";
 import Booking from "@/models/Booking";
 import { isAdminOrStaff } from "@/lib/roles";
 
-const BOOKING_STATUSES = ["pending", "confirmed"];
+type BlockingBookingStatus = "pending" | "confirmed";
+
+const BOOKING_STATUSES: BlockingBookingStatus[] = [
+  "pending",
+  "confirmed",
+];
+
+const ROOM_STATUSES = ["active", "inactive"] as const;
 
 function parsePrice(value: string | null): number | null {
   if (value === null || value.trim() === "") return null;
@@ -83,7 +90,9 @@ export async function GET(req: NextRequest) {
     const status = searchParams.get("status") ?? "active";
     const unitId = searchParams.get("unit");
 
-    if (!["active", "inactive", "all"].includes(status)) {
+    if (
+      !["active", "inactive", "all"].includes(status)
+    ) {
       return NextResponse.json(
         { success: false, message: "Invalid room status filter" },
         { status: 400 }
@@ -230,7 +239,10 @@ export async function POST(req: NextRequest) {
 
     if (!isAdminOrStaff(token.role as string)) {
       return NextResponse.json(
-        { success: false, message: "You don't have permission to create rooms" },
+        {
+          success: false,
+          message: "You don't have permission to create rooms",
+        },
         { status: 403 }
       );
     }
@@ -257,7 +269,11 @@ export async function POST(req: NextRequest) {
       amenities,
     } = body;
 
-    if (!unit || !mongoose.Types.ObjectId.isValid(unit)) {
+    if (
+      !unit ||
+      typeof unit !== "string" ||
+      !mongoose.Types.ObjectId.isValid(unit)
+    ) {
       return NextResponse.json(
         { success: false, message: "A valid unit ID is required" },
         { status: 400 }
@@ -271,7 +287,10 @@ export async function POST(req: NextRequest) {
       !description.trim()
     ) {
       return NextResponse.json(
-        { success: false, message: "Room label and description are required" },
+        {
+          success: false,
+          message: "Room label and description are required",
+        },
         { status: 400 }
       );
     }
@@ -280,7 +299,10 @@ export async function POST(req: NextRequest) {
 
     if (!Number.isFinite(monthlyPrice) || monthlyPrice <= 0) {
       return NextResponse.json(
-        { success: false, message: "pricePerMonth must be greater than zero" },
+        {
+          success: false,
+          message: "pricePerMonth must be greater than zero",
+        },
         { status: 400 }
       );
     }
@@ -310,7 +332,8 @@ export async function POST(req: NextRequest) {
       return NextResponse.json(
         {
           success: false,
-          message: "Cannot add a room to an inactive or archived Unit",
+          message:
+            "Cannot add a room to an inactive or archived Unit",
         },
         { status: 400 }
       );
@@ -346,8 +369,9 @@ export async function POST(req: NextRequest) {
         {
           success: false,
           message:
-            (error as Error).message ||
-            "A room with this label already exists in this Unit",
+            error instanceof Error
+              ? error.message
+              : "A room with this label already exists in this Unit",
         },
         { status: 400 }
       );

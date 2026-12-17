@@ -8,7 +8,7 @@ import Room from "@/models/Room";
 import Booking from "@/models/Booking";
 import { isAdminOrStaff } from "@/lib/roles";
 
-function isValidId(id: string) {
+function isValidId(id: string): boolean {
   return mongoose.Types.ObjectId.isValid(id);
 }
 
@@ -24,6 +24,10 @@ const editableFields = [
   "amenities",
   "status",
 ] as const;
+
+const UNIT_STATUSES = ["active", "inactive", "archived"] as const;
+
+type EditableField = (typeof editableFields)[number];
 
 // GET /api/units/[id]
 export async function GET(
@@ -86,7 +90,6 @@ export async function GET(
 // PATCH /api/units/[id]
 // Admin/staff only.
 // rentalType and owner cannot be changed through this endpoint.
-// Uses save() to run document validation.
 export async function PATCH(
   req: NextRequest,
   { params }: { params: Promise<{ id: string }> }
@@ -106,7 +109,10 @@ export async function PATCH(
 
     if (!isAdminOrStaff(token.role as string)) {
       return NextResponse.json(
-        { success: false, message: "You don't have permission to update Units" },
+        {
+          success: false,
+          message: "You don't have permission to update Units",
+        },
         { status: 403 }
       );
     }
@@ -132,8 +138,7 @@ export async function PATCH(
     }
 
     const unsupportedFields = Object.keys(body).filter(
-      (key) =>
-        !editableFields.includes(key as (typeof editableFields)[number])
+      (key) => !editableFields.includes(key as EditableField)
     );
 
     if (unsupportedFields.length > 0) {
@@ -155,9 +160,12 @@ export async function PATCH(
       );
     }
 
+    // Validate Unit status.
     if (
       body.status !== undefined &&
-      !["active", "inactive", "archived"].includes(body.status)
+      !UNIT_STATUSES.includes(
+        body.status as (typeof UNIT_STATUSES)[number]
+      )
     ) {
       return NextResponse.json(
         { success: false, message: "Invalid Unit status" },
@@ -165,28 +173,60 @@ export async function PATCH(
       );
     }
 
+    // Validate name.
+    if (
+      body.Space_name !== undefined &&
+      (typeof body.Space_name !== "string" || !body.Space_name.trim())
+    ) {
+      return NextResponse.json(
+        { success: false, message: "Space_name cannot be empty" },
+        { status: 400 }
+      );
+    }
+
+    // Validate description.
+    if (
+      body.description !== undefined &&
+      (typeof body.description !== "string" ||
+        !body.description.trim())
+    ) {
+      return NextResponse.json(
+        { success: false, message: "Description cannot be empty" },
+        { status: 400 }
+      );
+    }
+
+    // Validate minimum stay.
     if (
       body.Minimum_Stay_Days !== undefined &&
       (!Number.isInteger(Number(body.Minimum_Stay_Days)) ||
         Number(body.Minimum_Stay_Days) < 1)
     ) {
       return NextResponse.json(
-        { success: false, message: "Minimum_Stay_Days must be a positive integer" },
+        {
+          success: false,
+          message: "Minimum_Stay_Days must be a positive integer",
+        },
         { status: 400 }
       );
     }
 
+    // Validate bedrooms.
     if (
       body.bedrooms !== undefined &&
       (!Number.isInteger(Number(body.bedrooms)) ||
         Number(body.bedrooms) < 0)
     ) {
       return NextResponse.json(
-        { success: false, message: "bedrooms must be a non-negative integer" },
+        {
+          success: false,
+          message: "bedrooms must be a non-negative integer",
+        },
         { status: 400 }
       );
     }
 
+    // Validate monthly pricing.
     if (unit.rentalType === "short_term") {
       if (
         body.pricePerMonth !== undefined &&
@@ -196,7 +236,8 @@ export async function PATCH(
         return NextResponse.json(
           {
             success: false,
-            message: "Short-term Units do not have a Unit-level price. Update the monthly price on each Room instead.",
+            message:
+              "Short-term Units do not have a Unit-level price. Update the monthly price on each Room instead.",
           },
           { status: 400 }
         );
@@ -206,7 +247,10 @@ export async function PATCH(
 
       if (!Number.isFinite(price) || price <= 0) {
         return NextResponse.json(
-          { success: false, message: "pricePerMonth must be greater than zero" },
+          {
+            success: false,
+            message: "pricePerMonth must be greater than zero",
+          },
           { status: 400 }
         );
       }
@@ -214,10 +258,29 @@ export async function PATCH(
       body.pricePerMonth = price;
     }
 
+    // Normalize numeric fields before saving.
+    if (body.bedrooms !== undefined) {
+      body.bedrooms = Number(body.bedrooms);
+    }
+
+    if (body.Minimum_Stay_Days !== undefined) {
+      body.Minimum_Stay_Days = Number(body.Minimum_Stay_Days);
+    }
+
+    if (body.Space_name !== undefined) {
+      body.Space_name = body.Space_name.trim();
+    }
+
+    if (body.description !== undefined) {
+      body.description = body.description.trim();
+    }
+
+    // Update only permitted fields.
     unit.set(body);
+
     await unit.save();
 
-    // Archiving a parent Unit also deactivates all its Rooms.
+    // Archiving a parent Unit also deactivates its Rooms.
     // Reactivating the parent does not automatically reactivate its Rooms.
     if (unit.status === "archived") {
       await Room.updateMany(
@@ -246,7 +309,10 @@ export async function PATCH(
 
     if ((error as { code?: number })?.code === 11000) {
       return NextResponse.json(
-        { success: false, message: "A Unit with this Space ID already exists" },
+        {
+          success: false,
+          message: "A Unit with this Space ID already exists",
+        },
         { status: 409 }
       );
     }
@@ -354,7 +420,7 @@ export async function DELETE(
       );
     }
 
-    // No booking history exists, so the child Rooms can be removed first.
+    // No booking history exists, so delete the child Rooms first.
     await Room.deleteMany({ unit: unit._id });
     await Unit.findByIdAndDelete(unit._id);
 

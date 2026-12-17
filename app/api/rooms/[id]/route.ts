@@ -23,6 +23,8 @@ const editableFields = [
   "status",
 ] as const;
 
+type EditableField = (typeof editableFields)[number];
+
 // GET /api/rooms/[id]
 export async function GET(
   _req: NextRequest,
@@ -52,7 +54,6 @@ export async function GET(
       );
     }
 
-    // Do not expose Rooms under inactive or archived parent Units.
     const parentUnit = room.unit as unknown as {
       status?: string;
       rentalType?: string;
@@ -85,7 +86,6 @@ export async function GET(
 
 // PATCH /api/rooms/[id]
 // Admin/staff only.
-// Uses document.save() so document validation middleware runs.
 export async function PATCH(
   req: NextRequest,
   { params }: { params: Promise<{ id: string }> }
@@ -105,7 +105,10 @@ export async function PATCH(
 
     if (!isAdminOrStaff(token.role as string)) {
       return NextResponse.json(
-        { success: false, message: "You don't have permission to update rooms" },
+        {
+          success: false,
+          message: "You don't have permission to update rooms",
+        },
         { status: 403 }
       );
     }
@@ -131,8 +134,7 @@ export async function PATCH(
     }
 
     const unsupportedFields = Object.keys(body).filter(
-      (key) =>
-        !editableFields.includes(key as (typeof editableFields)[number])
+      (key) => !editableFields.includes(key as EditableField)
     );
 
     if (unsupportedFields.length > 0) {
@@ -155,12 +157,76 @@ export async function PATCH(
     }
 
     if (
+      body.label !== undefined &&
+      (typeof body.label !== "string" || !body.label.trim())
+    ) {
+      return NextResponse.json(
+        { success: false, message: "Room label is required" },
+        { status: 400 }
+      );
+    }
+
+    if (
+      body.description !== undefined &&
+      typeof body.description !== "string"
+    ) {
+      return NextResponse.json(
+        { success: false, message: "Description must be a string" },
+        { status: 400 }
+      );
+    }
+
+    if (
       body.pricePerMonth !== undefined &&
       (!Number.isFinite(Number(body.pricePerMonth)) ||
         Number(body.pricePerMonth) <= 0)
     ) {
       return NextResponse.json(
-        { success: false, message: "pricePerMonth must be greater than zero" },
+        {
+          success: false,
+          message: "pricePerMonth must be greater than zero",
+        },
+        { status: 400 }
+      );
+    }
+
+    if (
+      body.currency !== undefined &&
+      (typeof body.currency !== "string" || !body.currency.trim())
+    ) {
+      return NextResponse.json(
+        { success: false, message: "A valid currency is required" },
+        { status: 400 }
+      );
+    }
+
+    if (
+      body.furnished !== undefined &&
+      typeof body.furnished !== "boolean"
+    ) {
+      return NextResponse.json(
+        { success: false, message: "furnished must be a boolean" },
+        { status: 400 }
+      );
+    }
+
+    if (
+      body.images !== undefined &&
+      !Array.isArray(body.images)
+    ) {
+      return NextResponse.json(
+        { success: false, message: "images must be an array" },
+        { status: 400 }
+      );
+    }
+
+    if (
+      body.amenities !== undefined &&
+      (!Array.isArray(body.amenities) ||
+        !body.amenities.every((item: unknown) => typeof item === "string"))
+    ) {
+      return NextResponse.json(
+        { success: false, message: "amenities must be an array of strings" },
         { status: 400 }
       );
     }
@@ -175,9 +241,11 @@ export async function PATCH(
       );
     }
 
-    // A Room cannot be reactivated while its parent Unit is inactive.
+    // A Room cannot be activated under an inactive or non-short-term Unit.
     if (body.status === "active") {
-      const parentUnit = await Unit.findById(room.unit).select("status rentalType");
+      const parentUnit = await Unit.findById(room.unit).select(
+        "status rentalType"
+      );
 
       if (
         !parentUnit ||
@@ -185,13 +253,36 @@ export async function PATCH(
         parentUnit.rentalType !== "short_term"
       ) {
         return NextResponse.json(
-          { success: false, message: "Cannot activate a room under an inactive or non-short-term Unit" },
+          {
+            success: false,
+            message:
+              "Cannot activate a room under an inactive or non-short-term Unit",
+          },
           { status: 400 }
         );
       }
     }
 
-    room.set(body);
+    // Normalize values before updating.
+    const updates = { ...body };
+
+    if (typeof updates.label === "string") {
+      updates.label = updates.label.trim();
+    }
+
+    if (typeof updates.description === "string") {
+      updates.description = updates.description.trim();
+    }
+
+    if (updates.pricePerMonth !== undefined) {
+      updates.pricePerMonth = Number(updates.pricePerMonth);
+    }
+
+    if (typeof updates.currency === "string") {
+      updates.currency = updates.currency.trim().toUpperCase();
+    }
+
+    room.set(updates);
     await room.save();
 
     return NextResponse.json(
@@ -214,7 +305,10 @@ export async function PATCH(
 
     if ((error as { code?: number })?.code === 11000) {
       return NextResponse.json(
-        { success: false, message: "A room with this label already exists in this Unit" },
+        {
+          success: false,
+          message: "A room with this label already exists in this Unit",
+        },
         { status: 409 }
       );
     }
@@ -277,7 +371,7 @@ export async function DELETE(
     const { searchParams } = new URL(req.url);
     const permanent = searchParams.get("permanent") === "true";
 
-    // Safe default: keep the Room and its booking references.
+    // Safe default: preserve the Room and its booking references.
     if (!permanent) {
       room.status = "inactive";
       await room.save();
@@ -292,7 +386,7 @@ export async function DELETE(
       );
     }
 
-    // Preserve all booking history, including cancelled/completed bookings.
+    // Preserve all booking history, including cancelled and completed bookings.
     const bookingHistory = await Booking.exists({
       room: room._id,
     });
