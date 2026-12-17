@@ -5,6 +5,7 @@ import Link from "next/link";
 import { signIn } from "next-auth/react";
 import toast, { Toaster } from "react-hot-toast";
 import { useState } from "react";
+import Image from "next/image";
 
 // Site palette: green #1F3A34, terracotta #B5532C, cream #FAF5EC, beige #F0E6D3, gold #D4BF9B
 
@@ -103,14 +104,20 @@ export default function LoginPage() {
 
       {/* LOGO */}
       <div className="flex justify-center mb-6">
-        <Link
-          href="/"
-          aria-label="Jluv Stays home"
-          className="text-xl text-[#1F3A34] hover:opacity-80 transition"
-          style={SERIF}
-        >
-          Jluv Stays
-        </Link>
+        <Link href="/" className="flex items-center gap-2">
+        <Image
+          src="/rhodes/jluv-stays-wreath-logo.svg"
+          alt="Jluv Stays"
+          width={160}
+          height={70}
+          priority
+          className="h-12 w-auto object-contain"
+        />
+
+        <p className="font-serif text-xl font-bold tracking-tight text-[#1F3A34]">
+          Jluv <span className="font-normal italic">Stays</span>
+        </p>
+      </Link>
       </div>
 
             {/* HEADER */}

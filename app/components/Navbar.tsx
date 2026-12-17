@@ -178,15 +178,20 @@ export default function Navbar() {
         <div className="flex justify-between items-center h-16">
 
           {/* Logo */}
-          <Link href="/" className="flex items-center gap-2">
-            <span
-              className={`font-serif text-xl font-semibold transition-colors ${
-                lightText ? "text-white" : "text-[#1F3A34]"
-              }`}
-            >
-              Jluv Stays
-            </span>
-          </Link>
+      <Link href="/" className="flex items-center gap-2">
+        <Image
+          src="/rhodes/jluv-stays-wreath-logo.svg"
+          alt="Jluv Stays"
+          width={160}
+          height={70}
+          priority
+          className="h-12 w-auto object-contain"
+        />
+
+        <p className="font-serif text-xl font-bold tracking-tight text-[#1F3A34]">
+          Jluv <span className="font-normal italic">Stays</span>
+        </p>
+      </Link>
 
           {/* Desktop: nav links + auth, grouped on the right */}
           <div className="hidden md:flex items-center gap-8">
