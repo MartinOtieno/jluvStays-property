@@ -56,24 +56,35 @@ const TABS: { key: TabKey; label: string; group: string }[] = [
   { key: "nearby", label: "Nearby Places", group: "Content" },
 ];
 
-// ─── Helpers ──────────────────────────────────────────────────────────────────
-const inputCls = "w-full border border-slate-200 rounded-xl px-3 py-2.5 text-sm text-slate-900 placeholder:text-slate-400 focus:outline-none focus:ring-2 focus:ring-[#7A1B0F] focus:border-transparent";
+// ─── Style tokens (shared with the Units admin page) ──────────────────────────
+const INPUT_CLASS = "w-full px-4 py-2.5 border border-[#1F3A34]/20 rounded-xl bg-white text-sm text-[#1F3A34] placeholder:text-[#1F3A34]/40 focus:outline-none focus:ring-2 focus:ring-[#B5532C] focus:border-transparent";
+const TIME_CLASS = "px-3 py-2 border border-[#1F3A34]/20 rounded-xl bg-white text-sm text-[#1F3A34] focus:outline-none focus:ring-2 focus:ring-[#B5532C] focus:border-transparent";
+const SECTION_TITLE_CLASS = "text-xs font-semibold uppercase tracking-[0.2em] text-[#B5532C]";
+const FOCUS = "focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#B5532C] focus-visible:ring-offset-2";
+const PILL_BTN = `inline-flex items-center justify-center gap-2 h-10 px-5 rounded-full border text-sm font-medium transition disabled:opacity-50 disabled:cursor-not-allowed ${FOCUS}`;
+const ICON_BTN = `w-9 h-9 flex items-center justify-center rounded-full flex-shrink-0 text-[#1F3A34]/60 hover:text-red-600 hover:bg-red-50 transition ${FOCUS}`;
+const ROW_CLASS = "p-4 bg-[#FAF5EC] border border-[#1F3A34]/10 rounded-2xl";
+const EMPTY_CLASS = "py-10 px-6 text-center border-2 border-dashed border-[#1F3A34]/20 rounded-2xl bg-[#FAF5EC]";
 
-function Label({ children, hint }: { children: React.ReactNode; hint?: string }) {
+// ─── Helpers ──────────────────────────────────────────────────────────────────
+function Label({ children, hint, htmlFor }: { children: React.ReactNode; hint?: string; htmlFor?: string }) {
   return (
     <div className="mb-1.5">
-      <label className="block text-xs font-semibold text-slate-700">{children}</label>
-      {hint && <p className="text-[11px] text-slate-500 mt-0.5">{hint}</p>}
+      <label htmlFor={htmlFor} className="block text-sm font-medium text-[#1F3A34]">{children}</label>
+      {hint && <p className="text-xs text-[#1F3A34]/70 mt-0.5">{hint}</p>}
     </div>
   );
 }
 
-function SectionHeader({ title, description }: { title: string; description?: string }) {
+function Panel({ title, description, children }: { title: string; description?: string; children: React.ReactNode }) {
   return (
-    <div className="mb-6">
-      <h2 className="font-bold text-slate-900 text-base">{title}</h2>
-      {description && <p className="text-sm text-slate-600 mt-0.5">{description}</p>}
-    </div>
+    <section className="bg-white rounded-2xl shadow-sm border border-[#1F3A34]/10 overflow-hidden">
+      <div className="bg-[#FAF5EC] border-b border-[#1F3A34]/10 px-6 py-5">
+        <h2 className="font-serif font-normal text-2xl text-[#1F3A34]">{title}</h2>
+        {description && <p className="text-[#1F3A34]/70 text-sm mt-1">{description}</p>}
+      </div>
+      <div className="p-6 space-y-6">{children}</div>
+    </section>
   );
 }
 
@@ -256,9 +267,9 @@ export default function PropertySettingsPage() {
   if (loading) {
     return (
       <div className="space-y-6 animate-pulse max-w-4xl">
-        <div className="h-8 w-56 bg-slate-200 rounded-lg" />
-        <div className="h-12 bg-slate-100 rounded-2xl" />
-        <div className="h-72 bg-slate-100 rounded-2xl" />
+        <div className="h-9 w-64 bg-[#1F3A34]/10 rounded-lg" />
+        <div className="h-24 bg-[#1F3A34]/10 rounded-2xl" />
+        <div className="h-72 bg-[#1F3A34]/10 rounded-2xl" />
       </div>
     );
   }
@@ -266,43 +277,46 @@ export default function PropertySettingsPage() {
   const groups = Array.from(new Set(TABS.map(t => t.group)));
 
   return (
-    <div className="space-y-6 max-w-4xl pb-24">
+    <div className="max-w-4xl pb-24 lg:pb-8">
       <Toaster position="top-center" toastOptions={{
-        style: { borderRadius: "10px", background: "#1e293b", color: "#f8fafc", fontSize: "14px" },
-        success: { iconTheme: { primary: "#22c55e", secondary: "#fff" } },
+        style: { borderRadius: "12px", background: "#1F3A34", color: "#FAF5EC", fontSize: "14px" },
+        success: { iconTheme: { primary: "#D4BF9B", secondary: "#1F3A34" } },
         error: { iconTheme: { primary: "#ef4444", secondary: "#fff" } },
       }} />
 
       {/* Header */}
-      <div className="flex items-start justify-between gap-4">
+      <div className="flex flex-wrap items-center justify-between gap-4 mb-8">
         <div>
-          <h1 className="text-2xl font-bold text-slate-900">Property Settings</h1>
-          <p className="text-slate-600 text-sm mt-0.5">Manage your property profile, contact info, content and branding</p>
+          <h1 className="font-serif font-normal text-3xl text-[#1F3A34]">Property Settings</h1>
+          <p className="text-[#1F3A34]/70 text-sm mt-1">Manage your property profile, contact info, content and branding.</p>
         </div>
         <button
+          type="button"
           onClick={handleSave}
           disabled={saving || uploading}
-          className="flex items-center gap-2 px-4 py-2.5 bg-[#7A1B0F] hover:opacity-90 text-white text-sm font-semibold rounded-xl transition shadow-sm shadow-[#7A1B0F]/20 disabled:opacity-60 disabled:cursor-not-allowed flex-shrink-0"
+          className={`${PILL_BTN} border-[#B5532C] bg-[#B5532C] text-white hover:opacity-90 shadow-sm flex-shrink-0`}
         >
           {saving ? <Icons.Spinner /> : <Icons.Save />}
-          {saving ? "Saving…" : "Save Changes"}
+          {saving ? "Saving..." : "Save Changes"}
         </button>
       </div>
 
-      {/* Tab bar — grouped */}
-      <div className="space-y-1">
+      {/* Tab bar, grouped */}
+      <nav aria-label="Settings sections" className="bg-white rounded-2xl border border-[#1F3A34]/10 p-5 mb-6 space-y-4">
         {groups.map(group => (
           <div key={group}>
-            <p className="text-[10px] font-bold text-slate-500 uppercase tracking-widest px-1 mb-1">{group}</p>
-            <div className="flex gap-1 flex-wrap">
+            <h3 className={`${SECTION_TITLE_CLASS} mb-2`}>{group}</h3>
+            <div className="flex gap-2 flex-wrap">
               {TABS.filter(t => t.group === group).map(t => (
                 <button
+                  type="button"
                   key={t.key}
+                  aria-pressed={tab === t.key}
                   onClick={() => setTab(t.key)}
-                  className={`px-3 py-1.5 text-sm font-medium rounded-lg transition ${
+                  className={`px-4 py-2 rounded-full text-sm font-medium border transition ${FOCUS} ${
                     tab === t.key
-                      ? "bg-[#7A1B0F] text-white shadow-sm"
-                      : "text-slate-600 hover:text-slate-900 hover:bg-slate-100"
+                      ? "bg-[#1F3A34] border-[#1F3A34] text-white"
+                      : "border-[#1F3A34]/20 bg-white text-[#1F3A34] hover:bg-[#F0E6D3]/60"
                   }`}
                 >
                   {t.label}
@@ -311,318 +325,316 @@ export default function PropertySettingsPage() {
             </div>
           </div>
         ))}
-      </div>
+      </nav>
 
-      {/* Tab content */}
-      <div className="bg-white rounded-2xl border border-slate-100 shadow-sm p-6">
-
-        {/* ── General ── */}
-        {tab === "general" && (
-          <div className="space-y-5">
-            <SectionHeader title="General Information" />
-            <div>
-              <Label>Property Name</Label>
-              <input value={settings.name} onChange={set("name")} placeholder="JluvStays" className={inputCls} />
-            </div>
-            <div>
-              <Label hint="Short line shown on the homepage hero">Tagline</Label>
-              <input value={settings.tagline} onChange={set("tagline")} placeholder="Find your perfect room in Chicago" className={inputCls} />
-            </div>
-            <div>
-              <Label>Description</Label>
-              <textarea value={settings.description} onChange={set("description")} rows={5}
-                placeholder="Tell guests about your property…" className={`${inputCls} resize-none`} />
-            </div>
+      {/* ── General ── */}
+      {tab === "general" && (
+        <Panel title="General Information">
+          <div>
+            <Label htmlFor="s-name">Property name</Label>
+            <input id="s-name" value={settings.name} onChange={set("name")} placeholder="JluvStays" className={INPUT_CLASS} />
           </div>
-        )}
-
-        {/* ── Contact ── */}
-        {tab === "contact" && (
-          <div className="space-y-5">
-            <SectionHeader title="Contact Details" />
-            <div className="grid grid-cols-1 sm:grid-cols-2 gap-5">
-              <div><Label>Phone Number</Label><input value={settings.phone} onChange={set("phone")} placeholder="+1 (312) 000-0000" className={inputCls} /></div>
-              <div><Label>Email Address</Label><input type="email" value={settings.email} onChange={set("email")} placeholder="info@jluvstays.com" className={inputCls} /></div>
-              <div><Label hint="Used for WhatsApp chat button">WhatsApp Number</Label><input value={settings.whatsapp} onChange={set("whatsapp")} placeholder="+1 (312) 000-0000" className={inputCls} /></div>
-            </div>
+          <div>
+            <Label htmlFor="s-tagline" hint="Short line shown on the homepage hero">Tagline</Label>
+            <input id="s-tagline" value={settings.tagline} onChange={set("tagline")} placeholder="Find your perfect room in Chicago" className={INPUT_CLASS} />
           </div>
-        )}
-
-        {/* ── Address ── */}
-        {tab === "address" && (
-          <div className="space-y-5">
-            <SectionHeader title="Property Address" />
-            <div className="grid grid-cols-1 sm:grid-cols-2 gap-5">
-              <div><Label>Street / Road</Label><input value={settings.street} onChange={set("street")} placeholder="e.g. 6142 S Rhodes Ave" className={inputCls} /></div>
-              <div><Label>Estate / Neighbourhood</Label><input value={settings.estate} onChange={set("estate")} placeholder="e.g. Woodlawn" className={inputCls} /></div>
-              <div><Label>City</Label><input value={settings.city} onChange={set("city")} placeholder="Chicago" className={inputCls} /></div>
-              <div><Label hint="Paste Google Maps share link">Google Maps Link</Label><input value={settings.mapsUrl} onChange={set("mapsUrl")} placeholder="https://maps.google.com/…" className={inputCls} /></div>
-            </div>
-            {settings.mapsUrl && (
-              <a href={settings.mapsUrl} target="_blank" rel="noopener noreferrer"
-                className="inline-flex items-center gap-1.5 text-sm text-[#7A1B0F] hover:underline">
-                View on Google Maps →
-              </a>
-            )}
+          <div>
+            <Label htmlFor="s-description">Description</Label>
+            <textarea id="s-description" value={settings.description} onChange={set("description")} rows={5}
+              placeholder="Tell guests about your property…" className={`${INPUT_CLASS} resize-y`} />
           </div>
-        )}
+        </Panel>
+      )}
 
-        {/* ── Business Hours ── */}
-        {tab === "hours" && (
-          <div className="space-y-5">
-            <SectionHeader title="Business Hours" description="Set operating hours for each day of the week." />
-            <div className="space-y-2">
-              {settings.businessHours.map((bh, i) => (
-                <div key={bh.day} className="flex items-center gap-4 py-3 border-b border-slate-50 last:border-0">
-                  <button
-                    onClick={() => setHour(i, "open", !bh.open)}
-                    className={`relative w-10 rounded-full transition flex-shrink-0 ${bh.open ? "bg-[#7A1B0F]" : "bg-slate-200"}`}
-                    style={{ height: 22 }}
-                  >
-                    <span className={`absolute top-0.5 w-4 h-4 rounded-full bg-white shadow transition-transform ${bh.open ? "translate-x-5" : "translate-x-0.5"}`} />
-                  </button>
-                  <span className={`w-24 text-sm font-medium flex-shrink-0 ${bh.open ? "text-slate-900" : "text-slate-400"}`}>{bh.day}</span>
-                  {bh.open ? (
-                    <div className="flex items-center gap-2">
-                      <input
-                        type="time"
-                        value={bh.from}
-                        onChange={e => setHour(i, "from", e.target.value)}
-                        className="border border-slate-200 rounded-lg px-2 py-1.5 text-sm text-slate-900 focus:outline-none focus:ring-2 focus:ring-[#7A1B0F]"
-                      />
-                      <span className="text-slate-500 text-sm">to</span>
-                      <input
-                        type="time"
-                        value={bh.to}
-                        onChange={e => setHour(i, "to", e.target.value)}
-                        className="border border-slate-200 rounded-lg px-2 py-1.5 text-sm text-slate-900 focus:outline-none focus:ring-2 focus:ring-[#7A1B0F]"
-                      />
-                    </div>
-                  ) : (
-                    <span className="text-sm text-slate-400">Closed</span>
-                  )}
-                </div>
-              ))}
-            </div>
+      {/* ── Contact ── */}
+      {tab === "contact" && (
+        <Panel title="Contact Details">
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-5">
+            <div><Label htmlFor="s-phone">Phone number</Label><input id="s-phone" value={settings.phone} onChange={set("phone")} placeholder="+1 (312) 000-0000" className={INPUT_CLASS} /></div>
+            <div><Label htmlFor="s-email">Email address</Label><input id="s-email" type="email" value={settings.email} onChange={set("email")} placeholder="info@jluvstays.com" className={INPUT_CLASS} /></div>
+            <div><Label htmlFor="s-whatsapp" hint="Used for the WhatsApp chat button">WhatsApp number</Label><input id="s-whatsapp" value={settings.whatsapp} onChange={set("whatsapp")} placeholder="+1 (312) 000-0000" className={INPUT_CLASS} /></div>
           </div>
-        )}
+        </Panel>
+      )}
 
-        {/* ── Social ── */}
-        {tab === "social" && (
-          <div className="space-y-5">
-            <SectionHeader title="Social Media Links" description="Leave blank if not applicable." />
-            {([
-              { field: "facebook" as const, label: "Facebook", placeholder: "https://facebook.com/yourpage" },
-              { field: "instagram" as const, label: "Instagram", placeholder: "https://instagram.com/yourprofile"},
-              { field: "twitter" as const, label: "X (Twitter)", placeholder: "https://x.com/yourhandle" },
-              { field: "tiktok" as const, label: "TikTok", placeholder: "https://tiktok.com/@yourprofile" },
-            ]).map(({ field, label, placeholder }) => (
-              <div key={field}>
-                <Label>{label}</Label>
-                <input value={settings[field]} onChange={set(field)} placeholder={placeholder} className={inputCls} />
+      {/* ── Address ── */}
+      {tab === "address" && (
+        <Panel title="Property Address">
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-5">
+            <div><Label htmlFor="s-street">Street / road</Label><input id="s-street" value={settings.street} onChange={set("street")} placeholder="e.g. 6142 S Rhodes Ave" className={INPUT_CLASS} /></div>
+            <div><Label htmlFor="s-estate">Estate / neighbourhood</Label><input id="s-estate" value={settings.estate} onChange={set("estate")} placeholder="e.g. Woodlawn" className={INPUT_CLASS} /></div>
+            <div><Label htmlFor="s-city">City</Label><input id="s-city" value={settings.city} onChange={set("city")} placeholder="Chicago" className={INPUT_CLASS} /></div>
+            <div><Label htmlFor="s-maps" hint="Paste the Google Maps share link">Google Maps link</Label><input id="s-maps" value={settings.mapsUrl} onChange={set("mapsUrl")} placeholder="https://maps.google.com/…" className={INPUT_CLASS} /></div>
+          </div>
+          {settings.mapsUrl && (
+            <a href={settings.mapsUrl} target="_blank" rel="noopener noreferrer"
+              className={`${PILL_BTN} h-9 px-4 border-[#B5532C]/30 text-[#B5532C] hover:bg-[#B5532C] hover:text-white`}>
+              View on Google Maps
+            </a>
+          )}
+        </Panel>
+      )}
+
+      {/* ── Business Hours ── */}
+      {tab === "hours" && (
+        <Panel title="Business Hours" description="Set operating hours for each day of the week.">
+          <div>
+            {settings.businessHours.map((bh, i) => (
+              <div key={bh.day} className="flex flex-wrap items-center gap-x-4 gap-y-2 py-3 border-b border-[#1F3A34]/10 last:border-0">
+                <button
+                  type="button"
+                  role="switch"
+                  aria-checked={bh.open}
+                  aria-label={`${bh.day} open`}
+                  onClick={() => setHour(i, "open", !bh.open)}
+                  className={`relative w-11 h-6 rounded-full transition flex-shrink-0 ${bh.open ? "bg-[#1F3A34]" : "bg-[#1F3A34]/20"} ${FOCUS}`}
+                >
+                  <span className={`absolute left-0 top-1 w-4 h-4 rounded-full bg-white shadow transition-transform motion-reduce:transition-none ${bh.open ? "translate-x-6" : "translate-x-1"}`} />
+                </button>
+                <span className={`w-24 text-sm font-medium flex-shrink-0 ${bh.open ? "text-[#1F3A34]" : "text-[#1F3A34]/60"}`}>{bh.day}</span>
+                {bh.open ? (
+                  <div className="flex items-center gap-2">
+                    <input
+                      type="time"
+                      aria-label={`${bh.day} opening time`}
+                      value={bh.from}
+                      onChange={e => setHour(i, "from", e.target.value)}
+                      className={TIME_CLASS}
+                    />
+                    <span className="text-[#1F3A34]/70 text-sm">to</span>
+                    <input
+                      type="time"
+                      aria-label={`${bh.day} closing time`}
+                      value={bh.to}
+                      onChange={e => setHour(i, "to", e.target.value)}
+                      className={TIME_CLASS}
+                    />
+                  </div>
+                ) : (
+                  <span className="text-sm text-[#1F3A34]/60">Closed</span>
+                )}
               </div>
             ))}
           </div>
-        )}
+        </Panel>
+      )}
 
-        {/* ── Branding ── */}
-        {tab === "branding" && (
-          <div className="space-y-6">
-            <SectionHeader title="Branding" />
-            <div>
-              <Label hint="Recommended: PNG or SVG, min 200×200 px">Property Logo</Label>
-              <div className="flex items-center gap-5">
-                <div className="w-20 h-20 rounded-2xl border-2 border-dashed border-slate-200 flex items-center justify-center overflow-hidden bg-slate-50 flex-shrink-0">
-                  {settings.logo
-                    ? <Image src={settings.logo} alt="Logo" width={80} height={80} className="object-contain" />
-                    : <span className="text-3xl">🏠</span>}
-                </div>
-                <div className="space-y-2">
-                  <button
-                    onClick={() => logoRef.current?.click()}
-                    disabled={uploading}
-                    className="flex items-center gap-2 px-4 py-2 border border-slate-200 text-sm text-slate-700 rounded-xl hover:bg-slate-50 transition disabled:opacity-60"
-                  >
-                    {uploading ? <Icons.Spinner /> : <Icons.Upload />}
-                    {uploading ? "Uploading…" : "Upload Logo"}
-                  </button>
-                  {settings.logo && (
-                    <button onClick={() => setSettings(p => ({ ...p, logo: "" }))} className="block text-xs text-red-500 hover:underline">
-                      Remove logo
-                    </button>
-                  )}
-                  <input ref={logoRef} type="file" accept="image/*" onChange={handleLogoUpload} className="hidden" />
-                </div>
-              </div>
+      {/* ── Social ── */}
+      {tab === "social" && (
+        <Panel title="Social Media Links" description="Leave blank if not applicable.">
+          {([
+            { field: "facebook" as const, label: "Facebook", placeholder: "https://facebook.com/yourpage" },
+            { field: "instagram" as const, label: "Instagram", placeholder: "https://instagram.com/yourprofile"},
+            { field: "twitter" as const, label: "X (Twitter)", placeholder: "https://x.com/yourhandle" },
+            { field: "tiktok" as const, label: "TikTok", placeholder: "https://tiktok.com/@yourprofile" },
+          ]).map(({ field, label, placeholder }) => (
+            <div key={field}>
+              <Label htmlFor={`s-${field}`}>{label}</Label>
+              <input id={`s-${field}`} value={settings[field]} onChange={set(field)} placeholder={placeholder} className={INPUT_CLASS} />
             </div>
-            <div>
-              <Label hint="Primary accent colour across the site">Primary Colour</Label>
-              <div className="flex items-center gap-3">
-                <input type="color" value={settings.primaryColor}
-                  onChange={e => setSettings(p => ({ ...p, primaryColor: e.target.value }))}
-                  className="w-12 h-10 rounded-xl border border-slate-200 cursor-pointer p-1" />
-                <input value={settings.primaryColor}
-                  onChange={e => setSettings(p => ({ ...p, primaryColor: e.target.value }))}
-                  className="border border-slate-200 rounded-xl px-3 py-2.5 text-sm w-36 text-slate-900 focus:outline-none focus:ring-2 focus:ring-[#7A1B0F] font-mono" />
-                <div className="w-10 h-10 rounded-xl border border-slate-200 flex-shrink-0" style={{ background: settings.primaryColor }} />
-              </div>
-            </div>
-          </div>
-        )}
+          ))}
+        </Panel>
+      )}
 
-        {/* ── Building Photos ── */}
-        {tab === "photos" && (
-          <div className="space-y-5">
-            <SectionHeader title="Building Photos" description="Photos shown on the About / homepage gallery." />
-            <div>
-              <button
-                onClick={() => photoRef.current?.click()}
-                disabled={uploading}
-                className="flex items-center gap-2 px-4 py-2 bg-[#7A1B0F] hover:opacity-90 text-white text-sm font-semibold rounded-xl transition disabled:opacity-60"
-              >
-                {uploading ? <Icons.Spinner /> : <Icons.Upload />}
-                {uploading ? "Uploading…" : "Upload Photos"}
-              </button>
-              <input ref={photoRef} type="file" accept="image/*" multiple onChange={handlePhotoUpload} className="hidden" />
-            </div>
-            {settings.buildingPhotos.length === 0 ? (
-              <div className="py-12 text-center border-2 border-dashed border-slate-200 rounded-2xl">
-                <p className="text-slate-500 text-sm">No photos yet. Click Upload Photos to add some.</p>
+      {/* ── Branding ── */}
+      {tab === "branding" && (
+        <Panel title="Branding">
+          <div>
+            <Label hint="Recommended: PNG or SVG, min 200×200 px">Property logo</Label>
+            <div className={`${ROW_CLASS} flex items-center gap-5`}>
+              <div className="w-20 h-20 rounded-2xl border-2 border-dashed border-[#1F3A34]/25 flex items-center justify-center overflow-hidden bg-white flex-shrink-0">
+                {settings.logo
+                  ? <Image src={settings.logo} alt="Logo" width={80} height={80} className="object-contain" />
+                  : <span className="text-3xl" aria-hidden="true">🏠</span>}
               </div>
-            ) : (
-              <div className="grid grid-cols-2 sm:grid-cols-3 gap-4">
-                {settings.buildingPhotos.map((photo, i) => (
-                  <div key={i} className="group relative rounded-xl overflow-hidden border border-slate-200">
-                    <div className="aspect-video relative bg-slate-100">
-                      <Image src={photo.src} alt={photo.label || `Photo ${i+1}`} fill className="object-cover" />
-                    </div>
-                    <div className="p-2">
-                      <input
-                        value={photo.label}
-                        onChange={e => updatePhoto(i, e.target.value)}
-                        placeholder="Add a caption…"
-                        className="w-full text-xs text-slate-900 border border-slate-200 rounded-lg px-2 py-1.5 placeholder:text-slate-400 focus:outline-none focus:ring-1 focus:ring-[#7A1B0F]"
-                      />
-                    </div>
-                    <button
-                      onClick={() => removePhoto(i)}
-                      className="absolute top-2 right-2 w-6 h-6 bg-red-600 text-white rounded-full flex items-center justify-center opacity-0 group-hover:opacity-100 transition shadow"
-                    >
-                      <Icons.Trash />
-                    </button>
-                  </div>
-                ))}
-              </div>
-            )}
-          </div>
-        )}
-
-        {/* ── Highlights ── */}
-        {tab === "highlights" && (
-          <div className="space-y-5">
-            <SectionHeader title="Property Highlights" description="Key features shown on the About page." />
-            <button onClick={addHighlight}
-              className="flex items-center gap-2 px-4 py-2 border border-[#7A1B0F]/30 text-[#7A1B0F] text-sm font-semibold rounded-xl hover:bg-[#7A1B0F]/5 transition">
-              <Icons.Plus /> Add Highlight
-            </button>
-            {settings.highlights.length === 0 ? (
-              <div className="py-10 text-center border-2 border-dashed border-slate-200 rounded-2xl">
-                <p className="text-slate-500 text-sm">No highlights yet. Add some features to showcase.</p>
-              </div>
-            ) : (
-              <div className="space-y-3">
-                {settings.highlights.map((h, i) => (
-                  <div key={i} className="flex items-start gap-3 p-4 border border-slate-200 rounded-xl">
-                    <input value={h.icon} onChange={e => updateHighlight(i, "icon", e.target.value)}
-                      placeholder="⭐" className="w-12 text-center border border-slate-200 rounded-lg px-2 py-2 text-lg text-slate-900 focus:outline-none focus:ring-2 focus:ring-[#7A1B0F] flex-shrink-0" />
-                    <div className="flex-1 space-y-2">
-                      <input value={h.title} onChange={e => updateHighlight(i, "title", e.target.value)}
-                        placeholder="Feature title" className={inputCls} />
-                      <input value={h.description} onChange={e => updateHighlight(i, "description", e.target.value)}
-                        placeholder="Short description" className={inputCls} />
-                    </div>
-                    <button onClick={() => removeHighlight(i)}
-                      className="p-2 text-slate-400 hover:text-red-500 hover:bg-red-50 rounded-lg transition flex-shrink-0">
-                      <Icons.Trash />
-                    </button>
-                  </div>
-                ))}
-              </div>
-            )}
-          </div>
-        )}
-
-        {/* ── Rules ── */}
-        {tab === "rules" && (
-          <div className="space-y-5">
-            <SectionHeader title="House Rules" description="Rules shown to guests before and after booking." />
-            <button onClick={addRule}
-              className="flex items-center gap-2 px-4 py-2 border border-[#7A1B0F]/30 text-[#7A1B0F] text-sm font-semibold rounded-xl hover:bg-[#7A1B0F]/5 transition">
-              <Icons.Plus /> Add Rule
-            </button>
-            {settings.rules.length === 0 ? (
-              <div className="py-10 text-center border-2 border-dashed border-slate-200 rounded-2xl">
-                <p className="text-slate-500 text-sm">No rules yet. Add some to help guests understand expectations.</p>
-              </div>
-            ) : (
               <div className="space-y-2">
-                {settings.rules.map((rule, i) => (
-                  <div key={i} className="flex items-center gap-2">
-                    <span className="text-slate-500 text-sm w-5 text-right flex-shrink-0">{i+1}.</span>
-                    <input value={rule} onChange={e => updateRule(i, e.target.value)}
-                      placeholder="e.g. No smoking on the premises"
-                      className={`${inputCls} flex-1`} />
-                    <button onClick={() => removeRule(i)}
-                      className="p-2 text-slate-400 hover:text-red-500 hover:bg-red-50 rounded-lg transition flex-shrink-0">
-                      <Icons.Trash />
-                    </button>
-                  </div>
-                ))}
+                <button
+                  type="button"
+                  onClick={() => logoRef.current?.click()}
+                  disabled={uploading}
+                  className={`${PILL_BTN} h-9 px-4 border-[#1F3A34]/25 text-[#1F3A34] hover:bg-[#1F3A34] hover:text-white`}
+                >
+                  {uploading ? <Icons.Spinner /> : <Icons.Upload />}
+                  {uploading ? "Uploading..." : "Upload logo"}
+                </button>
+                {settings.logo && (
+                  <button type="button" onClick={() => setSettings(p => ({ ...p, logo: "" }))}
+                    className={`block text-xs text-red-600 hover:underline rounded ${FOCUS}`}>
+                    Remove logo
+                  </button>
+                )}
+                <input ref={logoRef} type="file" accept="image/*" onChange={handleLogoUpload} className="hidden" />
               </div>
-            )}
+            </div>
           </div>
-        )}
+          <div>
+            <Label htmlFor="s-color-hex" hint="Primary accent colour across the site">Primary colour</Label>
+            <div className="flex items-center gap-3">
+              <input type="color" aria-label="Pick primary colour" value={settings.primaryColor}
+                onChange={e => setSettings(p => ({ ...p, primaryColor: e.target.value }))}
+                className="w-12 h-11 rounded-xl border border-[#1F3A34]/20 cursor-pointer p-1 bg-white" />
+              <input id="s-color-hex" value={settings.primaryColor}
+                onChange={e => setSettings(p => ({ ...p, primaryColor: e.target.value }))}
+                className={`${INPUT_CLASS} w-36 font-mono`} />
+              <div className="w-11 h-11 rounded-xl border border-[#1F3A34]/20 flex-shrink-0" style={{ background: settings.primaryColor }} aria-hidden="true" />
+            </div>
+          </div>
+        </Panel>
+      )}
 
-        {/* ── Nearby Places ── */}
-        {tab === "nearby" && (
-          <div className="space-y-5">
-            <SectionHeader title="Nearby Places" description="Points of interest displayed on the location section." />
-            <button onClick={addNearby}
-              className="flex items-center gap-2 px-4 py-2 border border-[#7A1B0F]/30 text-[#7A1B0F] text-sm font-semibold rounded-xl hover:bg-[#7A1B0F]/5 transition">
-              <Icons.Plus /> Add Place
+      {/* ── Building Photos ── */}
+      {tab === "photos" && (
+        <Panel title="Building Photos" description="Photos shown on the About / homepage gallery.">
+          <div>
+            <button
+              type="button"
+              onClick={() => photoRef.current?.click()}
+              disabled={uploading}
+              className={`${PILL_BTN} border-[#B5532C] bg-[#B5532C] text-white hover:opacity-90`}
+            >
+              {uploading ? <Icons.Spinner /> : <Icons.Upload />}
+              {uploading ? "Uploading..." : "Upload photos"}
             </button>
-            {settings.nearbyPlaces.length === 0 ? (
-              <div className="py-10 text-center border-2 border-dashed border-slate-200 rounded-2xl">
-                <p className="text-slate-500 text-sm">No nearby places yet. Add shops, schools, hospitals etc.</p>
-              </div>
-            ) : (
-              <div className="space-y-3">
-                {settings.nearbyPlaces.map((np, i) => (
-                  <div key={i} className="flex items-center gap-3 p-4 border border-slate-200 rounded-xl">
-                    <input value={np.icon} onChange={e => updateNearby(i, "icon", e.target.value)}
-                      placeholder="📍" className="w-12 text-center border border-slate-200 rounded-lg px-2 py-2 text-lg text-slate-900 focus:outline-none focus:ring-2 focus:ring-[#7A1B0F] flex-shrink-0" />
-                    <input value={np.label} onChange={e => updateNearby(i, "label", e.target.value)}
-                      placeholder="e.g. Supermarket" className={`${inputCls} flex-1`} />
-                    <input value={np.value} onChange={e => updateNearby(i, "value", e.target.value)}
-                      placeholder="e.g. 5 min walk" className={`${inputCls} flex-1`} />
-                    <button onClick={() => removeNearby(i)}
-                      className="p-2 text-slate-400 hover:text-red-500 hover:bg-red-50 rounded-lg transition flex-shrink-0">
-                      <Icons.Trash />
-                    </button>
-                  </div>
-                ))}
-              </div>
-            )}
+            <input ref={photoRef} type="file" accept="image/*" multiple onChange={handlePhotoUpload} className="hidden" />
           </div>
-        )}
-      </div>
+          {settings.buildingPhotos.length === 0 ? (
+            <div className={EMPTY_CLASS}>
+              <p className="font-serif text-xl text-[#1F3A34] mb-1">No photos yet</p>
+              <p className="text-[#1F3A34]/70 text-sm">Click Upload photos to add some.</p>
+            </div>
+          ) : (
+            <div className="grid grid-cols-2 sm:grid-cols-3 gap-4">
+              {settings.buildingPhotos.map((photo, i) => (
+                <div key={i} className="relative rounded-2xl overflow-hidden border border-[#1F3A34]/15 bg-white">
+                  <div className="aspect-video relative bg-[#F0E6D3]">
+                    <Image src={photo.src} alt={photo.label || `Photo ${i+1}`} fill className="object-cover" />
+                  </div>
+                  <div className="p-2.5">
+                    <input
+                      aria-label={`Caption for photo ${i+1}`}
+                      value={photo.label}
+                      onChange={e => updatePhoto(i, e.target.value)}
+                      placeholder="Add a caption…"
+                      className="w-full text-xs text-[#1F3A34] border border-[#1F3A34]/20 rounded-lg px-2.5 py-2 placeholder:text-[#1F3A34]/40 focus:outline-none focus:ring-2 focus:ring-[#B5532C]"
+                    />
+                  </div>
+                  <button
+                    type="button"
+                    onClick={() => removePhoto(i)}
+                    aria-label={`Remove photo ${i+1}`}
+                    className={`absolute top-2 right-2 w-8 h-8 bg-white/95 text-red-600 hover:bg-red-600 hover:text-white rounded-full flex items-center justify-center shadow transition ${FOCUS}`}
+                  >
+                    <Icons.Trash />
+                  </button>
+                </div>
+              ))}
+            </div>
+          )}
+        </Panel>
+      )}
+
+      {/* ── Highlights ── */}
+      {tab === "highlights" && (
+        <Panel title="Property Highlights" description="Key features shown on the About page.">
+          <button type="button" onClick={addHighlight}
+            className={`${PILL_BTN} border-[#B5532C]/30 bg-[#B5532C]/10 text-[#B5532C] hover:bg-[#B5532C]/20`}>
+            <Icons.Plus /> Add highlight
+          </button>
+          {settings.highlights.length === 0 ? (
+            <div className={EMPTY_CLASS}>
+              <p className="font-serif text-xl text-[#1F3A34] mb-1">No highlights yet</p>
+              <p className="text-[#1F3A34]/70 text-sm">Add some features to showcase.</p>
+            </div>
+          ) : (
+            <div className="space-y-3">
+              {settings.highlights.map((h, i) => (
+                <div key={i} className={`${ROW_CLASS} flex items-start gap-3`}>
+                  <input value={h.icon} aria-label={`Highlight ${i+1} icon`} onChange={e => updateHighlight(i, "icon", e.target.value)}
+                    placeholder="⭐" className="w-14 text-center border border-[#1F3A34]/20 rounded-xl px-2 py-2.5 text-lg bg-white text-[#1F3A34] focus:outline-none focus:ring-2 focus:ring-[#B5532C] flex-shrink-0" />
+                  <div className="flex-1 space-y-2">
+                    <input value={h.title} aria-label={`Highlight ${i+1} title`} onChange={e => updateHighlight(i, "title", e.target.value)}
+                      placeholder="Feature title" className={INPUT_CLASS} />
+                    <input value={h.description} aria-label={`Highlight ${i+1} description`} onChange={e => updateHighlight(i, "description", e.target.value)}
+                      placeholder="Short description" className={INPUT_CLASS} />
+                  </div>
+                  <button type="button" onClick={() => removeHighlight(i)} aria-label={`Remove highlight ${i+1}`} className={ICON_BTN}>
+                    <Icons.Trash />
+                  </button>
+                </div>
+              ))}
+            </div>
+          )}
+        </Panel>
+      )}
+
+      {/* ── Rules ── */}
+      {tab === "rules" && (
+        <Panel title="House Rules" description="Rules shown to guests before and after booking.">
+          <button type="button" onClick={addRule}
+            className={`${PILL_BTN} border-[#B5532C]/30 bg-[#B5532C]/10 text-[#B5532C] hover:bg-[#B5532C]/20`}>
+            <Icons.Plus /> Add rule
+          </button>
+          {settings.rules.length === 0 ? (
+            <div className={EMPTY_CLASS}>
+              <p className="font-serif text-xl text-[#1F3A34] mb-1">No rules yet</p>
+              <p className="text-[#1F3A34]/70 text-sm">Add some to help guests understand expectations.</p>
+            </div>
+          ) : (
+            <div className="space-y-2">
+              {settings.rules.map((rule, i) => (
+                <div key={i} className="flex items-center gap-2">
+                  <span className="text-[#1F3A34]/70 text-sm w-6 text-right flex-shrink-0">{i+1}.</span>
+                  <input value={rule} aria-label={`Rule ${i+1}`} onChange={e => updateRule(i, e.target.value)}
+                    placeholder="e.g. No smoking on the premises"
+                    className={`${INPUT_CLASS} flex-1`} />
+                  <button type="button" onClick={() => removeRule(i)} aria-label={`Remove rule ${i+1}`} className={ICON_BTN}>
+                    <Icons.Trash />
+                  </button>
+                </div>
+              ))}
+            </div>
+          )}
+        </Panel>
+      )}
+
+      {/* ── Nearby Places ── */}
+      {tab === "nearby" && (
+        <Panel title="Nearby Places" description="Points of interest displayed on the location section.">
+          <button type="button" onClick={addNearby}
+            className={`${PILL_BTN} border-[#B5532C]/30 bg-[#B5532C]/10 text-[#B5532C] hover:bg-[#B5532C]/20`}>
+            <Icons.Plus /> Add place
+          </button>
+          {settings.nearbyPlaces.length === 0 ? (
+            <div className={EMPTY_CLASS}>
+              <p className="font-serif text-xl text-[#1F3A34] mb-1">No nearby places yet</p>
+              <p className="text-[#1F3A34]/70 text-sm">Add shops, schools, hospitals and so on.</p>
+            </div>
+          ) : (
+            <div className="space-y-3">
+              {settings.nearbyPlaces.map((np, i) => (
+                <div key={i} className={`${ROW_CLASS} flex flex-wrap sm:flex-nowrap items-center gap-3`}>
+                  <input value={np.icon} aria-label={`Place ${i+1} icon`} onChange={e => updateNearby(i, "icon", e.target.value)}
+                    placeholder="📍" className="w-14 text-center border border-[#1F3A34]/20 rounded-xl px-2 py-2.5 text-lg bg-white text-[#1F3A34] focus:outline-none focus:ring-2 focus:ring-[#B5532C] flex-shrink-0" />
+                  <input value={np.label} aria-label={`Place ${i+1} name`} onChange={e => updateNearby(i, "label", e.target.value)}
+                    placeholder="e.g. Supermarket" className={`${INPUT_CLASS} flex-1 min-w-[140px]`} />
+                  <input value={np.value} aria-label={`Place ${i+1} distance`} onChange={e => updateNearby(i, "value", e.target.value)}
+                    placeholder="e.g. 5 min walk" className={`${INPUT_CLASS} flex-1 min-w-[140px]`} />
+                  <button type="button" onClick={() => removeNearby(i)} aria-label={`Remove place ${i+1}`} className={ICON_BTN}>
+                    <Icons.Trash />
+                  </button>
+                </div>
+              ))}
+            </div>
+          )}
+        </Panel>
+      )}
 
       {/* Sticky mobile save bar */}
-      <div className="lg:hidden fixed bottom-0 left-0 right-0 bg-white border-t border-slate-200 p-4 z-30">
-        <button onClick={handleSave} disabled={saving || uploading}
-          className="w-full flex items-center justify-center gap-2 py-3 bg-[#7A1B0F] hover:opacity-90 text-white text-sm font-semibold rounded-xl transition disabled:opacity-60">
+      <div className="lg:hidden fixed bottom-0 left-0 right-0 bg-white border-t border-[#1F3A34]/10 p-4 z-30">
+        <button type="button" onClick={handleSave} disabled={saving || uploading}
+          className={`${PILL_BTN} w-full border-[#B5532C] bg-[#B5532C] text-white hover:opacity-90`}>
           {saving ? <Icons.Spinner /> : <Icons.Save />}
-          {saving ? "Saving…" : "Save Changes"}
+          {saving ? "Saving..." : "Save Changes"}
         </button>
       </div>
     </div>

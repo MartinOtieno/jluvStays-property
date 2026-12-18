@@ -70,18 +70,40 @@ const COMMON_POSITIONS = [
   "Maintenance",
 ];
 
+
+// ─────────────────────────────────────────────────────────────────────────────
+// Style tokens (shared with the Units admin page)
+// ─────────────────────────────────────────────────────────────────────────────
+
+const INPUT_CLASS =
+  "w-full px-4 py-2.5 border border-[#1F3A34]/20 rounded-xl bg-white text-sm text-[#1F3A34] placeholder:text-[#1F3A34]/40 focus:outline-none focus:ring-2 focus:ring-[#B5532C] focus:border-transparent";
+
+const LABEL_CLASS = "block text-sm font-medium text-[#1F3A34] mb-1";
+
+const SECTION_TITLE_CLASS =
+  "text-xs font-semibold uppercase tracking-[0.2em] text-[#B5532C]";
+
+const TH_CLASS =
+  "px-5 py-4 text-xs font-semibold uppercase tracking-wider text-[#D4BF9B] border-r border-white/15 last:border-r-0";
+
+const TD_CLASS = "px-5 py-4 border-r border-[#1F3A34]/15 last:border-r-0";
+
+const FOCUS =
+  "focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#B5532C] focus-visible:ring-offset-2";
+
+const PILL_BTN = `inline-flex items-center justify-center h-8 px-3 rounded-full border text-xs font-medium transition disabled:opacity-50 disabled:cursor-not-allowed ${FOCUS}`;
+
 const POSITION_PALETTE = [
-  "bg-[#7A1B0F]/10 text-[#7A1B0F]",
-  "bg-blue-50 text-blue-700",
-  "bg-violet-50 text-violet-700",
-  "bg-amber-50 text-amber-700",
-  "bg-emerald-50 text-emerald-700",
-  "bg-slate-100 text-slate-700",
+  "bg-[#1F3A34]/10 text-[#1F3A34]",
+  "bg-[#B5532C]/10 text-[#B5532C]",
+  "bg-[#D4BF9B]/30 text-[#6B4E16]",
+  "bg-[#F0E6D3] text-[#1F3A34]",
+  "bg-[#1F3A34]/5 text-[#1F3A34]/80",
 ];
 
 function positionColor(position: string): string {
   if (!position) {
-    return "bg-slate-100 text-slate-600";
+    return "bg-[#1F3A34]/5 text-[#1F3A34]/70";
   }
 
   const sum = position
@@ -285,12 +307,12 @@ function Avatar({
           .toUpperCase();
 
   const colors = [
-    "bg-[#7A1B0F]",
-    "bg-[#64160C]",
-    "bg-[#8F2A1C]",
-    "bg-[#5F150B]",
-    "bg-[#A33A2A]",
-    "bg-[#6E1A10]",
+    "bg-[#1F3A34]",
+    "bg-[#B5532C]",
+    "bg-[#6B4E16]",
+    "bg-[#2F5248]",
+    "bg-[#8F4020]",
+    "bg-[#4A3B1E]",
   ];
 
   const color =
@@ -494,212 +516,211 @@ function StaffModal({
 
   const Label = ({
     children,
+    htmlFor,
+    required,
   }: {
     children: React.ReactNode;
+    htmlFor: string;
+    required?: boolean;
   }) => (
-    <label className="block text-xs font-semibold text-black mb-1.5">
+    <label htmlFor={htmlFor} className={LABEL_CLASS}>
       {children}
+      {required && <span className="text-red-600"> *</span>}
     </label>
   );
 
-  const inputCls =
-    "w-full border border-slate-200 rounded-xl px-3 py-2.5 text-sm text-black bg-white focus:outline-none focus:ring-2 focus:ring-[#7A1B0F] focus:border-transparent";
-
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/50 backdrop-blur-sm p-4">
-      <div className="bg-white rounded-2xl shadow-2xl w-full max-w-lg max-h-[90vh] flex flex-col">
-        <div className="flex items-center justify-between px-6 py-4 border-b border-slate-100">
+    <div
+      role="dialog"
+      aria-modal="true"
+      aria-labelledby="staff-modal-title"
+      className="fixed inset-0 z-50 flex items-center justify-center bg-[#1F3A34]/40 backdrop-blur-sm p-4"
+    >
+      <div className="bg-white rounded-2xl shadow-2xl w-full max-w-lg max-h-[90vh] flex flex-col overflow-hidden border border-[#1F3A34]/10">
+        <div className="flex items-start justify-between gap-4 bg-[#FAF5EC] border-b border-[#1F3A34]/10 px-6 py-5">
           <div>
-            <h2 className="font-bold text-black">
-              {isEdit
-                ? "Edit Staff Member"
-                : "Add Staff Member"}
+            <h2
+              id="staff-modal-title"
+              className="font-serif font-normal text-2xl text-[#1F3A34]"
+            >
+              {isEdit ? "Edit Staff Member" : "Add a Staff Member"}
             </h2>
 
-            <p className="text-xs text-slate-500 mt-0.5">
+            <p className="text-[#1F3A34]/70 text-sm mt-1">
               {isEdit
-                ? "Update staff information"
-                : "Add a new member to your team"}
+                ? "Update the staff member's details."
+                : "Add a new member to your team."}
             </p>
           </div>
 
           <button
+            type="button"
             onClick={onClose}
-            className="text-slate-500 hover:text-black p-1 rounded-lg hover:bg-slate-100"
+            aria-label="Close"
+            className={`w-9 h-9 rounded-full hover:bg-[#1F3A34]/10 flex items-center justify-center transition text-[#1F3A34] ${FOCUS}`}
           >
             <Icons.Close />
           </button>
         </div>
 
-        <div className="px-6 py-5 space-y-4 overflow-y-auto">
+        <div className="px-6 py-6 space-y-8 overflow-y-auto">
           {error && (
-            <p className="text-sm text-red-600 bg-red-50 border border-red-200 px-3 py-2 rounded-xl">
+            <p
+              role="alert"
+              className="text-sm text-red-700 bg-red-50 border border-red-200 px-4 py-3 rounded-xl"
+            >
               {error}
             </p>
           )}
 
-          <div>
-            <Label>Assign to User</Label>
+          <section>
+            <h3 className={`${SECTION_TITLE_CLASS} mb-4`}>Account</h3>
+
+            <Label htmlFor="staff-user" required>
+              Assign to user
+            </Label>
 
             <div className="relative">
               <select
+                id="staff-user"
                 ref={firstRef}
                 value={form.userId}
-                onChange={handleChange(
-                  "userId"
-                )}
+                onChange={handleChange("userId")}
                 disabled={isEdit}
-                className={`${inputCls} appearance-none pr-8 disabled:bg-slate-50`}
+                className={`${INPUT_CLASS} appearance-none pr-10 disabled:bg-[#F0E6D3]/50`}
               >
-                <option value="">
-                  Select a user…
-                </option>
+                <option value="">Select a user…</option>
 
                 {users.map((user) => (
-                  <option
-                    key={user._id}
-                    value={user._id}
-                  >
-                    {user.name} —{" "}
-                    {user.email}
+                  <option key={user._id} value={user._id}>
+                    {user.name} — {user.email}
                   </option>
                 ))}
               </select>
 
-              <span className="absolute right-3 top-1/2 -translate-y-1/2 text-slate-500 pointer-events-none">
+              <span className="absolute right-4 top-1/2 -translate-y-1/2 text-[#1F3A34]/60 pointer-events-none">
                 <Icons.ChevronDown />
               </span>
             </div>
 
             {isEdit && (
-              <p className="text-xs text-slate-500 mt-1">
-                User cannot be changed when
-                editing.
+              <p className="text-xs text-[#1F3A34]/70 mt-1">
+                User cannot be changed when editing.
               </p>
             )}
-          </div>
+          </section>
 
-          <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
-            <div>
-              <Label>
-                Employee Number
-              </Label>
+          <section>
+            <h3 className={`${SECTION_TITLE_CLASS} mb-4`}>Job details</h3>
 
-              <input
-                value={form.employeeNumber}
-                onChange={handleChange(
-                  "employeeNumber"
-                )}
-                placeholder="EMP-001"
-                className={inputCls}
-              />
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-5">
+              <div>
+                <Label htmlFor="staff-number" required>
+                  Employee number
+                </Label>
+                <input
+                  id="staff-number"
+                  value={form.employeeNumber}
+                  onChange={handleChange("employeeNumber")}
+                  placeholder="EMP-001"
+                  className={INPUT_CLASS}
+                />
+              </div>
+
+              <div>
+                <Label htmlFor="staff-position" required>
+                  Position / job title
+                </Label>
+                <input
+                  id="staff-position"
+                  value={form.position}
+                  onChange={handleChange("position")}
+                  placeholder="e.g. Property Manager"
+                  list="position-suggestions"
+                  className={INPUT_CLASS}
+                />
+
+                <datalist id="position-suggestions">
+                  {COMMON_POSITIONS.map((position) => (
+                    <option key={position} value={position} />
+                  ))}
+                </datalist>
+              </div>
+
+              <div>
+                <Label htmlFor="staff-department">Department</Label>
+                <input
+                  id="staff-department"
+                  value={form.department}
+                  onChange={handleChange("department")}
+                  placeholder="e.g. Operations"
+                  className={INPUT_CLASS}
+                />
+              </div>
+
+              <div>
+                <Label htmlFor="staff-hire">Hire date</Label>
+                <input
+                  id="staff-hire"
+                  type="date"
+                  value={form.hireDate}
+                  onChange={handleChange("hireDate")}
+                  className={INPUT_CLASS}
+                />
+              </div>
+
+              <div>
+                <Label htmlFor="staff-salary">Monthly salary (Ksh)</Label>
+                <input
+                  id="staff-salary"
+                  type="number"
+                  value={form.salary}
+                  onChange={handleChange("salary")}
+                  placeholder="e.g. 45000"
+                  className={INPUT_CLASS}
+                />
+              </div>
+
+              <div>
+                <Label htmlFor="staff-order">Display order</Label>
+                <input
+                  id="staff-order"
+                  type="number"
+                  value={form.order}
+                  onChange={handleChange("order")}
+                  placeholder="0"
+                  className={INPUT_CLASS}
+                />
+              </div>
             </div>
-
-            <div>
-              <Label>
-                Position / Job Title
-              </Label>
-
-              <input
-                value={form.position}
-                onChange={handleChange(
-                  "position"
-                )}
-                placeholder="e.g. Property Manager"
-                list="position-suggestions"
-                className={inputCls}
-              />
-
-              <datalist id="position-suggestions">
-                {COMMON_POSITIONS.map(
-                  (position) => (
-                    <option
-                      key={position}
-                      value={position}
-                    />
-                  )
-                )}
-              </datalist>
-            </div>
-
-            <div>
-              <Label>Department</Label>
-
-              <input
-                value={form.department}
-                onChange={handleChange(
-                  "department"
-                )}
-                placeholder="e.g. Operations"
-                className={inputCls}
-              />
-            </div>
-
-            <div>
-              <Label>Hire Date</Label>
-
-              <input
-                type="date"
-                value={form.hireDate}
-                onChange={handleChange(
-                  "hireDate"
-                )}
-                className={inputCls}
-              />
-            </div>
-
-            <div>
-              <Label>
-                Monthly Salary (Ksh)
-              </Label>
-
-              <input
-                type="number"
-                value={form.salary}
-                onChange={handleChange(
-                  "salary"
-                )}
-                placeholder="e.g. 45000"
-                className={inputCls}
-              />
-            </div>
-
-            <div>
-              <Label>
-                Display Order
-              </Label>
-
-              <input
-                type="number"
-                value={form.order}
-                onChange={handleChange(
-                  "order"
-                )}
-                placeholder="0"
-                className={inputCls}
-              />
-            </div>
-          </div>
+          </section>
         </div>
 
-        <div className="flex items-center justify-end gap-2.5 px-6 py-4 border-t border-slate-100">
+        <div className="flex items-center justify-end gap-3 px-6 py-4 border-t border-[#1F3A34]/10 bg-white">
           <button
+            type="button"
             onClick={onClose}
-            className="px-4 py-2 text-sm text-black border border-slate-200 rounded-xl hover:bg-slate-50 transition"
+            className={`px-6 py-2.5 border border-[#1F3A34]/20 text-[#1F3A34] hover:bg-[#F0E6D3]/60 text-sm font-medium rounded-full transition ${FOCUS}`}
           >
             Cancel
           </button>
 
           <button
+            type="button"
             onClick={handleSubmit}
             disabled={saving}
-            className="px-4 py-2 text-sm font-semibold bg-[#7A1B0F] text-white rounded-xl hover:bg-[#64160C] transition disabled:opacity-60"
+            className={`px-6 py-2.5 bg-[#B5532C] hover:opacity-90 disabled:opacity-50 text-white text-sm font-medium rounded-full transition flex items-center gap-2 ${FOCUS}`}
           >
-            {saving
-              ? "Saving…"
-              : isEdit
-              ? "Save Changes"
-              : "Add Staff Member"}
+            {saving ? (
+              <>
+                <span className="w-4 h-4 border-2 border-white border-t-transparent rounded-full animate-spin" />
+                Saving...
+              </>
+            ) : isEdit ? (
+              "Save Changes"
+            ) : (
+              "Add Staff Member"
+            )}
           </button>
         </div>
       </div>
@@ -800,105 +821,114 @@ function ResetPasswordModal({
     }
   }
 
-  const inputCls =
-    "w-full border border-slate-200 rounded-xl px-3 py-2.5 text-sm text-black focus:outline-none focus:ring-2 focus:ring-[#7A1B0F] focus:border-transparent";
-
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/50 backdrop-blur-sm p-4">
-      <div className="bg-white rounded-2xl shadow-2xl w-full max-w-sm">
-        <div className="flex items-center justify-between px-6 py-4 border-b border-slate-100">
-          <h2 className="font-bold text-black">
-            Reset Password
-          </h2>
+    <div
+      role="dialog"
+      aria-modal="true"
+      aria-labelledby="reset-title"
+      className="fixed inset-0 z-50 flex items-center justify-center bg-[#1F3A34]/40 backdrop-blur-sm p-4"
+    >
+      <div className="bg-white rounded-2xl shadow-2xl w-full max-w-sm overflow-hidden border border-[#1F3A34]/10">
+        <div className="flex items-start justify-between gap-4 bg-[#FAF5EC] border-b border-[#1F3A34]/10 px-6 py-5">
+          <div>
+            <h2
+              id="reset-title"
+              className="font-serif font-normal text-2xl text-[#1F3A34]"
+            >
+              Reset Password
+            </h2>
+            <p className="text-[#1F3A34]/70 text-sm mt-1">
+              Set a new password for this account.
+            </p>
+          </div>
 
           <button
+            type="button"
             onClick={onClose}
-            className="text-black"
+            aria-label="Close"
+            className={`w-9 h-9 rounded-full hover:bg-[#1F3A34]/10 flex items-center justify-center transition text-[#1F3A34] ${FOCUS}`}
           >
             <Icons.Close />
           </button>
         </div>
 
-        <div className="px-6 py-5 space-y-4">
-          <div className="flex items-center gap-3 p-3 bg-slate-50 rounded-xl">
+        <div className="px-6 py-6 space-y-5">
+          <div className="flex items-center gap-3 p-3 bg-[#FAF5EC] border border-[#1F3A34]/10 rounded-2xl">
             <Avatar
               name={member.user.name}
-              photo={
-                member.user.photo
-              }
-              size={36}
+              photo={member.user.photo}
+              size={40}
             />
 
             <div className="min-w-0">
-              <p className="text-sm font-semibold text-black truncate">
+              <p className="text-sm font-medium text-[#1F3A34] truncate">
                 {member.user.name}
               </p>
 
-              <p className="text-xs text-slate-500 truncate">
+              <p className="text-xs text-[#1F3A34]/70 truncate">
                 {member.user.email}
               </p>
             </div>
           </div>
 
           {error && (
-            <p className="text-sm text-red-600 bg-red-50 border border-red-200 px-3 py-2 rounded-xl">
+            <p
+              role="alert"
+              className="text-sm text-red-700 bg-red-50 border border-red-200 px-4 py-3 rounded-xl"
+            >
               {error}
             </p>
           )}
 
           <div>
-            <label className="block text-xs font-semibold text-black mb-1.5">
-              New Password
+            <label htmlFor="reset-password" className={LABEL_CLASS}>
+              New password
             </label>
 
             <input
+              id="reset-password"
               type="password"
+              autoComplete="new-password"
               value={password}
-              onChange={(event) =>
-                setPassword(
-                  event.target.value
-                )
-              }
+              onChange={(event) => setPassword(event.target.value)}
               placeholder="Min. 6 characters"
-              className={inputCls}
+              className={INPUT_CLASS}
             />
           </div>
 
           <div>
-            <label className="block text-xs font-semibold text-black mb-1.5">
-              Confirm Password
+            <label htmlFor="reset-confirm" className={LABEL_CLASS}>
+              Confirm password
             </label>
 
             <input
+              id="reset-confirm"
               type="password"
+              autoComplete="new-password"
               value={confirm}
-              onChange={(event) =>
-                setConfirm(
-                  event.target.value
-                )
-              }
+              onChange={(event) => setConfirm(event.target.value)}
               placeholder="Re-enter password"
-              className={inputCls}
+              className={INPUT_CLASS}
             />
           </div>
         </div>
 
-        <div className="flex gap-2.5 px-6 py-4 border-t border-slate-100">
+        <div className="flex gap-3 px-6 py-4 border-t border-[#1F3A34]/10">
           <button
+            type="button"
             onClick={onClose}
-            className="flex-1 px-4 py-2 text-sm border border-slate-200 rounded-xl hover:bg-slate-50 transition"
+            className={`flex-1 px-4 py-2.5 border border-[#1F3A34]/20 text-[#1F3A34] hover:bg-[#F0E6D3]/60 text-sm font-medium rounded-full transition ${FOCUS}`}
           >
             Cancel
           </button>
 
           <button
+            type="button"
             onClick={handleReset}
             disabled={saving}
-            className="flex-1 px-4 py-2 text-sm font-semibold bg-[#7A1B0F] text-white rounded-xl hover:bg-[#64160C] transition disabled:opacity-60"
+            className={`flex-1 px-4 py-2.5 bg-[#B5532C] hover:opacity-90 disabled:opacity-50 text-white text-sm font-medium rounded-full transition ${FOCUS}`}
           >
-            {saving
-              ? "Resetting…"
-              : "Reset Password"}
+            {saving ? "Resetting..." : "Reset Password"}
           </button>
         </div>
       </div>
@@ -928,40 +958,47 @@ function DeleteConfirm({
   }
 
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/50 backdrop-blur-sm p-4">
-      <div className="bg-white rounded-2xl shadow-2xl w-full max-w-sm p-6 text-center">
-        <div className="w-12 h-12 bg-red-100 rounded-full flex items-center justify-center mx-auto mb-4 text-red-500">
+    <div
+      role="dialog"
+      aria-modal="true"
+      aria-labelledby="remove-title"
+      className="fixed inset-0 z-50 flex items-center justify-center bg-[#1F3A34]/40 backdrop-blur-sm p-4"
+    >
+      <div className="bg-white rounded-2xl shadow-2xl w-full max-w-sm p-6 text-center border border-[#1F3A34]/10">
+        <div className="w-12 h-12 bg-red-50 rounded-full flex items-center justify-center mx-auto mb-4 text-red-600">
           <Icons.Trash />
         </div>
 
-        <h3 className="font-bold text-black mb-1">
+        <h3
+          id="remove-title"
+          className="font-serif text-xl text-[#1F3A34] mb-1"
+        >
           Remove staff member?
         </h3>
 
-        <p className="text-slate-600 text-sm mb-6">
-          <span className="font-semibold text-black">
+        <p className="text-[#1F3A34]/70 text-sm mb-6">
+          <span className="font-semibold text-[#1F3A34]">
             {member.user.name}
           </span>{" "}
-          will be removed from staff. Their
-          user account will not be deleted.
+          will be removed from staff. Their user account will not be deleted.
         </p>
 
         <div className="flex gap-3">
           <button
+            type="button"
             onClick={onClose}
-            className="flex-1 px-4 py-2 text-sm border border-slate-200 rounded-xl hover:bg-slate-50 transition"
+            className={`flex-1 px-4 py-2.5 text-sm font-medium border border-[#1F3A34]/20 rounded-full text-[#1F3A34] hover:bg-[#F0E6D3]/60 transition ${FOCUS}`}
           >
             Cancel
           </button>
 
           <button
+            type="button"
             disabled={deleting}
             onClick={handleDelete}
-            className="flex-1 px-4 py-2 text-sm font-semibold bg-red-600 text-white rounded-xl hover:bg-red-700 transition disabled:opacity-60"
+            className={`flex-1 px-4 py-2.5 text-sm font-medium bg-red-600 text-white rounded-full hover:bg-red-700 transition disabled:opacity-50 ${FOCUS}`}
           >
-            {deleting
-              ? "Removing…"
-              : "Remove"}
+            {deleting ? "Removing..." : "Remove"}
           </button>
         </div>
       </div>
@@ -1266,211 +1303,201 @@ export default function StaffPage() {
     );
   }
 
-  const selectCls =
-    "appearance-none pl-3 pr-9 py-2.5 text-sm text-black border border-slate-200 rounded-xl focus:outline-none focus:ring-2 focus:ring-[#7A1B0F] focus:border-transparent bg-white";
+  const hasFilters =
+    search !== "" || posFilter !== "all" || statusFilter !== "all";
+
+  const openAdd = () => {
+    setSelectedMember(null);
+    setModalMode("add");
+  };
 
   return (
-    <div className="space-y-6 pb-8">
-
-      {/* ───────────────── Toast ───────────────── */}
-
+    <div>
+      {/* TOAST */}
       {toast && (
-        <div className="fixed bottom-6 right-6 z-[60] bg-slate-900 text-white text-sm px-4 py-3 rounded-xl shadow-xl">
+        <div
+          role="status"
+          className="fixed bottom-6 right-6 z-[60] bg-[#1F3A34] text-white text-sm px-5 py-3 rounded-xl shadow-xl"
+        >
           {toast}
         </div>
       )}
 
-      {/* ───────────────── Header ───────────────── */}
-
-      <div className="flex flex-col lg:flex-row lg:items-center lg:justify-between gap-4">
+      {/* PAGE HEADER */}
+      <div className="flex flex-wrap items-center justify-between gap-4 mb-8">
         <div>
-          <div className="flex items-center gap-2 mb-1">
-            <div className="w-8 h-8 rounded-lg bg-[#7A1B0F]/10 text-[#7A1B0F] flex items-center justify-center">
-              <Icons.Staff />
-            </div>
+          <h1 className="font-serif font-normal text-3xl text-[#1F3A34]">
+            Staff
+          </h1>
 
-            <h1 className="text-2xl font-bold text-black">
-              Staff
-            </h1>
-          </div>
-
-          <p className="text-slate-500 text-sm">
-            Manage your team members, roles and
-            account access.
+          <p className="text-[#1F3A34]/70 text-sm mt-1">
+            Manage your team members, roles and account access.
           </p>
         </div>
 
         <button
-          onClick={() => {
-            setSelectedMember(null);
-            setModalMode("add");
-          }}
-          className="flex items-center justify-center gap-2 px-4 py-2.5 bg-[#7A1B0F] hover:bg-[#64160C] text-white text-sm font-semibold rounded-xl transition shadow-sm shadow-[#7A1B0F]/20"
+          type="button"
+          onClick={openAdd}
+          className={`px-5 py-2.5 bg-[#B5532C] hover:opacity-90 text-white text-sm font-medium rounded-full transition shadow-sm ${FOCUS}`}
         >
-          <Icons.Plus />
-          Add Staff Member
+          + Add Staff Member
         </button>
       </div>
 
-      {/* ───────────────── Stats ───────────────── */}
-
-      <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
-
-        <div className="bg-white rounded-2xl border border-slate-100 shadow-sm px-5 py-4">
-          <div className="flex items-center justify-between">
-            <div>
-              <p className="text-2xl font-bold text-black tabular-nums">
-                {stats.total}
-              </p>
-
-              <p className="text-slate-500 text-xs mt-1">
-                Total Staff
-              </p>
-            </div>
-
-            <div className="w-10 h-10 rounded-xl bg-slate-100 flex items-center justify-center text-slate-600">
-              <Icons.Staff />
-            </div>
-          </div>
+      {/* SUMMARY CARDS */}
+      <div className="grid grid-cols-3 gap-2 sm:gap-4 mb-8">
+        <div className="bg-white border border-[#1F3A34]/10 rounded-2xl p-3 sm:p-5 min-w-0">
+          <p className="text-[11px] sm:text-xs text-[#1F3A34]/70 uppercase tracking-wide sm:tracking-wider truncate">
+            Total Staff
+          </p>
+          <p className="text-2xl font-semibold text-[#1F3A34] mt-2 tabular-nums">
+            {stats.total}
+          </p>
         </div>
 
-        <div className="bg-white rounded-2xl border border-slate-100 shadow-sm px-5 py-4">
-          <div className="flex items-center justify-between">
-            <div>
-              <p className="text-2xl font-bold text-emerald-600 tabular-nums">
-                {stats.active}
-              </p>
-
-              <p className="text-slate-500 text-xs mt-1">
-                Active Staff
-              </p>
-            </div>
-
-            <div className="w-10 h-10 rounded-xl bg-emerald-50 flex items-center justify-center text-emerald-600">
-              <Icons.Check />
-            </div>
-          </div>
+        <div className="bg-white border border-[#1F3A34]/10 rounded-2xl p-3 sm:p-5 min-w-0">
+          <p className="text-[11px] sm:text-xs text-[#1F3A34]/70 uppercase tracking-wide sm:tracking-wider truncate">
+            Active
+          </p>
+          <p className="text-2xl font-semibold text-[#1F3A34] mt-2 tabular-nums">
+            {stats.active}
+          </p>
         </div>
 
-        <div className="bg-white rounded-2xl border border-slate-100 shadow-sm px-5 py-4">
-          <div className="flex items-center justify-between">
-            <div>
-              <p className="text-2xl font-bold text-red-500 tabular-nums">
-                {stats.inactive}
-              </p>
-
-              <p className="text-slate-500 text-xs mt-1">
-                Inactive Staff
-              </p>
-            </div>
-
-            <div className="w-10 h-10 rounded-xl bg-red-50 flex items-center justify-center text-red-500">
-              <Icons.Ban />
-            </div>
-          </div>
+        <div className="bg-white border border-[#1F3A34]/10 rounded-2xl p-3 sm:p-5 min-w-0">
+          <p className="text-[11px] sm:text-xs text-[#1F3A34]/70 uppercase tracking-wide sm:tracking-wider truncate">
+            Inactive
+          </p>
+          <p className="text-2xl font-semibold text-[#6B4E16] mt-2 tabular-nums">
+            {stats.inactive}
+          </p>
         </div>
-
       </div>
 
-      {/* ───────────────── Filters ───────────────── */}
-
-      <div className="bg-white rounded-2xl border border-slate-100 shadow-sm p-4">
-
-        <div className="flex flex-col lg:flex-row gap-3">
-
+      {/* FILTERS */}
+      <div className="bg-white rounded-2xl border border-[#1F3A34]/10 p-5 mb-6">
+        <div className="flex flex-col lg:flex-row lg:items-center gap-3">
           <div className="relative flex-1">
-            <span className="absolute left-3 top-1/2 -translate-y-1/2 text-slate-400">
+            <span
+              className="absolute left-4 top-1/2 -translate-y-1/2 text-[#1F3A34]/50"
+              aria-hidden="true"
+            >
               <Icons.Search />
             </span>
 
             <input
+              aria-label="Search staff"
               value={search}
-              onChange={(event) =>
-                setSearch(
-                  event.target.value
-                )
-              }
-              placeholder="Search staff by name, email, employee number, position or department..."
-              className="w-full pl-9 pr-3 py-2.5 text-sm border border-slate-200 rounded-xl text-black focus:outline-none focus:ring-2 focus:ring-[#7A1B0F] focus:border-transparent"
+              onChange={(event) => setSearch(event.target.value)}
+              placeholder="Search by name, email, employee number, position or department..."
+              className={`${INPUT_CLASS} pl-10`}
             />
           </div>
 
           <div className="flex gap-2 flex-wrap">
-
             <div className="relative">
               <select
+                aria-label="Filter by position"
                 value={posFilter}
-                onChange={(event) =>
-                  setPosFilter(
-                    event.target.value
-                  )
-                }
-                className={selectCls}
+                onChange={(event) => setPosFilter(event.target.value)}
+                className={`${INPUT_CLASS} appearance-none pr-10 w-auto`}
               >
-                <option value="all">
-                  All positions
-                </option>
+                <option value="all">All positions</option>
 
-                {positionOptions.map(
-                  (position) => (
-                    <option
-                      key={position}
-                      value={position}
-                    >
-                      {position}
-                    </option>
-                  )
-                )}
+                {positionOptions.map((position) => (
+                  <option key={position} value={position}>
+                    {position}
+                  </option>
+                ))}
               </select>
 
-              <span className="absolute right-3 top-1/2 -translate-y-1/2 text-slate-500 pointer-events-none">
+              <span className="absolute right-4 top-1/2 -translate-y-1/2 text-[#1F3A34]/60 pointer-events-none">
                 <Icons.ChevronDown />
               </span>
             </div>
 
             <div className="relative">
               <select
+                aria-label="Filter by status"
                 value={statusFilter}
-                onChange={(event) =>
-                  setStatusFilter(
-                    event.target.value
-                  )
-                }
-                className={selectCls}
+                onChange={(event) => setStatusFilter(event.target.value)}
+                className={`${INPUT_CLASS} appearance-none pr-10 w-auto`}
               >
-                <option value="all">
-                  All statuses
-                </option>
-
-                <option value="active">
-                  Active
-                </option>
-
-                <option value="inactive">
-                  Inactive
-                </option>
+                <option value="all">All statuses</option>
+                <option value="active">Active</option>
+                <option value="inactive">Inactive</option>
               </select>
 
-              <span className="absolute right-3 top-1/2 -translate-y-1/2 text-slate-500 pointer-events-none">
+              <span className="absolute right-4 top-1/2 -translate-y-1/2 text-[#1F3A34]/60 pointer-events-none">
                 <Icons.ChevronDown />
               </span>
             </div>
-
           </div>
         </div>
       </div>
 
-      {/* ───────────────── Staff Table ───────────────── */}
+      {/* STAFF TABLE */}
+      <div className="flex flex-wrap items-center justify-between gap-3 mb-4">
+        <h2 className="font-serif text-xl text-[#1F3A34]">All Staff</h2>
 
-      <div className="bg-white rounded-2xl border border-slate-100 shadow-sm overflow-hidden">
+        {hasFilters && (
+          <button
+            type="button"
+            onClick={() => {
+              setSearch("");
+              setPosFilter("all");
+              setStatusFilter("all");
+            }}
+            className={`text-xs font-medium text-[#B5532C] hover:underline rounded ${FOCUS}`}
+          >
+            Clear filters
+          </button>
+        )}
+      </div>
 
-        {/* Loading */}
+      {loading ? (
+        <div className="space-y-3">
+          {[1, 2, 3, 4].map((item) => (
+            <div
+              key={item}
+              className="bg-white border border-[#1F3A34]/10 rounded-2xl p-4 animate-pulse flex gap-4"
+            >
+              <div className="w-12 h-12 bg-[#1F3A34]/10 rounded-full" />
+              <div className="flex-1 space-y-2">
+                <div className="h-4 bg-[#1F3A34]/10 rounded w-1/3" />
+                <div className="h-4 bg-[#1F3A34]/10 rounded w-1/4" />
+              </div>
+            </div>
+          ))}
+        </div>
+      ) : filtered.length === 0 ? (
+        <div className="text-center py-20 bg-white rounded-2xl border border-[#1F3A34]/10 px-6">
+          <h2 className="font-serif text-2xl text-[#1F3A34] mb-2">
+            No staff found
+          </h2>
 
-        {loading ? (
+          <p className="text-[#1F3A34]/70 text-sm">
+            {staff.length === 0
+              ? "Add your first team member to get started."
+              : "Try adjusting your search or filters."}
+          </p>
+
+          {staff.length === 0 && (
+            <button
+              type="button"
+              onClick={openAdd}
+              className={`mt-6 px-5 py-2.5 bg-[#B5532C] hover:opacity-90 text-white text-sm font-medium rounded-full transition ${FOCUS}`}
+            >
+              + Add Staff Member
+            </button>
+          )}
+        </div>
+      ) : (
+        <div className="bg-white rounded-2xl shadow-sm border border-[#1F3A34]/15 overflow-hidden">
           <div className="overflow-x-auto">
-            <table className="w-full min-w-[900px]">
+            <table className="w-full min-w-[1200px] border-collapse text-left">
               <thead>
-                <tr className="border-b border-slate-100 bg-slate-50/70">
+                <tr className="bg-[#1F3A34]">
                   {[
                     "Staff Member",
                     "Position",
@@ -1480,10 +1507,7 @@ export default function StaffPage() {
                     "Status",
                     "Actions",
                   ].map((heading) => (
-                    <th
-                      key={heading}
-                      className="px-5 py-3.5 text-left text-[11px] font-bold uppercase tracking-wider text-slate-500"
-                    >
+                    <th key={heading} scope="col" className={TH_CLASS}>
                       {heading}
                     </th>
                   ))}
@@ -1491,425 +1515,158 @@ export default function StaffPage() {
               </thead>
 
               <tbody>
-                {Array.from({
-                  length: 6,
-                }).map((_, index) => (
+                {filtered.map((member) => (
                   <tr
-                    key={index}
-                    className="animate-pulse border-b border-slate-100"
+                    key={member._id}
+                    className="border-b border-[#1F3A34]/15 last:border-b-0 hover:bg-[#FAF5EC] transition"
                   >
-                    <td className="px-5 py-4">
-                      <div className="flex items-center gap-3">
-                        <div className="w-10 h-10 rounded-full bg-slate-200" />
+                    <td className={TD_CLASS}>
+                      <div className="flex items-center gap-3 min-w-[240px]">
+                        <Avatar
+                          name={member.user?.name ?? "?"}
+                          photo={member.user?.photo}
+                          size={44}
+                        />
 
-                        <div className="space-y-2">
-                          <div className="h-3 bg-slate-200 rounded w-32" />
-                          <div className="h-2.5 bg-slate-100 rounded w-44" />
+                        <div className="min-w-0">
+                          <p className="text-sm font-medium text-[#1F3A34] truncate max-w-[190px]">
+                            {member.user?.name}
+                          </p>
+
+                          <p className="text-xs text-[#1F3A34]/70 truncate max-w-[210px] mt-0.5">
+                            {member.user?.email}
+                          </p>
+
+                          {member.employeeNumber && (
+                            <p className="text-xs text-[#1F3A34]/60 mt-0.5">
+                              {member.employeeNumber}
+                            </p>
+                          )}
                         </div>
                       </div>
                     </td>
 
-                    <td className="px-5 py-4">
-                      <div className="h-6 bg-slate-100 rounded-lg w-24" />
+                    <td className={TD_CLASS}>
+                      <span
+                        className={`px-2.5 py-1 text-xs font-semibold rounded-full whitespace-nowrap ${positionColor(
+                          member.position
+                        )}`}
+                      >
+                        {member.position || "—"}
+                      </span>
                     </td>
 
-                    <td className="px-5 py-4">
-                      <div className="h-3 bg-slate-100 rounded w-24" />
+                    <td
+                      className={`${TD_CLASS} text-sm text-[#1F3A34] whitespace-nowrap`}
+                    >
+                      {member.department || "—"}
                     </td>
 
-                    <td className="px-5 py-4">
-                      <div className="h-3 bg-slate-100 rounded w-20" />
+                    <td
+                      className={`${TD_CLASS} text-sm text-[#1F3A34] whitespace-nowrap`}
+                    >
+                      {formatDate(member.hireDate)}
                     </td>
 
-                    <td className="px-5 py-4">
-                      <div className="h-3 bg-slate-100 rounded w-24" />
+                    <td
+                      className={`${TD_CLASS} text-sm text-[#1F3A34] whitespace-nowrap`}
+                    >
+                      {formatSalary(member.salary)}
+                      {member.salary !== undefined &&
+                        member.salary !== null &&
+                        member.salary !== "" && (
+                          <span className="text-xs text-[#1F3A34]/60">
+                            {" "}
+                            / month
+                          </span>
+                        )}
                     </td>
 
-                    <td className="px-5 py-4">
-                      <div className="h-6 bg-slate-100 rounded-full w-16" />
+                    <td className={TD_CLASS}>
+                      <span
+                        className={`inline-flex items-center gap-1.5 px-2.5 py-1 text-xs font-semibold rounded-full ${
+                          member.isActive
+                            ? "bg-[#1F3A34]/10 text-[#1F3A34]"
+                            : "bg-[#D4BF9B]/30 text-[#6B4E16]"
+                        }`}
+                      >
+                        <span
+                          className={`w-1.5 h-1.5 rounded-full ${
+                            member.isActive ? "bg-[#1F3A34]" : "bg-[#6B4E16]"
+                          }`}
+                        />
+                        {member.isActive ? "Active" : "Inactive"}
+                      </span>
                     </td>
 
-                    <td className="px-5 py-4">
-                      <div className="h-8 bg-slate-100 rounded-lg w-28" />
+                    <td className={`${TD_CLASS} whitespace-nowrap`}>
+                      <div className="flex flex-row flex-nowrap items-center gap-2">
+                        <button
+                          type="button"
+                          onClick={() => {
+                            setSelectedMember(member);
+                            setModalMode("edit");
+                          }}
+                          className={`${PILL_BTN} border-[#1F3A34]/25 text-[#1F3A34] hover:bg-[#1F3A34] hover:text-white`}
+                        >
+                          Edit
+                        </button>
+
+                        <button
+                          type="button"
+                          onClick={() => toggleActive(member)}
+                          className={`${PILL_BTN} ${
+                            member.isActive
+                              ? "border-[#B5532C]/30 text-[#B5532C] hover:bg-[#B5532C] hover:text-white"
+                              : "border-[#1F3A34]/25 bg-[#1F3A34]/5 text-[#1F3A34] hover:bg-[#1F3A34] hover:text-white"
+                          }`}
+                        >
+                          {member.isActive ? "Deactivate" : "Activate"}
+                        </button>
+
+                        <button
+                          type="button"
+                          onClick={() => setResetTarget(member)}
+                          className={`${PILL_BTN} border-[#1F3A34]/25 text-[#1F3A34] hover:bg-[#1F3A34] hover:text-white`}
+                        >
+                          Reset password
+                        </button>
+
+                        <button
+                          type="button"
+                          onClick={() => setDeleteTarget(member)}
+                          className={`${PILL_BTN} border-red-200 text-red-600 hover:bg-red-600 hover:text-white`}
+                        >
+                          Remove
+                        </button>
+                      </div>
                     </td>
                   </tr>
                 ))}
               </tbody>
             </table>
           </div>
-        ) : filtered.length === 0 ? (
-
-          /* Empty */
-
-          <div className="py-20 text-center px-6">
-            <div className="w-14 h-14 bg-slate-100 rounded-2xl flex items-center justify-center mx-auto mb-4 text-slate-500">
-              <Icons.Staff />
-            </div>
-
-            <p className="text-black font-semibold">
-              No staff found
-            </p>
-
-            <p className="text-slate-500 text-sm mt-1 max-w-sm mx-auto">
-              {staff.length === 0
-                ? "Add your first team member to get started."
-                : "Try adjusting your search or filters."}
-            </p>
-
-            {staff.length === 0 && (
-              <button
-                onClick={() => {
-                  setSelectedMember(null);
-                  setModalMode("add");
-                }}
-                className="inline-flex items-center gap-2 mt-5 px-4 py-2.5 bg-[#7A1B0F] text-white text-sm font-semibold rounded-xl hover:bg-[#64160C]"
-              >
-                <Icons.Plus />
-                Add Staff Member
-              </button>
-            )}
-          </div>
-
-        ) : (
-
-          /* Table */
-
-          <>
-            <div className="overflow-x-auto">
-
-              <table className="w-full min-w-[1000px]">
-
-                {/* Table Header */}
-
-                <thead>
-                  <tr className="bg-slate-50/80 border-b border-slate-100">
-
-                    <th className="px-5 py-3.5 text-left text-[11px] font-bold text-slate-500 uppercase tracking-wider">
-                      Staff Member
-                    </th>
-
-                    <th className="px-5 py-3.5 text-left text-[11px] font-bold text-slate-500 uppercase tracking-wider">
-                      Position
-                    </th>
-
-                    <th className="px-5 py-3.5 text-left text-[11px] font-bold text-slate-500 uppercase tracking-wider">
-                      Department
-                    </th>
-
-                    <th className="px-5 py-3.5 text-left text-[11px] font-bold text-slate-500 uppercase tracking-wider">
-                      Hire Date
-                    </th>
-
-                    <th className="px-5 py-3.5 text-left text-[11px] font-bold text-slate-500 uppercase tracking-wider">
-                      Salary
-                    </th>
-
-                    <th className="px-5 py-3.5 text-left text-[11px] font-bold text-slate-500 uppercase tracking-wider">
-                      Status
-                    </th>
-
-                    <th className="px-5 py-3.5 text-right text-[11px] font-bold text-slate-500 uppercase tracking-wider">
-                      Actions
-                    </th>
-
-                  </tr>
-                </thead>
-
-                {/* Table Body */}
-
-                <tbody className="divide-y divide-slate-100">
-
-                  {filtered.map(
-                    (member) => (
-                      <tr
-                        key={member._id}
-                        className="group hover:bg-slate-50/60 transition-colors"
-                      >
-
-                        {/* Staff Member */}
-
-                        <td className="px-5 py-4">
-
-                          <div className="flex items-center gap-3 min-w-[250px]">
-
-                            <Avatar
-                              name={
-                                member.user
-                                  ?.name ??
-                                "?"
-                              }
-                              photo={
-                                member.user
-                                  ?.photo
-                              }
-                              size={42}
-                            />
-
-                            <div className="min-w-0">
-
-                              <div className="flex items-center gap-2">
-                                <p className="text-sm font-semibold text-black truncate max-w-[190px]">
-                                  {
-                                    member.user
-                                      ?.name
-                                  }
-                                </p>
-                              </div>
-
-                              <p className="text-xs text-slate-500 truncate max-w-[210px] mt-0.5">
-                                {
-                                  member.user
-                                    ?.email
-                                }
-                              </p>
-
-                              <span className="inline-flex mt-1.5 text-[10px] font-mono font-medium text-slate-500 bg-slate-100 px-1.5 py-0.5 rounded">
-                                {
-                                  member.employeeNumber
-                                }
-                              </span>
-
-                            </div>
-
-                          </div>
-
-                        </td>
-
-                        {/* Position */}
-
-                        <td className="px-5 py-4">
-
-                          <span
-                            className={`inline-flex items-center px-2.5 py-1.5 rounded-lg text-[11px] font-semibold whitespace-nowrap ${positionColor(
-                              member.position
-                            )}`}
-                          >
-                            {member.position ||
-                              "—"}
-                          </span>
-
-                        </td>
-
-                        {/* Department */}
-
-                        <td className="px-5 py-4">
-
-                          <div className="flex items-center gap-2">
-
-                            <span className="text-slate-400">
-                              <Icons.Building />
-                            </span>
-
-                            <span className="text-sm text-slate-700 whitespace-nowrap">
-                              {member.department ||
-                                "—"}
-                            </span>
-
-                          </div>
-
-                        </td>
-
-                        {/* Hire Date */}
-
-                        <td className="px-5 py-4">
-
-                          <span className="text-sm text-slate-700 whitespace-nowrap">
-                            {formatDate(
-                              member.hireDate
-                            )}
-                          </span>
-
-                        </td>
-
-                        {/* Salary */}
-
-                        <td className="px-5 py-4">
-
-                          <div>
-                            <p className="text-sm font-semibold text-slate-800 whitespace-nowrap">
-                              {formatSalary(
-                                member.salary
-                              )}
-                            </p>
-
-                            {member.salary !==
-                              undefined &&
-                              member.salary !==
-                                null &&
-                              member.salary !==
-                                "" && (
-                                <p className="text-[10px] text-slate-400 mt-0.5">
-                                  Monthly
-                                </p>
-                              )}
-                          </div>
-
-                        </td>
-
-                        {/* Status */}
-
-                        <td className="px-5 py-4">
-
-                          <span
-                            className={`inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-full text-[11px] font-semibold ${
-                              member.isActive
-                                ? "bg-emerald-50 text-emerald-700"
-                                : "bg-slate-100 text-slate-500"
-                            }`}
-                          >
-
-                            <span
-                              className={`w-1.5 h-1.5 rounded-full ${
-                                member.isActive
-                                  ? "bg-emerald-500"
-                                  : "bg-slate-400"
-                              }`}
-                            />
-
-                            {member.isActive
-                              ? "Active"
-                              : "Inactive"}
-
-                          </span>
-
-                        </td>
-
-                        {/* Actions */}
-
-                        <td className="px-5 py-4">
-
-                          <div className="flex items-center justify-end gap-1">
-
-                            <button
-                              onClick={() => {
-                                setSelectedMember(
-                                  member
-                                );
-
-                                setModalMode(
-                                  "edit"
-                                );
-                              }}
-                              title="Edit staff"
-                              className="w-8 h-8 flex items-center justify-center text-slate-500 hover:text-[#7A1B0F] hover:bg-[#7A1B0F]/10 rounded-lg transition"
-                            >
-                              <Icons.Edit />
-                            </button>
-
-                            <button
-                              onClick={() =>
-                                toggleActive(
-                                  member
-                                )
-                              }
-                              title={
-                                member.isActive
-                                  ? "Deactivate"
-                                  : "Activate"
-                              }
-                              className={`w-8 h-8 flex items-center justify-center rounded-lg transition ${
-                                member.isActive
-                                  ? "text-slate-500 hover:text-amber-600 hover:bg-amber-50"
-                                  : "text-emerald-600 hover:text-emerald-700 hover:bg-emerald-50"
-                              }`}
-                            >
-                              {member.isActive ? (
-                                <Icons.Ban />
-                              ) : (
-                                <Icons.Check />
-                              )}
-                            </button>
-
-                            <button
-                              onClick={() =>
-                                setResetTarget(
-                                  member
-                                )
-                              }
-                              title="Reset password"
-                              className="w-8 h-8 flex items-center justify-center text-slate-500 hover:text-violet-600 hover:bg-violet-50 rounded-lg transition"
-                            >
-                              <Icons.Key />
-                            </button>
-
-                            <button
-                              onClick={() =>
-                                setDeleteTarget(
-                                  member
-                                )
-                              }
-                              title="Remove staff"
-                              className="w-8 h-8 flex items-center justify-center text-slate-500 hover:text-red-600 hover:bg-red-50 rounded-lg transition"
-                            >
-                              <Icons.Trash />
-                            </button>
-
-                          </div>
-
-                        </td>
-
-                      </tr>
-                    )
-                  )}
-
-                </tbody>
-
-              </table>
-
-            </div>
-
-            {/* ───────────────── Table Footer ───────────────── */}
-
-            <div className="px-5 py-3.5 border-t border-slate-100 bg-slate-50/50 flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3">
-
-              <p className="text-xs text-slate-500">
-                Showing{" "}
-                <span className="font-semibold text-slate-700">
-                  {filtered.length}
-                </span>{" "}
-                of{" "}
-                <span className="font-semibold text-slate-700">
-                  {staff.length}
-                </span>{" "}
-                staff members
-              </p>
-
-              {(search ||
-                posFilter !== "all" ||
-                statusFilter !==
-                  "all") && (
-                <button
-                  onClick={() => {
-                    setSearch("");
-                    setPosFilter(
-                      "all"
-                    );
-                    setStatusFilter(
-                      "all"
-                    );
-                  }}
-                  className="text-xs font-semibold text-[#7A1B0F] hover:underline"
-                >
-                  Clear filters
-                </button>
-              )}
-
-            </div>
-          </>
-        )}
-
-      </div>
-
-      {/* ───────────────── Modals ───────────────── */}
-
+        </div>
+      )}
+
+      {!loading && filtered.length > 0 && (
+        <p className="text-xs text-[#1F3A34]/70 mt-4">
+          Showing{" "}
+          <span className="font-semibold text-[#B5532C]">
+            {filtered.length}
+          </span>{" "}
+          of <span className="font-semibold">{staff.length}</span> staff
+          members.
+        </p>
+      )}
+
+      {/* MODALS */}
       {modalMode && (
         <StaffModal
           mode={modalMode}
           member={selectedMember}
           users={users}
-          onClose={() =>
-            setModalMode(null)
-          }
+          onClose={() => setModalMode(null)}
           onSave={() => {
             setModalMode(null);
 
@@ -1927,33 +1684,22 @@ export default function StaffPage() {
       {deleteTarget && (
         <DeleteConfirm
           member={deleteTarget}
-          onClose={() =>
-            setDeleteTarget(null)
-          }
-          onConfirm={() =>
-            deleteMember(
-              deleteTarget._id
-            )
-          }
+          onClose={() => setDeleteTarget(null)}
+          onConfirm={() => deleteMember(deleteTarget._id)}
         />
       )}
 
       {resetTarget && (
         <ResetPasswordModal
           member={resetTarget}
-          onClose={() =>
-            setResetTarget(null)
-          }
+          onClose={() => setResetTarget(null)}
           onSave={() => {
             setResetTarget(null);
 
-            showToast(
-              "Password reset successfully."
-            );
+            showToast("Password reset successfully.");
           }}
         />
       )}
-
     </div>
   );
 }

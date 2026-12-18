@@ -24,15 +24,27 @@ interface MessagesResponse {
   messages: ContactMessage[];
 }
 
+// ── Style tokens (shared with the Units admin page) ──────────────────────────
+
+const INPUT_CLASS =
+  "w-full px-4 py-2.5 border border-[#1F3A34]/20 rounded-xl bg-white text-sm text-[#1F3A34] placeholder:text-[#1F3A34]/40 focus:outline-none focus:ring-2 focus:ring-[#B5532C] focus:border-transparent";
+
+const SECTION_TITLE_CLASS =
+  "text-xs font-semibold uppercase tracking-[0.2em] text-[#B5532C]";
+
+const FOCUS =
+  "focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#B5532C] focus-visible:ring-offset-2";
+
+const PILL_BTN = `inline-flex items-center justify-center gap-2 h-9 px-4 rounded-full border text-sm font-medium transition disabled:opacity-50 disabled:cursor-not-allowed ${FOCUS}`;
+
 // ── Helpers ──────────────────────────────────────────────────────────────────
 
-// Per-status colors — kept distinct (unread=blue, read=slate,
-// resolved=emerald) since they differentiate message states from each
-// other, not brand identity. Left unchanged from the original.
+// Status colors use the same palette as the rest of the admin area:
+// unread = terracotta (needs attention), read = muted green, resolved = green.
 const STATUS_CONFIG: Record<MessageStatus, { label: string; classes: string; dot: string }> = {
-  unread:   { label: "Unread",   classes: "bg-blue-50  text-blue-700  border-blue-200",   dot: "bg-blue-500"   },
-  read:     { label: "Read",     classes: "bg-slate-50 text-slate-600 border-slate-200",  dot: "bg-slate-400"  },
-  resolved: { label: "Resolved", classes: "bg-emerald-50 text-emerald-700 border-emerald-200", dot: "bg-emerald-500" },
+  unread:   { label: "Unread",   classes: "bg-[#B5532C]/10 text-[#B5532C] border-[#B5532C]/30", dot: "bg-[#B5532C]" },
+  read:     { label: "Read",     classes: "bg-[#D4BF9B]/30 text-[#6B4E16] border-[#D4BF9B]",     dot: "bg-[#6B4E16]" },
+  resolved: { label: "Resolved", classes: "bg-[#1F3A34]/10 text-[#1F3A34] border-[#1F3A34]/25",  dot: "bg-[#1F3A34]" },
 };
 
 function timeAgo(dateStr: string): string {
@@ -69,18 +81,17 @@ function StatusBadge({ status }: { status: MessageStatus }) {
 // ── Empty State ───────────────────────────────────────────────────────────────
 
 function EmptyState({ filter }: { filter: MessageStatus | "all" }) {
-  const msgs: Record<string, { icon: string; heading: string; sub: string }> = {
-    all:      { icon: "💬", heading: "No messages yet",       sub: "When visitors submit the contact form, their messages will appear here."       },
-    unread:   { icon: "📭", heading: "No unread messages",    sub: "You're all caught up — every message has been opened."                         },
-    read:     { icon: "📂", heading: "No read messages",      sub: "Messages you've opened will appear here."                                      },
-    resolved: { icon: "✅", heading: "No resolved messages",  sub: "Mark messages as resolved once you've followed up with the sender."            },
+  const msgs: Record<string, { heading: string; sub: string }> = {
+    all:      { heading: "No messages yet",       sub: "When visitors submit the contact form, their messages will appear here." },
+    unread:   { heading: "No unread messages",    sub: "You're all caught up. Every message has been opened."                    },
+    read:     { heading: "No read messages",      sub: "Messages you've opened will appear here."                                },
+    resolved: { heading: "No resolved messages",  sub: "Mark messages as resolved once you've followed up with the sender."      },
   };
   const m = msgs[filter];
   return (
-    <div className="flex flex-col items-center justify-center py-20 text-center px-4">
-      <span className="text-5xl mb-4" aria-hidden="true">{m.icon}</span>
-      <h3 className="text-base font-semibold text-slate-800 mb-1">{m.heading}</h3>
-      <p className="text-sm text-slate-400 max-w-xs">{m.sub}</p>
+    <div className="text-center py-20 px-6">
+      <h2 className="font-serif text-2xl text-[#1F3A34] mb-2">{m.heading}</h2>
+      <p className="text-[#1F3A34]/70 text-sm max-w-sm mx-auto">{m.sub}</p>
     </div>
   );
 }
@@ -96,84 +107,108 @@ function MessagePanel({
   updating:       boolean;
 }) {
   return (
-    <div className="fixed inset-0 z-50 flex items-end sm:items-center justify-center p-4 sm:p-6 bg-black/40 backdrop-blur-sm"
-         onClick={onClose}>
+    <div
+      role="dialog"
+      aria-modal="true"
+      aria-labelledby="message-title"
+      className="fixed inset-0 z-50 flex items-end sm:items-center justify-center p-4 sm:p-6 bg-[#1F3A34]/40 backdrop-blur-sm"
+      onClick={onClose}
+    >
       <div
-        className="bg-white rounded-2xl shadow-2xl w-full max-w-lg max-h-[90vh] overflow-y-auto"
+        className="bg-white rounded-2xl shadow-2xl w-full max-w-lg max-h-[90vh] overflow-y-auto border border-[#1F3A34]/10"
         onClick={e => e.stopPropagation()}
       >
         {/* Header */}
-        <div className="flex items-start justify-between gap-4 p-6 border-b border-slate-100">
+        <div className="flex items-start justify-between gap-4 bg-[#FAF5EC] border-b border-[#1F3A34]/10 px-6 py-5">
           <div className="flex-1 min-w-0">
-            <div className="flex items-center gap-2.5 mb-1.5 flex-wrap">
-              <h2 className="text-base font-bold text-slate-900 truncate">{msg.name}</h2>
+            <h2 id="message-title" className="font-serif font-normal text-2xl text-[#1F3A34] truncate">
+              {msg.name}
+            </h2>
+            <div className="flex items-center gap-3 mt-2 flex-wrap">
               <StatusBadge status={msg.status} />
+              <p className="text-xs text-[#1F3A34]/70">{formatDate(msg.createdAt)}</p>
             </div>
-            <p className="text-xs text-slate-400">{formatDate(msg.createdAt)}</p>
           </div>
           <button
+            type="button"
             onClick={onClose}
-            className="shrink-0 w-8 h-8 flex items-center justify-center rounded-lg text-slate-400 hover:bg-slate-100 hover:text-slate-700 transition-colors"
+            className={`shrink-0 w-9 h-9 flex items-center justify-center rounded-full text-[#1F3A34] hover:bg-[#1F3A34]/10 transition ${FOCUS}`}
             aria-label="Close"
           >
-            <svg width="16" height="16" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2.5}>
+            <svg width="16" height="16" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2.5} aria-hidden="true">
               <path d="M6 18L18 6M6 6l12 12"/>
             </svg>
           </button>
         </div>
 
-        {/* Contact info */}
-        <div className="px-6 py-4 bg-slate-50 border-b border-slate-100 flex flex-wrap gap-4">
-          <a href={`mailto:${msg.email}`}
-             className="flex items-center gap-2 text-sm text-[#7A1B0F] hover:opacity-80 font-medium transition-colors">
-            <svg width="14" height="14" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2}>
-              <path d="M3 8l7.89 5.26a2 2 0 002.22 0L21 8M5 19h14a2 2 0 002-2V7a2 2 0 00-2-2H5a2 2 0 00-2 2v10a2 2 0 002 2z"/>
-            </svg>
-            {msg.email}
-          </a>
-          {msg.phone && (
-            <a href={`tel:${msg.phone}`}
-               className="flex items-center gap-2 text-sm text-[#7A1B0F] hover:opacity-80 font-medium transition-colors">
-              <svg width="14" height="14" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2}>
-                <path d="M3 5a2 2 0 012-2h3.28a1 1 0 01.948.684l1.498 4.493a1 1 0 01-.502 1.21l-2.257 1.13a11.042 11.042 0 005.516 5.516l1.13-2.257a1 1 0 011.21-.502l4.493 1.498a1 1 0 01.684.949V19a2 2 0 01-2 2h-1C9.716 21 3 14.284 3 6V5z"/>
-              </svg>
-              {msg.phone}
-            </a>
-          )}
-        </div>
+        <div className="px-6 py-6 space-y-8">
+          {/* Contact info */}
+          <section>
+            <h3 className={`${SECTION_TITLE_CLASS} mb-3`}>Contact</h3>
+            <div className="flex flex-wrap gap-x-6 gap-y-2">
+              <a
+                href={`mailto:${msg.email}`}
+                className={`flex items-center gap-2 text-sm text-[#B5532C] hover:underline font-medium rounded ${FOCUS}`}
+              >
+                <svg width="14" height="14" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2} aria-hidden="true">
+                  <path d="M3 8l7.89 5.26a2 2 0 002.22 0L21 8M5 19h14a2 2 0 002-2V7a2 2 0 00-2-2H5a2 2 0 00-2 2v10a2 2 0 002 2z"/>
+                </svg>
+                {msg.email}
+              </a>
+              {msg.phone && (
+                <a
+                  href={`tel:${msg.phone}`}
+                  className={`flex items-center gap-2 text-sm text-[#B5532C] hover:underline font-medium rounded ${FOCUS}`}
+                >
+                  <svg width="14" height="14" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2} aria-hidden="true">
+                    <path d="M3 5a2 2 0 012-2h3.28a1 1 0 01.948.684l1.498 4.493a1 1 0 01-.502 1.21l-2.257 1.13a11.042 11.042 0 005.516 5.516l1.13-2.257a1 1 0 011.21-.502l4.493 1.498a1 1 0 01.684.949V19a2 2 0 01-2 2h-1C9.716 21 3 14.284 3 6V5z"/>
+                  </svg>
+                  {msg.phone}
+                </a>
+              )}
+            </div>
+          </section>
 
-        {/* Message body */}
-        <div className="px-6 py-5">
-          <p className="text-xs font-semibold text-slate-400 uppercase tracking-wide mb-3">Message</p>
-          <p className="text-sm text-slate-700 leading-relaxed whitespace-pre-wrap">{msg.message}</p>
-        </div>
+          {/* Message body */}
+          <section>
+            <h3 className={`${SECTION_TITLE_CLASS} mb-3`}>Message</h3>
+            <p className="text-sm text-[#1F3A34] leading-relaxed whitespace-pre-wrap rounded-2xl bg-[#FAF5EC] border border-[#1F3A34]/10 p-4">
+              {msg.message}
+            </p>
+          </section>
 
-        {/* Actions */}
-        <div className="px-6 pb-6 flex flex-wrap gap-2 border-t border-slate-100 pt-4">
-          <p className="w-full text-xs font-semibold text-slate-400 uppercase tracking-wide mb-1">Mark as</p>
-          {(["unread", "read", "resolved"] as MessageStatus[]).map(s => (
-            <button
-              key={s}
-              disabled={msg.status === s || updating}
-              onClick={() => onStatusChange(msg._id, s)}
-              className={`px-4 py-2 rounded-xl text-xs font-semibold border transition-all disabled:opacity-40 disabled:cursor-not-allowed
-                ${msg.status === s
-                  ? `${STATUS_CONFIG[s].classes} cursor-default`
-                  : "bg-white border-slate-200 text-slate-600 hover:border-slate-400"}`}
-            >
-              {STATUS_CONFIG[s].label}
-            </button>
-          ))}
+          {/* Actions */}
+          <section className="border-t border-[#1F3A34]/10 pt-6">
+            <h3 className={`${SECTION_TITLE_CLASS} mb-3`}>Mark as</h3>
+            <div className="flex flex-wrap gap-2">
+              {(["unread", "read", "resolved"] as MessageStatus[]).map(s => (
+                <button
+                  type="button"
+                  key={s}
+                  disabled={msg.status === s || updating}
+                  onClick={() => onStatusChange(msg._id, s)}
+                  aria-pressed={msg.status === s}
+                  className={`${PILL_BTN} ${
+                    msg.status === s
+                      ? `${STATUS_CONFIG[s].classes} disabled:opacity-100 cursor-default`
+                      : "border-[#1F3A34]/25 text-[#1F3A34] hover:bg-[#1F3A34] hover:text-white"
+                  }`}
+                >
+                  {STATUS_CONFIG[s].label}
+                </button>
+              ))}
 
-          <a
-            href={`mailto:${msg.email}?subject=Re: your message`}
-            className="ml-auto flex items-center gap-2 px-4 py-2 rounded-xl text-xs font-bold bg-[#7A1B0F] hover:opacity-90 text-white transition-colors"
-          >
-            <svg width="13" height="13" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2.5}>
-              <path d="M3 10h10a8 8 0 018 8v2M3 10l6 6m-6-6l6-6"/>
-            </svg>
-            Reply by Email
-          </a>
+              <a
+                href={`mailto:${msg.email}?subject=Re: your message`}
+                className={`${PILL_BTN} ml-auto border-[#B5532C] bg-[#B5532C] text-white hover:opacity-90`}
+              >
+                <svg width="13" height="13" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2.5} aria-hidden="true">
+                  <path d="M3 10h10a8 8 0 018 8v2M3 10l6 6m-6-6l6-6"/>
+                </svg>
+                Reply by email
+              </a>
+            </div>
+          </section>
         </div>
       </div>
     </div>
@@ -274,177 +309,177 @@ export default function AdminContactMessages() {
 
   if (status === "loading") return null;
 
-  // ── Render ──────────────────────────────────────────────────────────────────
+
   return (
-    <div className="min-h-screen bg-[#f8f9fb]">
+    <div>
 
       {/* ── Page header ──────────────────────────────────────────────────── */}
-      <div className="bg-[#7A1B0F] px-6 py-8">
-        <div className="max-w-5xl mx-auto">
-          <p className="text-white/60 text-xs font-semibold tracking-widest uppercase mb-1">
-           Admin Dashboard
-          </p>
-          <h1 className="text-2xl sm:text-3xl font-extrabold text-white">Contact Messages</h1>
-          <p className="text-white/80 text-sm mt-1">
-            View and respond to enquiries submitted through the contact form.
-          </p>
-        </div>
+      <div className="mb-8">
+        <h1 className="font-serif font-normal text-3xl text-[#1F3A34]">
+          Contact Messages
+        </h1>
+        <p className="text-[#1F3A34]/70 text-sm mt-1">
+          View and respond to enquiries submitted through the contact form.
+        </p>
       </div>
 
-      <div className="max-w-5xl mx-auto px-4 py-8 space-y-6">
+      {/* ── Summary cards (click to filter) ──────────────────────────────── */}
+      <div className="grid grid-cols-2 lg:grid-cols-4 gap-4 mb-8">
+        {(["all", "unread", "read", "resolved"] as const).map(key => {
+          const labels = { all: "Total Messages", unread: "Unread", read: "Read", resolved: "Resolved" };
+          const active = filter === key;
+          return (
+            <button
+              type="button"
+              key={key}
+              aria-pressed={active}
+              onClick={() => setFilter(key)}
+              className={`rounded-2xl border p-5 text-left transition ${FOCUS}
+                ${active
+                  ? "bg-[#1F3A34] border-[#1F3A34] text-white"
+                  : "bg-white border-[#1F3A34]/10 hover:border-[#1F3A34]/30"}`}
+            >
+              <p className={`text-xs uppercase tracking-wider ${active ? "text-white/70" : "text-[#1F3A34]/70"}`}>
+                {labels[key]}
+              </p>
+              <p className={`text-2xl font-semibold mt-2 tabular-nums flex items-center gap-2 ${
+                active ? "text-white" : key === "unread" ? "text-[#B5532C]" : "text-[#1F3A34]"
+              }`}>
+                {loading ? "–" : counts[key]}
+              </p>
+            </button>
+          );
+        })}
+      </div>
 
-        {/* ── Stats row ──────────────────────────────────────────────────── */}
-        <div className="grid grid-cols-2 sm:grid-cols-4 gap-3">
-          {(["all", "unread", "read", "resolved"] as const).map(key => {
-            const labels = { all: "Total", unread: "Unread", read: "Read", resolved: "Resolved" };
-            const active = filter === key;
-            return (
-              <button
-                key={key}
-                onClick={() => setFilter(key)}
-                className={`rounded-2xl border p-4 text-left transition-all focus:outline-none focus:ring-2 focus:ring-[#7A1B0F]/30
-                  ${active
-                    ? "bg-[#7A1B0F] border-[#7A1B0F] text-white shadow-md"
-                    : "bg-white border-slate-200 hover:border-slate-300 hover:shadow-sm"}`}
-              >
-                <p className={`text-2xl font-extrabold ${active ? "text-white" : "text-slate-900"}`}>
-                  {loading ? "–" : counts[key]}
-                </p>
-                <p className={`text-xs font-semibold mt-0.5 ${active ? "text-white/70" : "text-slate-400"}`}>
-                  {labels[key]}
-                </p>
-                {/* Unread indicator dot kept blue — matches StatusBadge's
-                    own unread color, a state signal rather than brand chrome. */}
-                {key === "unread" && counts.unread > 0 && !active && (
-                  <span className="mt-1.5 inline-block w-2 h-2 rounded-full bg-blue-500" />
-                )}
-              </button>
-            );
-          })}
-        </div>
-
-        {/* ── Search + refresh ───────────────────────────────────────────── */}
-        <div className="flex gap-3">
+      {/* ── Search + refresh ─────────────────────────────────────────────── */}
+      <div className="bg-white rounded-2xl border border-[#1F3A34]/10 p-5 mb-6">
+        <div className="flex flex-col sm:flex-row gap-3">
           <div className="relative flex-1">
-            <svg className="absolute left-3.5 top-1/2 -translate-y-1/2 text-slate-400 pointer-events-none"
-                 width="15" height="15" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2}>
+            <svg
+              className="absolute left-4 top-1/2 -translate-y-1/2 text-[#1F3A34]/50 pointer-events-none"
+              width="15" height="15" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2}
+              aria-hidden="true"
+            >
               <circle cx="11" cy="11" r="8"/><path d="M21 21l-4.35-4.35"/>
             </svg>
             <input
               type="search"
+              aria-label="Search messages"
               placeholder="Search by name, email, or message…"
               value={search}
               onChange={e => setSearch(e.target.value)}
-              className="w-full pl-10 pr-4 py-2.5 rounded-xl text-sm text-slate-900 bg-white border-2 border-slate-200 placeholder:text-slate-400
-                         focus:outline-none focus:border-[#7A1B0F] focus:ring-4 focus:ring-[#7A1B0F]/10 transition"
+              className={`${INPUT_CLASS} pl-10`}
             />
           </div>
           <button
+            type="button"
             onClick={fetchMessages}
             disabled={loading}
-            className="px-4 py-2.5 rounded-xl text-sm font-semibold bg-white border-2 border-slate-200 text-slate-600
-                       hover:border-slate-300 disabled:opacity-50 transition-colors flex items-center gap-2"
+            className={`${PILL_BTN} h-auto py-2.5 px-5 border-[#1F3A34]/25 text-[#1F3A34] hover:bg-[#F0E6D3]/60`}
           >
-            <svg className={loading ? "animate-spin" : ""} width="15" height="15" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2}>
+            <svg className={loading ? "animate-spin" : ""} width="15" height="15" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2} aria-hidden="true">
               <path d="M4 4v5h.582m15.356 2A8.001 8.001 0 004.582 9m0 0H9m11 11v-5h-.581m0 0a8.003 8.003 0 01-15.357-2m15.357 2H15"/>
             </svg>
             Refresh
           </button>
         </div>
-
-        {/* ── Message list ───────────────────────────────────────────────── */}
-        <div className="bg-white rounded-2xl border border-slate-200 shadow-sm overflow-hidden">
-
-          {/* Error */}
-          {error && (
-            <div className="flex items-center gap-3 m-4 px-4 py-3 bg-red-50 border border-red-200 text-red-700 text-sm rounded-xl">
-              <svg width="16" height="16" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2} className="shrink-0">
-                <circle cx="12" cy="12" r="10"/><line x1="12" y1="8" x2="12" y2="12"/><line x1="12" y1="16" x2="12.01" y2="16"/>
-              </svg>
-              {error}
-              <button onClick={fetchMessages} className="ml-auto text-red-600 underline font-semibold text-xs">Retry</button>
-            </div>
-          )}
-
-          {/* Loading skeleton */}
-          {loading && !error && (
-            <ul className="divide-y divide-slate-100">
-              {[1, 2, 3, 4, 5].map(i => (
-                <li key={i} className="px-5 py-4 flex items-start gap-4 animate-pulse">
-                  <div className="w-9 h-9 rounded-full bg-slate-100 shrink-0 mt-0.5" />
-                  <div className="flex-1 space-y-2">
-                    <div className="flex gap-3">
-                      <div className="h-3 bg-slate-100 rounded w-28" />
-                      <div className="h-3 bg-slate-100 rounded w-16" />
-                    </div>
-                    <div className="h-2.5 bg-slate-100 rounded w-3/4" />
-                    <div className="h-2.5 bg-slate-100 rounded w-1/2" />
-                  </div>
-                  <div className="h-5 w-16 bg-slate-100 rounded-full shrink-0" />
-                </li>
-              ))}
-            </ul>
-          )}
-
-          {/* Empty state */}
-          {!loading && !error && visible.length === 0 && (
-            <EmptyState filter={filter} />
-          )}
-
-          {/* Message rows */}
-          {!loading && !error && visible.length > 0 && (
-            <ul className="divide-y divide-slate-100">
-              {visible.map(msg => (
-                <li
-                  key={msg._id}
-                  onClick={() => openMessage(msg)}
-                  className={`group flex items-start gap-4 px-5 py-4 cursor-pointer transition-colors
-                    hover:bg-slate-50 ${msg.status === "unread" ? "bg-blue-50/40" : ""}`}
-                >
-                  {/* Avatar — kept blue for unread, matching StatusBadge's
-                      unread color (a state signal), read state falls back
-                      to neutral slate. */}
-                  <div className={`w-9 h-9 rounded-full flex items-center justify-center text-sm font-bold shrink-0 mt-0.5
-                    ${msg.status === "unread"
-                      ? "bg-blue-600 text-white"
-                      : "bg-slate-100 text-slate-500"}`}>
-                    {msg.name.charAt(0).toUpperCase()}
-                  </div>
-
-                  {/* Content */}
-                  <div className="flex-1 min-w-0">
-                    <div className="flex items-center gap-2 mb-0.5">
-                      <span className={`text-sm font-semibold truncate ${msg.status === "unread" ? "text-slate-900" : "text-slate-700"}`}>
-                        {msg.name}
-                      </span>
-                      {msg.status === "unread" && (
-                        <span className="w-1.5 h-1.5 rounded-full bg-blue-500 shrink-0" aria-label="Unread" />
-                      )}
-                    </div>
-                    <p className="text-xs text-slate-400 truncate mb-1">{msg.email}</p>
-                    <p className={`text-sm truncate ${msg.status === "unread" ? "text-slate-700 font-medium" : "text-slate-400"}`}>
-                      {msg.message}
-                    </p>
-                  </div>
-
-                  {/* Right side */}
-                  <div className="flex flex-col items-end gap-2 shrink-0">
-                    <span className="text-xs text-slate-400">{timeAgo(msg.createdAt)}</span>
-                    <StatusBadge status={msg.status} />
-                  </div>
-                </li>
-              ))}
-            </ul>
-          )}
-
-          {/* Footer count */}
-          {!loading && visible.length > 0 && (
-            <div className="px-5 py-3 border-t border-slate-100 text-xs text-slate-400">
-              Showing {visible.length} of {messages.length} message{messages.length !== 1 ? "s" : ""}
-            </div>
-          )}
-        </div>
       </div>
+
+      {/* ── Message list ─────────────────────────────────────────────────── */}
+      <h2 className="font-serif text-xl text-[#1F3A34] mb-4">Inbox</h2>
+
+      {/* Error */}
+      {error && (
+        <div
+          role="alert"
+          className="flex items-center gap-3 mb-4 px-4 py-3 bg-red-50 border border-red-200 text-red-700 text-sm rounded-xl"
+        >
+          {error}
+          <button
+            type="button"
+            onClick={fetchMessages}
+            className={`ml-auto text-red-700 underline font-semibold text-xs rounded ${FOCUS}`}
+          >
+            Retry
+          </button>
+        </div>
+      )}
+
+      {/* Loading skeleton */}
+      {loading && !error && (
+        <div className="space-y-3">
+          {[1, 2, 3, 4].map(i => (
+            <div key={i} className="bg-white border border-[#1F3A34]/10 rounded-2xl p-4 animate-pulse flex gap-4">
+              <div className="w-11 h-11 rounded-full bg-[#1F3A34]/10 shrink-0" />
+              <div className="flex-1 space-y-2">
+                <div className="h-4 bg-[#1F3A34]/10 rounded w-1/3" />
+                <div className="h-4 bg-[#1F3A34]/10 rounded w-2/3" />
+              </div>
+            </div>
+          ))}
+        </div>
+      )}
+
+      {/* Empty state */}
+      {!loading && !error && visible.length === 0 && (
+        <div className="bg-white rounded-2xl border border-[#1F3A34]/10">
+          <EmptyState filter={filter} />
+        </div>
+      )}
+
+      {/* Message rows */}
+      {!loading && !error && visible.length > 0 && (
+        <ul className="bg-white rounded-2xl shadow-sm border border-[#1F3A34]/15 overflow-hidden divide-y divide-[#1F3A34]/15">
+          {visible.map(msg => (
+            <li key={msg._id} className={msg.status === "unread" ? "bg-[#FAF5EC]" : ""}>
+              <button
+                type="button"
+                onClick={() => openMessage(msg)}
+                className={`w-full flex items-start gap-4 px-5 py-4 text-left transition hover:bg-[#FAF5EC] ${FOCUS} focus-visible:ring-inset focus-visible:ring-offset-0`}
+              >
+                {/* Avatar */}
+                <div className={`w-11 h-11 rounded-full flex items-center justify-center text-sm font-semibold shrink-0
+                  ${msg.status === "unread"
+                    ? "bg-[#B5532C] text-white"
+                    : "bg-[#1F3A34]/10 text-[#1F3A34]"}`}>
+                  {msg.name.charAt(0).toUpperCase()}
+                </div>
+
+                {/* Content */}
+                <div className="flex-1 min-w-0">
+                  <div className="flex items-center gap-2">
+                    <span className={`text-sm text-[#1F3A34] truncate ${msg.status === "unread" ? "font-semibold" : "font-medium"}`}>
+                      {msg.name}
+                    </span>
+                    {msg.status === "unread" && (
+                      <span className="w-1.5 h-1.5 rounded-full bg-[#B5532C] shrink-0" aria-label="Unread" />
+                    )}
+                  </div>
+                  <p className="text-xs text-[#1F3A34]/70 truncate mt-0.5">{msg.email}</p>
+                  <p className={`text-sm truncate mt-1 ${msg.status === "unread" ? "text-[#1F3A34]" : "text-[#1F3A34]/70"}`}>
+                    {msg.message}
+                  </p>
+                </div>
+
+                {/* Right side */}
+                <div className="flex flex-col items-end gap-2 shrink-0">
+                  <span className="text-xs text-[#1F3A34]/70">{timeAgo(msg.createdAt)}</span>
+                  <StatusBadge status={msg.status} />
+                </div>
+              </button>
+            </li>
+          ))}
+        </ul>
+      )}
+
+      {/* Footer count */}
+      {!loading && visible.length > 0 && (
+        <p className="text-xs text-[#1F3A34]/70 mt-4">
+          Showing <span className="font-semibold text-[#B5532C]">{visible.length}</span> of{" "}
+          <span className="font-semibold">{messages.length}</span> message{messages.length !== 1 ? "s" : ""}.
+        </p>
+      )}
 
       {/* ── Detail panel ─────────────────────────────────────────────────── */}
       {selected && (

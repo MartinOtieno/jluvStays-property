@@ -1,13 +1,14 @@
+// room-booking/app/(pages)/units/[id]/page.tsx
 
 "use client";
 
-import { useEffect, useState, Suspense } from "react";
+import { useEffect, useMemo, useState, Suspense } from "react";
 import Image from "next/image";
+import Link from "next/link";
 import { useParams, useSearchParams, useRouter } from "next/navigation";
 import { useSession } from "next-auth/react";
 import Navbar from "@/app/components/Navbar";
 import Footer from "@/app/components/Footer";
-import GalleryLightbox from "@/app/components/GalleryLightbox";
 
 type RentalType = "long_term" | "mid_term";
 
@@ -18,6 +19,7 @@ interface UnitImage {
 
 interface Unit {
   _id: string;
+  title?: string;
   Space_name?: string;
   Space_id?: string;
   description?: string;
@@ -26,15 +28,48 @@ interface Unit {
   Minimum_Stay_Days?: number;
   pricePerMonth?: number;
   currency?: string;
+  furnished?: boolean;
+  // string[] or UnitImage[]: both are handled.
   images?: string[] | UnitImage[];
   amenities?: string[];
   status: "active" | "inactive" | "archived";
+}
+
+interface Photo {
+  url: string;
+  label: string;
 }
 
 const RENTAL_TYPE_LABEL: Record<RentalType, string> = {
   long_term: "Long-term stay",
   mid_term: "Mid-term stay",
 };
+
+const PLACEHOLDER_IMAGES: Record<RentalType, string> = {
+  long_term: "https://images.unsplash.com/photo-1560448204-e02f11c3d0e2?w=1000",
+  mid_term: "https://images.unsplash.com/photo-1618773928121-c32242e63f39?w=1000",
+};
+
+const INPUT_CLASS =
+  "block w-full min-w-0 px-3 py-2.5 border border-[#1F3A34]/20 rounded-lg bg-white text-[#1F3A34] text-sm placeholder:text-[#1F3A34]/40 focus:outline-none focus:ring-2 focus:ring-[#B5532C]";
+
+const LABEL_CLASS = "block text-sm font-medium text-[#1F3A34] mb-1";
+
+const CARD_CLASS =
+  "bg-white rounded-2xl border border-[#1F3A34]/10 shadow-sm p-5";
+
+const PAGE_CONTAINER = "max-w-7xl mx-auto px-4 sm:px-6 md:px-12 lg:px-24";
+
+const EYEBROW_CLASS =
+  "text-xs font-semibold uppercase tracking-[0.2em] text-[#B5532C]";
+
+const CHIP_CLASS = "px-3 py-1 rounded-full text-xs font-medium";
+
+// Round white buttons (photo arrows and the close button)
+const CIRCLE_BTN =
+  "z-10 flex h-9 w-9 items-center justify-center rounded-full bg-white/90 text-[#1F3A34] shadow-md transition hover:bg-white hover:scale-105";
+
+// ─── Helpers ─────────────────────────────────────────────────────────────────
 
 function getLocalDate() {
   const date = new Date();
@@ -50,9 +85,7 @@ function wholeMonthsUp(start: Date, end: Date) {
 
   return Math.max(
     1,
-    Math.ceil(
-      (end.getTime() - start.getTime()) / millisecondsPerMonth
-    )
+    Math.ceil((end.getTime() - start.getTime()) / millisecondsPerMonth)
   );
 }
 
@@ -68,6 +101,80 @@ function formatMoney(amount: number, currency: string) {
   }
 }
 
+// Accepts plain URL strings or { url, label } objects. A path without a
+// leading slash gets one, because next/image rejects it otherwise.
+function normalizeImages(raw: unknown): Photo[] {
+  if (!Array.isArray(raw)) return [];
+
+  return raw
+    .map((item): Photo | null => {
+      if (typeof item === "string") return { url: item, label: "" };
+
+      if (item && typeof item === "object") {
+        const o = item as { url?: unknown; label?: unknown };
+        if (typeof o.url === "string") {
+          return { url: o.url, label: typeof o.label === "string" ? o.label : "" };
+        }
+      }
+
+      return null;
+    })
+    .filter((photo): photo is Photo => photo !== null)
+    .map(photo => ({ ...photo, url: photo.url.trim() }))
+    .filter(photo => photo.url !== "")
+    .map(photo => ({
+      ...photo,
+      url: /^(https?:\/\/|\/|data:)/.test(photo.url) ? photo.url : `/${photo.url}`,
+    }));
+}
+
+function ChevronLeft() {
+  return (
+    <svg
+      className="h-5 w-5"
+      fill="none"
+      stroke="currentColor"
+      strokeWidth="2"
+      viewBox="0 0 24 24"
+      aria-hidden="true"
+    >
+      <path strokeLinecap="round" strokeLinejoin="round" d="M15 19l-7-7 7-7" />
+    </svg>
+  );
+}
+
+function ChevronRight() {
+  return (
+    <svg
+      className="h-5 w-5"
+      fill="none"
+      stroke="currentColor"
+      strokeWidth="2"
+      viewBox="0 0 24 24"
+      aria-hidden="true"
+    >
+      <path strokeLinecap="round" strokeLinejoin="round" d="M9 5l7 7-7 7" />
+    </svg>
+  );
+}
+
+function CloseIcon() {
+  return (
+    <svg
+      className="h-5 w-5"
+      fill="none"
+      stroke="currentColor"
+      strokeWidth="2"
+      viewBox="0 0 24 24"
+      aria-hidden="true"
+    >
+      <path strokeLinecap="round" strokeLinejoin="round" d="M6 6l12 12M18 6L6 18" />
+    </svg>
+  );
+}
+
+// ─── Page content ────────────────────────────────────────────────────────────
+
 function UnitDetailContent() {
   const { id } = useParams<{ id: string }>();
   const searchParams = useSearchParams();
@@ -78,16 +185,14 @@ function UnitDetailContent() {
   const [loading, setLoading] = useState(true);
   const [notFound, setNotFound] = useState(false);
   const [buildingAddress, setBuildingAddress] = useState("");
+  const [whatsapp, setWhatsapp] = useState("");
 
   const [activeImage, setActiveImage] = useState(0);
-  const [lightboxOpen, setLightboxOpen] = useState(false);
+  const [viewerOpen, setViewerOpen] = useState(false);
+  const [shareNote, setShareNote] = useState("");
 
-  const [moveIn, setMoveIn] = useState(
-    searchParams.get("moveIn") ?? ""
-  );
-  const [moveOut, setMoveOut] = useState(
-    searchParams.get("moveOut") ?? ""
-  );
+  const [moveIn, setMoveIn] = useState(searchParams.get("moveIn") ?? "");
+  const [moveOut, setMoveOut] = useState(searchParams.get("moveOut") ?? "");
 
   const [submitting, setSubmitting] = useState(false);
   const [bookingError, setBookingError] = useState("");
@@ -118,6 +223,7 @@ function UnitDetailContent() {
         }
 
         setUnit(data.data);
+        setActiveImage(0);
       } catch (error) {
         console.error("Failed to load unit:", error);
         setNotFound(true);
@@ -129,9 +235,9 @@ function UnitDetailContent() {
     if (id) loadUnit();
   }, [id]);
 
-  // Load property address
+  // Load property address and WhatsApp number
   useEffect(() => {
-    const loadAddress = async () => {
+    const loadSettings = async () => {
       try {
         const res = await fetch("/api/property-settings");
 
@@ -142,46 +248,75 @@ function UnitDetailContent() {
 
         if (typeof address === "string") {
           setBuildingAddress(address);
-          return;
-        }
-
-        if (address && typeof address === "object") {
+        } else if (address && typeof address === "object") {
           setBuildingAddress(
-            [
-              address.street,
-              address.estate,
-              address.city,
-              address.country,
-            ]
+            [address.street, address.estate, address.city, address.country]
               .filter(Boolean)
               .join(", ")
           );
         }
+
+        const number = data?.data?.whatsapp;
+        if (typeof number === "string") {
+          setWhatsapp(number.replace(/\D/g, ""));
+        }
       } catch {
-        // Property address is optional.
+        // Address and WhatsApp are optional.
       }
     };
 
-    loadAddress();
+    loadSettings();
   }, []);
 
-  const unitName =
-    unit?.Space_name || unit?.Space_id || "Rental Unit";
+  // Photos, with a placeholder when the unit has none
+  const displayImages: Photo[] = useMemo(() => {
+    const photos = normalizeImages(unit?.images);
+    if (photos.length > 0) return photos;
 
-  const images = (unit?.images ?? [])
-    .map((image) =>
-      typeof image === "string" ? image : image?.url ?? ""
-    )
-    .filter(Boolean);
+    return [
+      { url: PLACEHOLDER_IMAGES[unit?.rentalType ?? "long_term"], label: "" },
+    ];
+  }, [unit]);
+
+  const imageCount = displayImages.length;
+  const hasMultiple = imageCount > 1;
+
+  // Previous / next photo, wrapping around at both ends
+  const step = (delta: number) =>
+    setActiveImage(previous => (previous + delta + imageCount) % imageCount);
+
+  // Keyboard navigation for the photo viewer
+  useEffect(() => {
+    if (!viewerOpen) return;
+
+    const handleKeyDown = (event: KeyboardEvent) => {
+      if (event.key === "Escape") setViewerOpen(false);
+
+      if (event.key === "ArrowRight") {
+        setActiveImage(previous => (previous + 1) % imageCount);
+      }
+
+      if (event.key === "ArrowLeft") {
+        setActiveImage(previous => (previous - 1 + imageCount) % imageCount);
+      }
+    };
+
+    window.addEventListener("keydown", handleKeyDown);
+
+    return () => {
+      window.removeEventListener("keydown", handleKeyDown);
+    };
+  }, [viewerOpen, imageCount]);
+
+  const unitName =
+    unit?.title || unit?.Space_name || unit?.Space_id || "Rental unit";
 
   const amenities = unit?.amenities ?? [];
   const pricePerMonth = Number(unit?.pricePerMonth ?? 0);
   const currency = unit?.currency || "USD";
 
   const formattedPrice =
-    pricePerMonth > 0
-      ? formatMoney(pricePerMonth, currency)
-      : "Price on request";
+    pricePerMonth > 0 ? formatMoney(pricePerMonth, currency) : "Price on request";
 
   const months =
     moveIn && moveOut && new Date(moveOut) > new Date(moveIn)
@@ -196,11 +331,6 @@ function UnitDetailContent() {
       : unit?.rentalType === "mid_term"
         ? "virtual"
         : null;
-
-  const galleryPhotos = images.map((url, index) => ({
-    url,
-    caption: `${unitName} - Photo ${index + 1}`,
-  }));
 
   const handleBook = async () => {
     setBookingError("");
@@ -255,15 +385,11 @@ function UnitDetailContent() {
       const data = await res.json().catch(() => ({}));
 
       if (!res.ok || !data.success) {
-        setBookingError(
-          data.message || "Unable to submit your booking request."
-        );
+        setBookingError(data.message || "Unable to submit your booking request.");
         return;
       }
 
-      setBookingSuccess(
-        data.message || "Your booking request has been sent!"
-      );
+      setBookingSuccess(data.message || "Your booking request has been sent!");
     } catch (error) {
       console.error("Booking error:", error);
       setBookingError("Something went wrong. Please try again.");
@@ -312,15 +438,11 @@ function UnitDetailContent() {
       const data = await res.json().catch(() => ({}));
 
       if (!res.ok || !data.success) {
-        setViewingError(
-          data.message || "Unable to request a viewing."
-        );
+        setViewingError(data.message || "Unable to request a viewing.");
         return;
       }
 
-      setViewingSuccess(
-        data.message || "Your viewing request has been sent!"
-      );
+      setViewingSuccess(data.message || "Your viewing request has been sent!");
 
       setShowViewingForm(false);
       setViewingDate("");
@@ -333,47 +455,40 @@ function UnitDetailContent() {
     }
   };
 
-  const openPhoto = (index: number) => {
-    setActiveImage(index);
-    setLightboxOpen(true);
-  };
-
   const shareListing = async () => {
     const url = window.location.href;
 
     try {
       if (navigator.share) {
-        await navigator.share({
-          title: unitName,
-          url,
-        });
+        await navigator.share({ title: unitName, url });
       } else {
         await navigator.clipboard.writeText(url);
-        alert("Listing link copied!");
+        setShareNote("Link copied");
+        setTimeout(() => setShareNote(""), 2500);
       }
     } catch {
       // Sharing may be cancelled by the user.
     }
   };
 
-  const inputClass =
-    "w-full rounded-lg border border-stone-300 bg-white px-3 py-3 text-sm text-stone-900 outline-none transition focus:border-[#7A1B0F] focus:ring-2 focus:ring-[#7A1B0F]/10";
-
-  const labelClass =
-    "mb-2 block text-[11px] font-bold uppercase tracking-wide text-stone-700";
-
   // Loading screen
+  // (overflow-x-clip, not -hidden: -hidden stops sticky elements from sticking)
   if (loading) {
     return (
-      <div className="min-h-screen bg-white">
+      <div className="min-h-screen bg-[#F0E6D3] overflow-x-clip">
         <Navbar />
 
-        <main className="mx-auto max-w-6xl animate-pulse px-5 py-10">
-          <div className="mb-5 h-7 w-1/3 rounded bg-stone-200" />
-          <div className="h-[420px] rounded-2xl bg-stone-200" />
-          <div className="mt-8 h-8 w-1/2 rounded bg-stone-200" />
-          <div className="mt-4 h-4 w-2/3 rounded bg-stone-200" />
-        </main>
+        <div className={`${PAGE_CONTAINER} py-10 px-10 animate-pulse`}>
+          <div className="mb-6 h-4 w-1/3 rounded bg-[#1F3A34]/10" />
+
+          <div className="grid gap-6 lg:grid-cols-5">
+            <div className="lg:col-span-2 lg:row-start-1 h-72 rounded-2xl bg-[#1F3A34]/10" />
+            <div className="lg:col-span-3 lg:col-start-3 lg:row-start-1 space-y-4">
+              <div className="h-64 sm:h-80 rounded-2xl bg-[#1F3A34]/10" />
+              <div className="h-48 rounded-2xl bg-[#1F3A34]/10" />
+            </div>
+          </div>
+        </div>
 
         <Footer />
       </div>
@@ -383,339 +498,531 @@ function UnitDetailContent() {
   // Not found screen
   if (notFound || !unit) {
     return (
-      <div className="min-h-screen bg-white">
+      <div className="min-h-screen bg-[#F0E6D3] overflow-x-clip">
         <Navbar />
 
-        <main className="mx-auto max-w-3xl px-5 py-28 text-center">
-          <div className="mb-5 text-5xl">🏠</div>
-
-          <h1 className="text-3xl font-semibold tracking-tight">
+        <div className={`${PAGE_CONTAINER} py-16 sm:py-24 text-center`}>
+          <h1 className="font-serif font-normal text-2xl md:text-3xl text-[#1F3A34] mb-2">
             Unit not found
           </h1>
 
-          <p className="mt-3 text-sm text-stone-500">
+          <p className="text-[#1F3A34]/70 mb-6">
             This listing may have been removed or is no longer available.
           </p>
 
-          <button
-            type="button"
-            onClick={() => router.push("/units")}
-            className="mt-7 rounded-lg bg-[#7A1B0F] px-6 py-3 text-sm font-semibold text-white transition hover:bg-[#5F140B]"
+          <Link
+            href="/listings"
+            className="inline-block px-6 py-2.5 bg-[#B5532C] text-white text-sm font-medium rounded-full hover:opacity-90 transition"
           >
             Explore available units
-          </button>
-        </main>
+          </Link>
+        </div>
 
         <Footer />
       </div>
     );
   }
 
+  const isListed = unit.status === "active";
+  const currentImage = displayImages[activeImage] ?? displayImages[0];
+
+  const altFor = (photo: Photo, index: number) =>
+    photo.label || `${unitName} – photo ${index + 1}`;
+
+  const mapsUrl = buildingAddress
+    ? `https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(buildingAddress)}`
+    : "";
+
   return (
-    <div className="min-h-screen bg-white text-stone-900">
+    <div className="min-h-screen bg-[#F0E6D3] overflow-x-clip">
       <Navbar />
 
-      <main className="mx-auto max-w-7xl px-5 pb-32 pt-7 sm:px-8 lg:px-10">
-
-        {/* Listing heading */}
-        <section className="mb-5">
-          <button
-            type="button"
-            onClick={() => router.back()}
-            className="mb-5 text-sm text-stone-500 transition hover:text-[#7A1B0F]"
+      {/* Photo viewer: a compact popup, not a full-screen takeover */}
+      {viewerOpen && (
+        <div
+          className="fixed inset-0 z-50 flex items-center justify-center bg-black/60 p-4"
+          onClick={() => setViewerOpen(false)}
+          role="dialog"
+          aria-modal="true"
+          aria-label="Property photos"
+        >
+          <div
+            className="w-full max-w-3xl rounded-2xl bg-white shadow-2xl"
+            onClick={event => event.stopPropagation()}
           >
-            ← Back to listings
-          </button>
+            <div className="relative aspect-[4/3] w-full overflow-hidden rounded-xl bg-[#F0E6D3]">
+              <Image
+                src={currentImage.url}
+                alt={altFor(currentImage, activeImage)}
+                fill
+                sizes="(max-width: 768px) 100vw, 672px"
+                className="object-contain"
+              />
 
-          <div className="flex flex-col justify-between gap-4 sm:flex-row sm:items-start">
-            <div>
-              <h1 className="text-2xl font-semibold tracking-tight sm:text-3xl">
-                {unitName}
-              </h1>
-
-              <div className="mt-3 flex flex-wrap items-center gap-x-3 gap-y-2 text-sm text-stone-600">
-                <span className="font-medium text-[#7A1B0F]">
-                  {RENTAL_TYPE_LABEL[unit.rentalType]}
-                </span>
-
-                {unit.bedrooms !== undefined && (
-                  <>
-                    <span>·</span>
-                    <span>{unit.bedrooms} bedrooms</span>
-                  </>
-                )}
-
-                {buildingAddress && (
-                  <>
-                    <span>·</span>
-                    <span className="underline underline-offset-2">
-                      {buildingAddress}
-                    </span>
-                  </>
-                )}
-              </div>
-            </div>
-
-            <div className="flex items-center gap-4 text-sm">
               <button
                 type="button"
-                onClick={shareListing}
-                className="flex items-center gap-2 rounded-lg px-3 py-2 font-medium underline underline-offset-4 transition hover:bg-stone-100"
+                onClick={() => setViewerOpen(false)}
+                aria-label="Close photos"
+                className={`${CIRCLE_BTN} absolute top-3 right-3`}
               >
-                <span>↗</span>
-                Share
+                <CloseIcon />
               </button>
-            </div>
-          </div>
-        </section>
 
-        {/* Airbnb-style photo gallery */}
-        <section className="relative mb-10">
-          {images.length > 0 ? (
-            <>
-              <div className="grid h-[300px] grid-cols-1 gap-2 overflow-hidden rounded-2xl sm:h-[400px] lg:h-[450px] lg:grid-cols-4 lg:grid-rows-2">
-                {/* Main image */}
-                <button
-                  type="button"
-                  onClick={() => openPhoto(0)}
-                  className={`group relative overflow-hidden bg-stone-100 ${
-                    images.length > 1
-                      ? "lg:col-span-2 lg:row-span-2"
-                      : "lg:col-span-4 lg:row-span-2"
-                  }`}
-                >
-                  <Image
-                    src={images[0]}
-                    alt={unitName}
-                    fill
-                    priority
-                    sizes="(min-width: 1024px) 50vw, 100vw"
-                    className="object-cover transition duration-500 group-hover:scale-[1.03]"
-                  />
-                </button>
-
-                {/* Supporting images */}
-                {images.slice(1, 5).map((url, index) => (
+              {hasMultiple && (
+                <>
                   <button
-                    key={`${url}-${index}`}
                     type="button"
-                    onClick={() => openPhoto(index + 1)}
-                    className="group relative hidden overflow-hidden bg-stone-100 lg:block"
+                    onClick={() => step(-1)}
+                    aria-label="Previous photo"
+                    className={`${CIRCLE_BTN} absolute left-3 top-1/2 -translate-y-1/2`}
                   >
-                    <Image
-                      src={url}
-                      alt={`${unitName} photo ${index + 2}`}
-                      fill
-                      sizes="25vw"
-                      className="object-cover transition duration-500 group-hover:scale-[1.04]"
-                    />
+                    <ChevronLeft />
                   </button>
-                ))}
-              </div>
 
-              {images.length > 1 && (
-                <button
-                  type="button"
-                  onClick={() => openPhoto(0)}
-                  className="absolute bottom-4 right-4 rounded-lg border border-stone-900 bg-white px-4 py-2 text-xs font-semibold text-stone-900 shadow-sm transition hover:bg-stone-100"
-                >
-                  ▦ Show all {images.length} photos
-                </button>
+                  <button
+                    type="button"
+                    onClick={() => step(1)}
+                    aria-label="Next photo"
+                    className={`${CIRCLE_BTN} absolute right-3 top-1/2 -translate-y-1/2`}
+                  >
+                    <ChevronRight />
+                  </button>
+                </>
               )}
 
-              <GalleryLightbox
-                photos={galleryPhotos}
-                showGrid={false}
-                open={lightboxOpen}
-                startIndex={activeImage}
-                onClose={() => setLightboxOpen(false)}
-              />
-            </>
-          ) : (
-            <div className="flex h-[300px] items-center justify-center rounded-2xl bg-stone-100 sm:h-[400px]">
-              <div className="text-center text-stone-500">
-                <div className="text-5xl">🏠</div>
-                <p className="mt-3 text-sm">Photos coming soon</p>
-              </div>
+              <span className="absolute bottom-3 right-3 rounded-full bg-black/50 px-3 py-1 text-xs text-white backdrop-blur-sm">
+                {activeImage + 1} / {imageCount}
+              </span>
             </div>
-          )}
-        </section>
 
-        {/* Main listing content */}
-        <div className="grid grid-cols-1 gap-12 lg:grid-cols-3">
+            {currentImage.label && (
+              <p className="px-1 pt-3 text-sm text-[#3C4A46]">{currentImage.label}</p>
+            )}
+          </div>
+        </div>
+      )}
 
-          {/* Left column */}
-          <div className="space-y-8 lg:col-span-2">
+      <div className={`${PAGE_CONTAINER} pt-8 pb-12 sm:pt-10 sm:pb-16`}>
+        {/* Breadcrumb + share */}
+        <div className="mb-6 flex flex-wrap items-center justify-between gap-3">
+          <nav
+            aria-label="Breadcrumb"
+            className="flex flex-wrap items-center gap-2 text-sm text-[#3C4A46]"
+          >
+            <Link href="/" className="hover:text-[#B5532C] transition">
+              Home
+            </Link>
 
-            {/* Property introduction */}
-            <section className="flex items-start justify-between gap-5 border-b border-stone-200 pb-7">
+            <span aria-hidden="true">›</span>
+
+            <Link href="/listings" className="hover:text-[#B5532C] transition">
+              Listings
+            </Link>
+
+            <span aria-hidden="true">›</span>
+
+            <span
+              aria-current="page"
+              className="text-[#1F3A34] font-medium break-words min-w-0"
+            >
+              {unitName}
+            </span>
+          </nav>
+
+          <div className="flex items-center gap-3">
+            {shareNote && (
+              <span role="status" className="text-xs text-[#3C4A46]">
+                {shareNote}
+              </span>
+            )}
+
+            <button
+              type="button"
+              onClick={shareListing}
+              className="text-sm font-medium text-[#B5532C] underline-offset-4 hover:underline"
+            >
+              Share
+            </button>
+          </div>
+        </div>
+
+        <div className="grid grid-cols-1 gap-6 lg:grid-cols-5 lg:items-start">
+          <div className="contents lg:col-span-3 lg:col-start-3 lg:row-start-1 lg:block">
+
+            {/* ── Photos ── */}
+            <section aria-label="Photos" className="order-1 min-w-0 lg:mb-6">
+              <div className="relative h-64 w-full overflow-hidden rounded-2xl shadow-sm sm:h-80">
+                <Image
+                  src={currentImage.url}
+                  alt={altFor(currentImage, activeImage)}
+                  fill
+                  priority
+                  sizes="(max-width: 1024px) 100vw, 660px"
+                  className="object-cover"
+                />
+
+                <button
+                  type="button"
+                  onClick={() => setViewerOpen(true)}
+                  aria-label="Enlarge photo"
+                  className="absolute inset-0 cursor-zoom-in"
+                />
+
+                {/* Only shown when the unit can't be booked */}
+                {!isListed && (
+                  <span className="pointer-events-none absolute top-3 left-3 rounded-full bg-[#B5532C] px-3 py-1 text-xs font-medium text-white">
+                    Unavailable
+                  </span>
+                )}
+
+                {currentImage.label && (
+                  <span className="pointer-events-none absolute bottom-3 left-3 max-w-[60%] truncate rounded-full bg-black/50 px-3 py-1.5 text-xs text-white backdrop-blur-sm sm:text-sm">
+                    {currentImage.label}
+                  </span>
+                )}
+
+                <span className="pointer-events-none absolute bottom-3 right-3 rounded-full bg-black/50 px-3 py-1.5 text-xs text-white backdrop-blur-sm sm:text-sm">
+                  {activeImage + 1} / {imageCount}
+                </span>
+
+                {hasMultiple && (
+                  <>
+                    <button
+                      type="button"
+                      onClick={() => step(-1)}
+                      aria-label="Previous photo"
+                      className={`${CIRCLE_BTN} absolute left-3 top-1/2 -translate-y-1/2`}
+                    >
+                      <ChevronLeft />
+                    </button>
+
+                    <button
+                      type="button"
+                      onClick={() => step(1)}
+                      aria-label="Next photo"
+                      className={`${CIRCLE_BTN} absolute right-3 top-1/2 -translate-y-1/2`}
+                    >
+                      <ChevronRight />
+                    </button>
+                  </>
+                )}
+              </div>
+
+              {/* Thumbnails */}
+              {hasMultiple && (
+                <div className="mt-3 grid grid-cols-5 gap-2 sm:grid-cols-6">
+                  {displayImages.map((photo, index) => (
+                    <button
+                      key={`${photo.url}-${index}`}
+                      type="button"
+                      onClick={() => setActiveImage(index)}
+                      aria-label={`Show photo ${index + 1}`}
+                      aria-current={activeImage === index}
+                      className={`relative h-14 sm:h-16 rounded-xl overflow-hidden border-2 transition ${
+                        activeImage === index
+                          ? "border-[#B5532C]"
+                          : "border-transparent opacity-80 hover:opacity-100"
+                      }`}
+                    >
+                      <Image
+                        src={photo.url}
+                        alt={altFor(photo, index)}
+                        fill
+                        sizes="(max-width: 768px) 20vw, 110px"
+                        className="object-cover"
+                      />
+                    </button>
+                  ))}
+                </div>
+              )}
+            </section>
+
+            {/* ── Property details ── */}
+            <div className={`${CARD_CLASS} order-3 min-w-0`}>
+              <div className="flex items-start justify-between gap-4">
+                <div className="min-w-0">
+                  <p className={`${EYEBROW_CLASS} mb-2`}>
+                    {RENTAL_TYPE_LABEL[unit.rentalType]}
+                  </p>
+
+                  <h1 className="font-serif font-normal text-2xl md:text-3xl leading-tight tracking-[-0.01em] text-[#1F3A34] break-words">
+                    {unitName}
+                  </h1>
+
+                  {buildingAddress && (
+                    <p className="mt-1.5 text-sm text-[#3C4A46]">
+                      {buildingAddress}
+                      {mapsUrl && (
+                        <>
+                          {" · "}
+                          <a
+                            href={mapsUrl}
+                            target="_blank"
+                            rel="noopener noreferrer"
+                            className="font-medium text-[#B5532C] hover:underline underline-offset-4"
+                          >
+                            View on map
+                          </a>
+                        </>
+                      )}
+                    </p>
+                  )}
+                </div>
+
+                <p className="whitespace-nowrap pt-1 text-xl font-semibold text-[#B5532C]">
+                  {formattedPrice}
+                  {pricePerMonth > 0 && (
+                    <span className="text-sm font-normal text-[#1F3A34]/50">
+                      /month
+                    </span>
+                  )}
+                </p>
+              </div>
+
+              <div className="mt-3 flex flex-wrap gap-2">
+                {unit.bedrooms !== undefined && (
+                  <span className={`${CHIP_CLASS} bg-[#F0E6D3] text-[#1F3A34]`}>
+                    {unit.bedrooms} {unit.bedrooms === 1 ? "bedroom" : "bedrooms"}
+                  </span>
+                )}
+
+                {unit.Minimum_Stay_Days ? (
+                  <span className={`${CHIP_CLASS} bg-[#F0E6D3] text-[#1F3A34]`}>
+                    Minimum stay {unit.Minimum_Stay_Days} days
+                  </span>
+                ) : null}
+
+                {typeof unit.furnished === "boolean" && (
+                  <span className={`${CHIP_CLASS} bg-[#F0E6D3] text-[#1F3A34]`}>
+                    {unit.furnished ? "Furnished" : "Unfurnished"}
+                  </span>
+                )}
+
+                {!isListed && (
+                  <span className={`${CHIP_CLASS} bg-[#B5532C] text-white`}>
+                    Unavailable
+                  </span>
+                )}
+              </div>
+
+              <hr className="my-4 border-[#1F3A34]/10" />
+
               <div>
-                <h2 className="text-xl font-semibold tracking-tight">
+                <h2 className="font-serif font-normal text-lg tracking-[-0.01em] text-[#1F3A34] mb-1.5">
                   About this property
                 </h2>
 
-                <p className="mt-2 text-sm text-stone-500">
-                  {RENTAL_TYPE_LABEL[unit.rentalType]}
-                  {unit.bedrooms !== undefined &&
-                    ` · ${unit.bedrooms} bedrooms`}
+                <p className="whitespace-pre-line text-sm leading-relaxed text-[#4A5A55]">
+                  {unit.description ||
+                    "More information about this property will be available soon. Contact our team to learn more about the space."}
                 </p>
               </div>
 
-              <div className="flex h-14 w-14 shrink-0 items-center justify-center rounded-full bg-[#F8EFED] text-2xl">
-                🏡
-              </div>
-            </section>
+              {amenities.length > 0 && (
+                <div className="mt-5">
+                  <h2 className="font-serif font-normal text-lg tracking-[-0.01em] text-[#1F3A34] mb-2">
+                    What this property offers
+                  </h2>
 
-            {/* Property highlights */}
-            <section className="border-b border-stone-200 pb-8">
-              <h2 className="text-xl font-semibold tracking-tight">
-                Property highlights
-              </h2>
-
-              <div className="mt-6 grid gap-6 sm:grid-cols-2">
-                <div className="flex items-start gap-4">
-                  <div className="flex h-11 w-11 shrink-0 items-center justify-center rounded-xl bg-[#F8EFED] text-xl">
-                    🛏️
-                  </div>
-
-                  <div>
-                    <h3 className="text-sm font-semibold">
-                      Comfortable living
-                    </h3>
-                    <p className="mt-1 text-sm leading-6 text-stone-500">
-                      {unit.bedrooms ?? "Flexible"}{" "}
-                      {unit.bedrooms === 1 ? "bedroom" : "bedrooms"} available
-                      for your stay.
-                    </p>
-                  </div>
-                </div>
-
-                <div className="flex items-start gap-4">
-                  <div className="flex h-11 w-11 shrink-0 items-center justify-center rounded-xl bg-[#F8EFED] text-xl">
-                    📅
-                  </div>
-
-                  <div>
-                    <h3 className="text-sm font-semibold">
-                      Flexible stay
-                    </h3>
-                    <p className="mt-1 text-sm leading-6 text-stone-500">
-                      {unit.Minimum_Stay_Days
-                        ? `Minimum stay of ${unit.Minimum_Stay_Days} days.`
-                        : "Stay duration can be discussed."}
-                    </p>
-                  </div>
-                </div>
-
-                <div className="flex items-start gap-4">
-                  <div className="flex h-11 w-11 shrink-0 items-center justify-center rounded-xl bg-[#F8EFED] text-xl">
-                    🏠
-                  </div>
-
-                  <div>
-                    <h3 className="text-sm font-semibold">
-                      Rental arrangement
-                    </h3>
-                    <p className="mt-1 text-sm leading-6 text-stone-500">
-                      {RENTAL_TYPE_LABEL[unit.rentalType]} accommodation.
-                    </p>
-                  </div>
-                </div>
-
-                <div className="flex items-start gap-4">
-                  <div className="flex h-11 w-11 shrink-0 items-center justify-center rounded-xl bg-[#F8EFED] text-xl">
-                    ✓
-                  </div>
-
-                  <div>
-                    <h3 className="text-sm font-semibold">
-                      Managed property
-                    </h3>
-                    <p className="mt-1 text-sm leading-6 text-stone-500">
-                      Contact the property team for further information.
-                    </p>
-                  </div>
-                </div>
-              </div>
-            </section>
-
-            {/* Description */}
-            <section className="border-b border-stone-200 pb-8">
-              <h2 className="text-xl font-semibold tracking-tight">
-                About the space
-              </h2>
-
-              <p className="mt-5 whitespace-pre-line text-[15px] leading-7 text-stone-600">
-                {unit.description ||
-                  "More information about this property will be available soon. Contact our team to learn more about the space."}
-              </p>
-            </section>
-
-            {/* Amenities */}
-            <section className="border-b border-stone-200 pb-8">
-              <h2 className="text-xl font-semibold tracking-tight">
-                What this property offers
-              </h2>
-
-              {amenities.length > 0 ? (
-                <div className="mt-6 grid grid-cols-1 gap-x-8 gap-y-5 sm:grid-cols-2">
-                  {amenities.map((amenity, index) => (
-                    <div
-                      key={`${amenity}-${index}`}
-                      className="flex items-center gap-3 text-sm text-stone-700"
-                    >
-                      <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-[#F8EFED] text-sm text-[#7A1B0F]">
-                        ✓
+                  <div className="flex flex-wrap gap-1.5">
+                    {amenities.map((amenity, index) => (
+                      <span
+                        key={`${amenity}-${index}`}
+                        className="rounded-full bg-[#F0E6D3] px-2.5 py-1 text-xs text-[#1F3A34]"
+                      >
+                        {amenity}
                       </span>
-
-                      <span>{amenity}</span>
-                    </div>
-                  ))}
+                    ))}
+                  </div>
                 </div>
-              ) : (
-                <p className="mt-4 text-sm text-stone-500">
-                  No amenities have been listed yet.
-                </p>
               )}
-            </section>
+            </div>
+          </div>
 
-            {/* Location */}
-            <section className="border-b border-stone-200 pb-8">
-              <h2 className="text-xl font-semibold tracking-tight">
-                Where you&apos;ll be staying
+          {/* ── Booking form (top left) ── */}
+          <aside
+            aria-labelledby="booking-heading"
+            className="order-2 min-w-0 space-y-5 lg:col-span-2 lg:col-start-1 lg:row-start-1 lg:sticky lg:top-24"
+          >
+            <div>
+              <h2
+                id="booking-heading"
+                className="font-serif font-normal text-2xl md:text-3xl leading-tight tracking-[-0.01em] text-[#1F3A34] mb-2"
+              >
+                Reserve your home
               </h2>
 
-              <p className="mt-3 text-sm leading-7 text-stone-600">
-                {buildingAddress ||
-                  "Contact our team for the property's location details."}
+              <p className="text-sm md:text-base leading-relaxed text-[#1F2D2A]">
+                Choose your dates and request a booking. You won&apos;t be charged
+                when you submit it, because our team reviews every request first.
               </p>
+            </div>
 
-              {buildingAddress && (
-                <a
-                  href={`https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(buildingAddress)}`}
-                  target="_blank"
-                  rel="noopener noreferrer"
-                  className="mt-4 inline-flex items-center gap-2 text-sm font-semibold text-[#7A1B0F] underline underline-offset-4 hover:text-[#5F140B]"
+            <form
+              noValidate
+              aria-labelledby="booking-heading"
+              onSubmit={event => {
+                event.preventDefault();
+                handleBook();
+              }}
+              className={CARD_CLASS}
+            >
+              {/* Rate */}
+              <div className="mb-4 flex items-baseline justify-between gap-3 rounded-xl bg-[#FAF5EC] px-4 py-3">
+                <span className="text-xs text-[#3C4A46]">
+                  {pricePerMonth > 0
+                    ? "Rental payments are charged monthly."
+                    : "Contact us for pricing."}
+                </span>
+
+                <span className="whitespace-nowrap font-semibold text-[#B5532C]">
+                  {formattedPrice}
+                  {pricePerMonth > 0 && (
+                    <span className="text-xs font-normal text-[#1F3A34]/50">
+                      /month
+                    </span>
+                  )}
+                </span>
+              </div>
+
+              {bookingSuccess && (
+                <p
+                  role="status"
+                  className="mb-4 rounded-lg border border-[#1F3A34]/20 bg-[#1F3A34]/10 px-4 py-3 text-sm text-[#1F3A34]"
                 >
-                  View location on Google Maps
-                  <span>↗</span>
-                </a>
+                  {bookingSuccess}
+                </p>
               )}
-            </section>
 
-            {/* Viewing request */}
+              {bookingError && (
+                <p
+                  role="alert"
+                  className="mb-4 rounded-lg border border-red-200 bg-red-50 px-4 py-3 text-sm text-red-700"
+                >
+                  {bookingError}
+                </p>
+              )}
+
+              <div className="grid grid-cols-2 gap-3">
+                <div className="min-w-0">
+                  <label htmlFor="move-in" className={LABEL_CLASS}>
+                    Move-in
+                  </label>
+
+                  <input
+                    id="move-in"
+                    type="date"
+                    min={today}
+                    value={moveIn}
+                    onChange={event => {
+                      setMoveIn(event.target.value);
+                      setBookingError("");
+
+                      if (
+                        moveOut &&
+                        event.target.value &&
+                        moveOut <= event.target.value
+                      ) {
+                        setMoveOut("");
+                      }
+                    }}
+                    className={INPUT_CLASS}
+                  />
+                </div>
+
+                <div className="min-w-0">
+                  <label htmlFor="move-out" className={LABEL_CLASS}>
+                    Move-out
+                  </label>
+
+                  <input
+                    id="move-out"
+                    type="date"
+                    min={moveIn || today}
+                    value={moveOut}
+                    onChange={event => {
+                      setMoveOut(event.target.value);
+                      setBookingError("");
+                    }}
+                    className={INPUT_CLASS}
+                  />
+                </div>
+              </div>
+
+              {/* Estimated price */}
+              {months > 0 && pricePerMonth > 0 && (
+                <div className="mt-4 rounded-xl bg-[#FAF5EC] p-3 text-sm">
+                  <div className="flex justify-between gap-3 text-[#3C4A46]">
+                    <span>
+                      {formatMoney(pricePerMonth, currency)} × {months}{" "}
+                      {months === 1 ? "month" : "months"}
+                    </span>
+                  </div>
+
+                  <div className="mt-2 flex justify-between border-t border-[#1F3A34]/10 pt-2 font-semibold text-[#1F3A34]">
+                    <span>Estimated total</span>
+                    <span>{formatMoney(estimatedTotal, currency)}</span>
+                  </div>
+
+                  <p className="mt-2 text-xs leading-relaxed text-[#3C4A46]">
+                    Final charges and availability are confirmed when your
+                    request is reviewed.
+                  </p>
+                </div>
+              )}
+
+              {isListed ? (
+                <button
+                  type="submit"
+                  disabled={submitting}
+                  className="mt-4 w-full px-6 py-3 bg-[#B5532C] hover:opacity-90 text-white text-sm font-medium rounded-full transition shadow-lg disabled:opacity-60 disabled:cursor-not-allowed"
+                >
+                  {submitting
+                    ? "Sending request..."
+                    : session
+                      ? "Request to Book"
+                      : "Sign in to Book"}
+                </button>
+              ) : (
+                <button
+                  type="button"
+                  disabled
+                  className="mt-4 w-full px-6 py-3 bg-[#1F3A34]/10 text-[#1F3A34]/50 text-sm font-medium rounded-full cursor-not-allowed"
+                >
+                  Unit Not Available
+                </button>
+              )}
+
+              <p className="mt-3 text-center text-xs leading-relaxed text-[#3C4A46]">
+                Your request will be reviewed by the property management team.
+              </p>
+            </form>
+
+            {/* Viewing request: in person for long stays, virtual for mid stays */}
             {viewingMode && (
-              <section className="pb-8">
-                <h2 className="text-xl font-semibold tracking-tight">
-                  Want to see this property first?
+              <section aria-labelledby="viewing-heading" className={CARD_CLASS}>
+                <h2
+                  id="viewing-heading"
+                  className="font-serif font-normal text-lg tracking-[-0.01em] text-[#1F3A34] mb-1.5"
+                >
+                  Want to see it first?
                 </h2>
 
-                <p className="mt-3 text-sm leading-7 text-stone-500">
-                  Request a viewing before making your booking.
+                <p className="text-sm leading-relaxed text-[#3C4A46]">
+                  Request a viewing before you book.{" "}
                   {viewingMode === "in_person"
-                    ? " An in-person viewing is available."
-                    : " A virtual viewing is available."}
+                    ? "An in-person viewing is available."
+                    : "A virtual viewing is available."}
                 </p>
+
+                {viewingSuccess && (
+                  <p
+                    role="status"
+                    className="mt-4 rounded-lg border border-[#1F3A34]/20 bg-[#1F3A34]/10 px-4 py-3 text-sm text-[#1F3A34]"
+                  >
+                    {viewingSuccess}
+                  </p>
+                )}
 
                 {!showViewingForm ? (
                   <button
@@ -726,29 +1033,25 @@ function UnitDetailContent() {
                         return;
                       }
 
+                      setViewingSuccess("");
                       setShowViewingForm(true);
                     }}
-                    className="mt-5 rounded-lg border border-[#7A1B0F] px-5 py-3 text-sm font-semibold text-[#7A1B0F] transition hover:bg-[#7A1B0F]/5"
+                    className="mt-4 w-full px-6 py-2.5 border-2 border-[#B5532C] text-[#B5532C] hover:bg-[#B5532C]/5 text-sm font-medium rounded-full transition"
                   >
-                    Request{" "}
-                    {viewingMode === "in_person"
-                      ? "in-person"
-                      : "virtual"}{" "}
+                    Request {viewingMode === "in_person" ? "in-person" : "virtual"}{" "}
                     viewing
                   </button>
                 ) : (
-                  <div className="mt-5 max-w-lg space-y-4 rounded-xl border border-stone-200 p-5">
-                    <h3 className="font-semibold">
-                      {viewingMode === "in_person"
-                        ? "In-person viewing"
-                        : "Virtual viewing"}
-                    </h3>
-
+                  <form
+                    noValidate
+                    onSubmit={event => {
+                      event.preventDefault();
+                      handleRequestViewing();
+                    }}
+                    className="mt-4 space-y-3"
+                  >
                     <div>
-                      <label
-                        htmlFor="viewing-date"
-                        className={labelClass}
-                      >
+                      <label htmlFor="viewing-date" className={LABEL_CLASS}>
                         Preferred date
                       </label>
 
@@ -757,33 +1060,34 @@ function UnitDetailContent() {
                         type="date"
                         min={today}
                         value={viewingDate}
-                        onChange={(e) => setViewingDate(e.target.value)}
-                        className={inputClass}
+                        onChange={event => setViewingDate(event.target.value)}
+                        className={INPUT_CLASS}
                       />
                     </div>
 
                     <div>
-                      <label
-                        htmlFor="viewing-message"
-                        className={labelClass}
-                      >
-                        Message (optional)
+                      <label htmlFor="viewing-message" className={LABEL_CLASS}>
+                        Message{" "}
+                        <span className="font-normal text-[#1F3A34]/50">
+                          (optional)
+                        </span>
                       </label>
 
                       <textarea
                         id="viewing-message"
                         rows={3}
                         value={viewingMessage}
-                        onChange={(e) =>
-                          setViewingMessage(e.target.value)
-                        }
+                        onChange={event => setViewingMessage(event.target.value)}
                         placeholder="Tell us anything we should know..."
-                        className={inputClass}
+                        className={`${INPUT_CLASS} resize-none`}
                       />
                     </div>
 
                     {viewingError && (
-                      <p role="alert" className="text-sm text-red-600">
+                      <p
+                        role="alert"
+                        className="rounded-lg border border-red-200 bg-red-50 px-4 py-3 text-sm text-red-700"
+                      >
                         {viewingError}
                       </p>
                     )}
@@ -791,213 +1095,64 @@ function UnitDetailContent() {
                     <div className="flex gap-3">
                       <button
                         type="button"
-                        onClick={() => setShowViewingForm(false)}
-                        className="rounded-lg border border-stone-300 px-5 py-2.5 text-sm font-medium transition hover:bg-stone-50"
+                        onClick={() => {
+                          setShowViewingForm(false);
+                          setViewingError("");
+                        }}
+                        className="px-5 py-2.5 border border-[#1F3A34]/20 text-[#1F3A34] hover:bg-[#F0E6D3]/60 text-sm font-medium rounded-full transition"
                       >
                         Cancel
                       </button>
 
                       <button
-                        type="button"
-                        onClick={handleRequestViewing}
+                        type="submit"
                         disabled={viewingSubmitting}
-                        className="flex-1 rounded-lg bg-[#7A1B0F] px-5 py-2.5 text-sm font-semibold text-white transition hover:bg-[#5F140B] disabled:opacity-50"
+                        className="flex-1 px-5 py-2.5 bg-[#B5532C] hover:opacity-90 text-white text-sm font-medium rounded-full transition disabled:opacity-60"
                       >
-                        {viewingSubmitting
-                          ? "Sending..."
-                          : "Send request"}
+                        {viewingSubmitting ? "Sending..." : "Send request"}
                       </button>
                     </div>
-                  </div>
-                )}
-
-                {viewingError && !showViewingForm && (
-                  <p role="alert" className="mt-4 text-sm text-red-600">
-                    {viewingError}
-                  </p>
-                )}
-
-                {viewingSuccess && (
-                  <p
-                    role="status"
-                    className="mt-4 rounded-lg bg-green-50 p-3 text-sm text-green-700"
-                  >
-                    {viewingSuccess}
-                  </p>
+                  </form>
                 )}
               </section>
             )}
-          </div>
-
-          {/* Right column - reservation card */}
-          <aside id="booking" className="lg:col-span-1">
-            <div className="rounded-2xl border border-stone-200 bg-white p-6 shadow-[0_4px_24px_rgba(0,0,0,0.07)] lg:sticky lg:top-24">
-
-              {/* Price */}
-              <div className="mb-6">
-                <p className="text-2xl font-semibold tracking-tight">
-                  {formattedPrice}
-                </p>
-
-                <p className="mt-1 text-sm text-stone-500">
-                  {pricePerMonth > 0
-                    ? "per month"
-                    : "Contact us for pricing"}
-                </p>
-              </div>
-
-              {/* Date selection */}
-              <div className="overflow-hidden rounded-xl border border-stone-300">
-                <div className="grid grid-cols-2 divide-x divide-stone-300">
-                  <div className="p-3">
-                    <label htmlFor="move-in" className={labelClass}>
-                      Move-in
-                    </label>
-
-                    <input
-                      id="move-in"
-                      type="date"
-                      min={today}
-                      value={moveIn}
-                      onChange={(e) => {
-                        setMoveIn(e.target.value);
-
-                        if (
-                          moveOut &&
-                          e.target.value &&
-                          moveOut <= e.target.value
-                        ) {
-                          setMoveOut("");
-                        }
-                      }}
-                      className="w-full text-xs outline-none"
-                    />
-                  </div>
-
-                  <div className="p-3">
-                    <label htmlFor="move-out" className={labelClass}>
-                      Move-out
-                    </label>
-
-                    <input
-                      id="move-out"
-                      type="date"
-                      min={moveIn || today}
-                      value={moveOut}
-                      onChange={(e) => setMoveOut(e.target.value)}
-                      className="w-full text-xs outline-none"
-                    />
-                  </div>
-                </div>
-              </div>
-
-              {/* Estimated price */}
-              {months > 0 && pricePerMonth > 0 && (
-                <div className="mt-5 space-y-3 text-sm">
-                  <div className="flex justify-between gap-3 text-stone-600">
-                    <span>
-                      {formatMoney(pricePerMonth, currency)} × {months}{" "}
-                      {months === 1 ? "month" : "months"}
-                    </span>
-
-                    <span className="font-medium">
-                      {formatMoney(estimatedTotal, currency)}
-                    </span>
-                  </div>
-
-                  <div className="flex justify-between border-t border-stone-200 pt-4 font-semibold">
-                    <span>Estimated total</span>
-                    <span>
-                      {formatMoney(estimatedTotal, currency)}
-                    </span>
-                  </div>
-
-                  <p className="text-xs leading-5 text-stone-500">
-                    Final charges and availability will be confirmed
-                    when your request is reviewed.
-                  </p>
-                </div>
-              )}
-
-              {/* Booking messages */}
-              {bookingError && (
-                <p
-                  role="alert"
-                  className="mt-4 rounded-lg bg-red-50 p-3 text-sm text-red-700"
-                >
-                  {bookingError}
-                </p>
-              )}
-
-              {bookingSuccess && (
-                <p
-                  role="status"
-                  className="mt-4 rounded-lg bg-green-50 p-3 text-sm text-green-700"
-                >
-                  {bookingSuccess}
-                </p>
-              )}
-
-              {/* Booking button */}
-              <button
-                type="button"
-                onClick={handleBook}
-                disabled={submitting || unit.status !== "active"}
-                className="mt-6 w-full rounded-xl bg-[#7A1B0F] py-3.5 text-sm font-semibold text-white transition duration-200 hover:bg-[#5F140B] disabled:cursor-not-allowed disabled:opacity-50"
-              >
-                {submitting
-                  ? "Sending request..."
-                  : "Request to book"}
-              </button>
-
-              {unit.status !== "active" && (
-                <p className="mt-3 text-center text-xs text-stone-500">
-                  This property is currently unavailable.
-                </p>
-              )}
-
-              <p className="mt-4 text-center text-xs leading-5 text-stone-500">
-                You won&apos;t be charged when submitting a booking
-                request.
-              </p>
-
-              {/* Reservation information */}
-              <div className="mt-6 border-t border-stone-200 pt-5">
-                <div className="flex items-start gap-3">
-                  <span className="text-lg">🔒</span>
-
-                  <p className="text-xs leading-5 text-stone-500">
-                    Your booking request will be reviewed by the
-                    property management team.
-                  </p>
-                </div>
-              </div>
-            </div>
           </aside>
         </div>
-      </main>
-
-      {/* Mobile reservation bar */}
-      <div className="fixed inset-x-0 bottom-0 z-40 border-t border-stone-200 bg-white px-5 py-3 shadow-[0_-4px_15px_rgba(0,0,0,0.06)] lg:hidden">
-        <div className="mx-auto flex max-w-7xl items-center justify-between gap-4">
-          <div>
-            <p className="text-lg font-semibold text-stone-900">
-              {formattedPrice}
-            </p>
-
-            <p className="text-xs text-stone-500">
-              {pricePerMonth > 0 ? "per month" : "Contact for pricing"}
-            </p>
-          </div>
-
-          <a
-            href="#booking"
-            className="rounded-xl bg-[#7A1B0F] px-6 py-3 text-sm font-semibold text-white transition hover:bg-[#5F140B]"
-          >
-            Choose dates
-          </a>
-        </div>
       </div>
+
+      {/* ── Help / CTA (same as the listings page) ── */}
+      <section className="bg-[#1F3A34] py-12 md:py-16 px-4 sm:px-6">
+        <div className="max-w-3xl mx-auto text-center">
+          <h2 className="font-serif font-normal text-3xl md:text-4xl leading-tight tracking-[-0.01em] text-[#FAF5EC] mb-4">
+            Not sure which stay fits?
+          </h2>
+
+          <p className="text-base md:text-lg leading-relaxed text-[#FAF5EC]/80 max-w-2xl mx-auto mb-8">
+            Tell us your dates and what you need. We will match you, and for mid
+            and long stays set up a visit before you commit.
+          </p>
+
+          <div className="flex flex-col sm:flex-row gap-3 justify-center">
+            <Link
+              href="/contact"
+              className="px-6 py-3 bg-[#B5532C] hover:opacity-90 text-white text-sm font-semibold rounded-full transition duration-200 shadow-lg whitespace-nowrap"
+            >
+              Request a Viewing
+            </Link>
+
+            {whatsapp && (
+              <a
+                href={`https://wa.me/${whatsapp}`}
+                target="_blank"
+                rel="noreferrer"
+                className="px-6 py-3 border-2 border-white text-white text-sm font-semibold rounded-full hover:bg-white/10 transition duration-200 whitespace-nowrap"
+              >
+                Chat on WhatsApp
+              </a>
+            )}
+          </div>
+        </div>
+      </section>
 
       <Footer />
     </div>
@@ -1006,11 +1161,7 @@ function UnitDetailContent() {
 
 export default function UnitDetailPage() {
   return (
-    <Suspense
-      fallback={
-        <div className="min-h-screen bg-white" />
-      }
-    >
+    <Suspense fallback={<div className="min-h-screen bg-[#F0E6D3]" />}>
       <UnitDetailContent />
     </Suspense>
   );

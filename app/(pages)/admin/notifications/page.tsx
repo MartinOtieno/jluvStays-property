@@ -38,10 +38,10 @@ function getNotificationMeta(type: string): {
   bg: string;
   category: FilterType;
 } {
-  if (type?.includes("booking")) return { icon: <Icons.Calendar />, accent: "text-[#7A1B0F]",   bg: "bg-[#7A1B0F]/10", category: "booking" };
-  if (type?.includes("viewing")) return { icon: <Icons.Eye />,      accent: "text-violet-600",  bg: "bg-violet-50",    category: "viewing" };
-  if (type === "welcome")        return { icon: <Icons.Info />,     accent: "text-emerald-600", bg: "bg-emerald-50",   category: "system"  };
-  return                                { icon: <Icons.Info />,     accent: "text-slate-500",   bg: "bg-slate-100",    category: "system"  };
+  if (type?.includes("booking")) return { icon: <Icons.Calendar />, accent: "text-[#B5532C]", bg: "bg-[#B5532C]/10", category: "booking" };
+  if (type?.includes("viewing")) return { icon: <Icons.Eye />,      accent: "text-[#1F3A34]", bg: "bg-[#1F3A34]/10", category: "viewing" };
+  if (type === "welcome")        return { icon: <Icons.Info />,     accent: "text-[#6B4E16]", bg: "bg-[#D4BF9B]/30", category: "system"  };
+  return                                { icon: <Icons.Info />,     accent: "text-[#1F3A34]/70", bg: "bg-[#1F3A34]/5", category: "system"  };
 }
 
 function timeAgo(date: string): string {
@@ -63,6 +63,14 @@ const FILTER_TABS: { key: FilterType; label: string }[] = [
   { key: "viewing", label: "Viewings" },
   { key: "system",  label: "System"   },
 ];
+
+
+// ─── Style tokens (shared with the Units admin page) ──────────────────────────
+
+const FOCUS =
+  "focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#B5532C] focus-visible:ring-offset-2";
+
+const PILL_BTN = `inline-flex items-center justify-center gap-1.5 h-8 px-3 rounded-full border text-xs font-medium transition disabled:opacity-50 disabled:cursor-not-allowed ${FOCUS}`;
 
 // ─── Page ─────────────────────────────────────────────────────────────────────
 
@@ -161,47 +169,54 @@ export default function AdminNotificationsPage() {
   const unreadCount = notifications.filter(n => !n.isRead).length;
   const readCount   = notifications.filter(n => n.isRead).length;
 
-  return (
-    <div className="space-y-6 max-w-3xl">
 
-      {/* Toast */}
+  return (
+    <div className="max-w-4xl">
+      {/* TOAST */}
       {toastMsg && (
-        <div className="fixed bottom-6 right-6 z-50 bg-slate-900 text-white text-sm px-4 py-3 rounded-xl shadow-xl animate-fade-in">
+        <div
+          role="status"
+          className="fixed bottom-6 right-6 z-50 bg-[#1F3A34] text-white text-sm px-5 py-3 rounded-xl shadow-xl"
+        >
           {toastMsg}
         </div>
       )}
 
-      {/* Header */}
-      <div className="flex items-start justify-between gap-4 flex-wrap">
+      {/* PAGE HEADER */}
+      <div className="flex flex-wrap items-center justify-between gap-4 mb-8">
         <div>
-          <h1 className="text-2xl font-bold text-slate-900 flex items-center gap-2.5">
+          <h1 className="font-serif font-normal text-3xl text-[#1F3A34] flex items-center gap-3">
             Notifications
             {unreadCount > 0 && (
-              <span className="inline-flex items-center justify-center h-6 min-w-[24px] px-1.5 bg-[#7A1B0F] text-white text-xs font-bold rounded-full">
+              <span className="inline-flex items-center justify-center h-6 min-w-[24px] px-2 bg-[#B5532C] text-white font-sans text-xs font-semibold rounded-full">
                 {unreadCount}
               </span>
             )}
           </h1>
-          <p className="text-slate-500 text-sm mt-0.5">
+
+          <p className="text-[#1F3A34]/70 text-sm mt-1">
             {unreadCount > 0
-              ? `${unreadCount} unread notification${unreadCount !== 1 ? "s" : ""}`
-              : "You're all caught up"}
+              ? `${unreadCount} unread notification${unreadCount !== 1 ? "s" : ""}.`
+              : "You're all caught up."}
           </p>
         </div>
 
-        <div className="flex gap-2">
+        <div className="flex gap-2 flex-wrap">
           {unreadCount > 0 && (
             <button
+              type="button"
               onClick={markAllRead}
-              className="flex items-center gap-2 px-3 py-2 text-sm text-slate-600 border border-slate-200 rounded-xl hover:bg-slate-50 transition"
+              className={`${PILL_BTN} h-10 px-5 text-sm border-[#1F3A34]/25 text-[#1F3A34] hover:bg-[#1F3A34] hover:text-white`}
             >
               <Icons.CheckAll /> Mark all read
             </button>
           )}
+
           {readCount > 0 && (
             <button
+              type="button"
               onClick={clearAllRead}
-              className="flex items-center gap-2 px-3 py-2 text-sm text-red-500 border border-red-200 rounded-xl hover:bg-red-50 transition"
+              className={`${PILL_BTN} h-10 px-5 text-sm border-red-200 text-red-600 hover:bg-red-600 hover:text-white`}
             >
               <Icons.Trash /> Clear read
             </button>
@@ -209,137 +224,178 @@ export default function AdminNotificationsPage() {
         </div>
       </div>
 
-      {/* Summary pills */}
-      <div className="flex gap-3 flex-wrap">
+      {/* SUMMARY CARDS */}
+      <div className="grid grid-cols-3 gap-2 sm:gap-4 mb-8">
         {[
-          { label: "Total",  value: notifications.length, color: "bg-slate-100 text-slate-700"    },
-          { label: "Unread", value: unreadCount,          color: "bg-[#7A1B0F]/10 text-[#7A1B0F]"  },
-          { label: "Read",   value: readCount,            color: "bg-emerald-100 text-emerald-700" },
-        ].map(p => (
-          <div key={p.label} className={`${p.color} px-4 py-2 rounded-xl text-sm font-medium`}>
-            <span className="font-bold">{p.value}</span> {p.label}
+          { label: "Total",  value: notifications.length, color: "text-[#1F3A34]" },
+          { label: "Unread", value: unreadCount,          color: "text-[#B5532C]" },
+          { label: "Read",   value: readCount,            color: "text-[#1F3A34]/60" },
+        ].map((card) => (
+          <div
+            key={card.label}
+            className="bg-white border border-[#1F3A34]/10 rounded-2xl p-3 sm:p-5 min-w-0"
+          >
+            <p className="text-[11px] sm:text-xs text-[#1F3A34]/70 uppercase tracking-wide sm:tracking-wider truncate">
+              {card.label}
+            </p>
+            <p className={`text-2xl font-semibold mt-2 tabular-nums ${card.color}`}>
+              {card.value}
+            </p>
           </div>
         ))}
       </div>
 
-      {/* Filter tabs */}
-      <div className="flex gap-1 bg-slate-100 rounded-xl p-1 flex-wrap">
-        {FILTER_TABS.map(tab => {
-          const count =
-            tab.key === "all"    ? notifications.length :
-            tab.key === "unread" ? unreadCount :
-            notifications.filter(n => getNotificationMeta(n.type).category === tab.key).length;
+      {/* FILTERS */}
+      <div className="bg-white rounded-2xl border border-[#1F3A34]/10 p-5 mb-6">
+        <div className="flex gap-2 flex-wrap">
+          {FILTER_TABS.map((tab) => {
+            const count =
+              tab.key === "all"    ? notifications.length :
+              tab.key === "unread" ? unreadCount :
+              notifications.filter(n => getNotificationMeta(n.type).category === tab.key).length;
 
-          return (
-            <button
-              key={tab.key}
-              onClick={() => setFilter(tab.key)}
-              className={`flex items-center gap-1.5 px-3 py-1.5 text-sm font-medium rounded-lg transition ${
-                filter === tab.key
-                  ? "bg-white text-slate-900 shadow-sm"
-                  : "text-slate-500 hover:text-slate-700"
-              }`}
-            >
-              {tab.label}
-              {count > 0 && (
-                <span className={`text-[10px] font-bold px-1.5 py-0.5 rounded-full ${
-                  filter === tab.key ? "bg-[#7A1B0F]/10 text-[#7A1B0F]" : "bg-slate-200 text-slate-500"
-                }`}>
-                  {count}
-                </span>
-              )}
-            </button>
-          );
-        })}
+            const isActive = filter === tab.key;
+
+            return (
+              <button
+                type="button"
+                key={tab.key}
+                aria-pressed={isActive}
+                onClick={() => setFilter(tab.key)}
+                className={`flex items-center gap-2 px-4 py-2 rounded-full text-sm font-medium border transition ${FOCUS} ${
+                  isActive
+                    ? "bg-[#1F3A34] border-[#1F3A34] text-white"
+                    : "border-[#1F3A34]/20 bg-white text-[#1F3A34] hover:bg-[#F0E6D3]/60"
+                }`}
+              >
+                {tab.label}
+                {count > 0 && (
+                  <span
+                    className={`text-xs font-semibold px-1.5 rounded-full ${
+                      isActive ? "bg-white/20 text-white" : "bg-[#1F3A34]/10 text-[#1F3A34]/80"
+                    }`}
+                  >
+                    {count}
+                  </span>
+                )}
+              </button>
+            );
+          })}
+        </div>
       </div>
 
-      {/* List */}
-      <div className="space-y-2">
+      {/* LIST */}
+      <h2 className="font-serif text-xl text-[#1F3A34] mb-4">
+        {FILTER_TABS.find((tab) => tab.key === filter)?.label} notifications
+      </h2>
+
+      <div className="space-y-3">
         {loading ? (
-          Array.from({ length: 5 }).map((_, i) => (
-            <div key={i} className="bg-white rounded-2xl border border-slate-100 shadow-sm p-5 animate-pulse flex gap-4">
-              <div className="w-10 h-10 bg-slate-200 rounded-xl flex-shrink-0" />
+          Array.from({ length: 4 }).map((_, i) => (
+            <div
+              key={i}
+              className="bg-white border border-[#1F3A34]/10 rounded-2xl p-5 animate-pulse flex gap-4"
+            >
+              <div className="w-11 h-11 bg-[#1F3A34]/10 rounded-full flex-shrink-0" />
               <div className="flex-1 space-y-2">
-                <div className="h-4 bg-slate-200 rounded w-48" />
-                <div className="h-3 bg-slate-100 rounded w-full" />
-                <div className="h-3 bg-slate-100 rounded w-24" />
+                <div className="h-4 bg-[#1F3A34]/10 rounded w-1/3" />
+                <div className="h-4 bg-[#1F3A34]/10 rounded w-2/3" />
               </div>
             </div>
           ))
         ) : filtered.length === 0 ? (
-          <div className="bg-white rounded-2xl border border-slate-100 shadow-sm py-20 text-center">
-            <div className="w-14 h-14 bg-slate-100 rounded-2xl flex items-center justify-center mx-auto mb-4 text-slate-400">
-              <Icons.Bell />
-            </div>
-            <p className="text-slate-600 font-semibold">No notifications here</p>
-            <p className="text-slate-400 text-sm mt-1">
+          <div className="text-center py-20 bg-white rounded-2xl border border-[#1F3A34]/10 px-6">
+            <h2 className="font-serif text-2xl text-[#1F3A34] mb-2">
+              No notifications here
+            </h2>
+
+            <p className="text-[#1F3A34]/70 text-sm">
               {filter === "unread"
-                ? "Nothing unread — you're all caught up!"
+                ? "Nothing unread. You're all caught up."
                 : "No notifications in this category yet."}
             </p>
           </div>
         ) : (
-          filtered.map(n => {
+          filtered.map((n) => {
             const meta = getNotificationMeta(n.type);
+
             return (
-              <div
+              <article
                 key={n._id}
-                className={`relative bg-white rounded-2xl border shadow-sm p-5 flex gap-4 transition group ${
-                  n.isRead ? "border-slate-100" : "border-[#7A1B0F]/30 bg-[#7A1B0F]/5"
+                className={`relative rounded-2xl border p-5 flex gap-4 transition ${
+                  n.isRead
+                    ? "bg-white border-[#1F3A34]/10"
+                    : "bg-[#FAF5EC] border-[#B5532C]/30"
                 }`}
               >
-                {/* Unread dot */}
-                {!n.isRead && (
-                  <span className="absolute top-5 right-5 w-2 h-2 bg-[#7A1B0F] rounded-full" />
-                )}
-
                 {/* Icon */}
-                <div className={`w-10 h-10 ${meta.bg} rounded-xl flex items-center justify-center ${meta.accent} flex-shrink-0 mt-0.5`}>
+                <div
+                  className={`w-11 h-11 ${meta.bg} ${meta.accent} rounded-full flex items-center justify-center flex-shrink-0`}
+                  aria-hidden="true"
+                >
                   {meta.icon}
                 </div>
 
                 {/* Content */}
-                <div className="flex-1 min-w-0 pr-6">
-                  <p className={`text-sm font-semibold ${n.isRead ? "text-slate-700" : "text-slate-900"}`}>
-                    {n.title}
-                  </p>
-                  <p className="text-sm text-slate-500 mt-0.5 leading-relaxed">
+                <div className="flex-1 min-w-0">
+                  <div className="flex items-start justify-between gap-3">
+                    <h3
+                      className={`text-sm text-[#1F3A34] ${
+                        n.isRead ? "font-medium" : "font-semibold"
+                      }`}
+                    >
+                      {!n.isRead && (
+                        <span
+                          className="inline-block w-2 h-2 bg-[#B5532C] rounded-full mr-2 align-middle"
+                          aria-label="Unread"
+                        />
+                      )}
+                      {n.title}
+                    </h3>
+
+                    <time
+                      dateTime={n.createdAt}
+                      className="text-xs text-[#1F3A34]/70 whitespace-nowrap flex-shrink-0"
+                    >
+                      {timeAgo(n.createdAt)}
+                    </time>
+                  </div>
+
+                  <p className="text-sm text-[#1F3A34]/80 mt-1 leading-relaxed">
                     {n.message}
                   </p>
-                  <div className="flex items-center gap-3 mt-2 flex-wrap">
-                    <p className="text-xs text-slate-400">{timeAgo(n.createdAt)}</p>
+
+                  <div className="flex items-center gap-2 mt-3 flex-wrap">
                     {n.link && (
                       <a
                         href={n.link}
-                        className="text-xs text-[#7A1B0F] hover:opacity-80 flex items-center gap-1 font-medium"
+                        className={`${PILL_BTN} border-[#B5532C]/30 text-[#B5532C] hover:bg-[#B5532C] hover:text-white`}
                       >
-                        <Icons.Link /> View →
+                        <Icons.Link /> View details
                       </a>
                     )}
+
+                    {!n.isRead && (
+                      <button
+                        type="button"
+                        onClick={() => markRead(n._id)}
+                        className={`${PILL_BTN} border-[#1F3A34]/25 text-[#1F3A34] hover:bg-[#1F3A34] hover:text-white`}
+                      >
+                        <Icons.Check /> Mark read
+                      </button>
+                    )}
+
+                    <button
+                      type="button"
+                      onClick={() => deleteNotification(n._id)}
+                      disabled={deleting === n._id}
+                      className={`${PILL_BTN} border-red-200 text-red-600 hover:bg-red-600 hover:text-white`}
+                    >
+                      <Icons.Trash /> Delete
+                    </button>
                   </div>
                 </div>
-
-                {/* Actions — visible on hover */}
-                <div className="absolute top-4 right-4 flex gap-1 opacity-0 group-hover:opacity-100 transition">
-                  {!n.isRead && (
-                    <button
-                      onClick={() => markRead(n._id)}
-                      title="Mark as read"
-                      className="p-1.5 text-slate-400 hover:text-[#7A1B0F] hover:bg-[#7A1B0F]/10 rounded-lg transition"
-                    >
-                      <Icons.Check />
-                    </button>
-                  )}
-                  <button
-                    onClick={() => deleteNotification(n._id)}
-                    disabled={deleting === n._id}
-                    title="Delete"
-                    className="p-1.5 text-slate-400 hover:text-red-500 hover:bg-red-50 rounded-lg transition disabled:opacity-50"
-                  >
-                    <Icons.Trash />
-                  </button>
-                </div>
-              </div>
+              </article>
             );
           })
         )}

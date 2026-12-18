@@ -221,17 +221,42 @@ export default function Navbar() {
                   {/* ── Notification Bell ── */}
                   <div className="relative" ref={bellRef}>
                     <button
-                      onClick={() => { setBellOpen(v => !v); setDropdownOpen(false); }}
-                      className={`relative px-3 h-9 flex items-center justify-center rounded-full transition text-sm font-medium ${
+                      type="button"
+                      onClick={() => {
+                        setBellOpen(v => !v);
+                        setDropdownOpen(false);
+                      }}
+                      className={`relative h-10 w-10 flex items-center justify-center rounded-full transition ${
                         lightText
                           ? "text-white/90 hover:text-white hover:bg-white/10"
                           : "text-[#1F3A34]/70 hover:text-[#1F3A34] hover:bg-[#1F3A34]/10"
                       }`}
-                      aria-label="Notifications"
+                      aria-label={
+                        unreadCount > 0
+                          ? `Notifications, ${unreadCount} unread`
+                          : "Notifications"
+                      }
+                      title="Notifications"
                     >
-                      Notifications
+                      {/* Bell icon */}
+                      <svg
+                        xmlns="http://www.w3.org/2000/svg"
+                        viewBox="0 0 24 24"
+                        fill="none"
+                        stroke="currentColor"
+                        strokeWidth="1.8"
+                        strokeLinecap="round"
+                        strokeLinejoin="round"
+                        className="w-6 h-6"
+                        aria-hidden="true"
+                      >
+                        <path d="M18 8a6 6 0 0 0-12 0c0 7-3 7-3 9h18c0-2-3-2-3-9" />
+                        <path d="M10 21h4" />
+                      </svg>
+
+                      {/* Unread notification badge */}
                       {unreadCount > 0 && (
-                        <span className="absolute -top-0.5 -right-0.5 min-w-[18px] h-[18px] bg-red-500 text-white text-[10px] font-semibold rounded-full flex items-center justify-center px-1 leading-none">
+                        <span className="absolute top-0 right-0 min-w-[18px] h-[18px] px-1 rounded-full bg-red-500 text-white text-[10px] font-bold flex items-center justify-center ring-2 ring-[#FAF5EC]">
                           {unreadCount > 99 ? "99+" : unreadCount}
                         </span>
                       )}

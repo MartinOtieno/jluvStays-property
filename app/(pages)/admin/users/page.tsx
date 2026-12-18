@@ -22,6 +22,7 @@ interface User {
   role?: UserRole;
   status?: "active" | "suspended";
   photo?: string;
+  password?: string;
   createdAt?: string;
 }
 
@@ -73,6 +74,7 @@ const DEFAULT_FORM: Omit<User, "_id" | "createdAt"> = {
   role: "guest",
   status: "active",
   photo: "",
+  password: "",
 };
 
 const ROLE_COLORS: Record<UserRole, string> = {
@@ -113,6 +115,7 @@ export default function AdminUsersPage() {
   const [editingId, setEditingId] = useState<string | null>(null);
   const [photoPreview, setPhotoPreview] = useState<string | null>(null);
   const [saving, setSaving] = useState(false);
+  const [showPassword, setShowPassword] = useState(false);
 
   const [toast, setToast] = useState<{
     msg: string;
@@ -190,6 +193,7 @@ export default function AdminUsersPage() {
     setFormData(DEFAULT_FORM);
     setPhotoPreview(null);
     setEditingId(null);
+    setShowPassword(false);
     setDrawerMode("add");
   }
 
@@ -201,7 +205,9 @@ export default function AdminUsersPage() {
       role: user.role || "guest",
       status: user.status || "active",
       photo: user.photo || "",
+      password: "",
     });
+    setShowPassword(false);
 
     setPhotoPreview(user.photo || null);
     setEditingId(user._id);
@@ -243,6 +249,18 @@ export default function AdminUsersPage() {
       return;
     }
 
+    const password = formData.password ?? "";
+
+    if (drawerMode === "add" && password.length < 8) {
+      showToast("Password must be at least 8 characters", "error");
+      return;
+    }
+
+    if (drawerMode === "edit" && password && password.length < 8) {
+      showToast("New password must be at least 8 characters", "error");
+      return;
+    }
+
     setSaving(true);
 
     try {
@@ -260,7 +278,10 @@ export default function AdminUsersPage() {
         headers: {
           "Content-Type": "application/json",
         },
-        body: JSON.stringify(formData),
+        // On edit, a blank password means "keep the current one".
+        body: JSON.stringify(
+          password ? formData : { ...formData, password: undefined }
+        ),
       });
 
       if (!response.ok) {
@@ -378,14 +399,108 @@ export default function AdminUsersPage() {
     {} as Record<string, number>
   );
 
+  // --------------------------------------------------
+  // STYLE TOKENS (shared with the Units admin page)
+  // --------------------------------------------------
+
+  const INPUT_CLASS =
+    "w-full px-4 py-2.5 border border-[#1F3A34]/20 rounded-xl bg-white text-sm text-[#1F3A34] placeholder:text-[#1F3A34]/40 focus:outline-none focus:ring-2 focus:ring-[#B5532C] focus:border-transparent";
+  const LABEL_CLASS = "block text-sm font-medium text-[#1F3A34] mb-1";
+  const SECTION_TITLE_CLASS =
+    "text-xs font-semibold uppercase tracking-[0.2em] text-[#B5532C]";
+  const TH_CLASS =
+    "px-5 py-4 text-xs font-semibold uppercase tracking-wider text-[#D4BF9B] border-r border-white/15 last:border-r-0";
+  const TD_CLASS = "px-5 py-4 border-r border-[#1F3A34]/15 last:border-r-0";
+  const FOCUS =
+    "focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#B5532C] focus-visible:ring-offset-2";
+  const PILL_BTN = `inline-flex items-center justify-center h-8 px-3 rounded-full border text-xs font-medium transition disabled:opacity-50 ${FOCUS}`;
+
+  const ROLE_STYLE: Record<UserRole, string> = {
+    admin: "bg-[#1F3A34] text-white",
+    staff: "bg-[#D4BF9B]/30 text-[#6B4E16]",
+    tenant: "bg-[#B5532C]/10 text-[#B5532C]",
+    guest: "bg-[#1F3A34]/5 text-[#1F3A34]/70",
+  };
+
+  const activeCount = users.filter((u) => u.status !== "suspended").length;
+  const suspendedCount = users.filter((u) => u.status === "suspended").length;
+
+  const StatusBadge = ({ user }: { user: User }) => (
+    <span
+      className={`inline-flex items-center gap-1.5 px-2.5 py-1 text-xs font-semibold rounded-full ${
+        user.status === "suspended"
+          ? "bg-red-50 text-red-700"
+          : "bg-[#1F3A34]/10 text-[#1F3A34]"
+      }`}
+    >
+      <span
+        className={`w-1.5 h-1.5 rounded-full ${
+          user.status === "suspended" ? "bg-red-600" : "bg-[#1F3A34]"
+        }`}
+      />
+      {user.status === "suspended" ? "Suspended" : "Active"}
+    </span>
+  );
+
+  const RoleBadge = ({ role }: { role: UserRole }) => (
+    <span
+      className={`px-2.5 py-1 text-xs font-semibold rounded-full whitespace-nowrap ${ROLE_STYLE[role]}`}
+    >
+      {ROLE_LABELS[role]}
+    </span>
+  );
+
+  const Avatar = ({ user }: { user: User }) => (
+    <div className="relative w-12 h-12 rounded-full overflow-hidden flex-shrink-0 bg-[#F0E6D3] ring-2 ring-white shadow-sm">
+      <Image
+        src={user.photo?.trim() ? user.photo : "/avatar.png"}
+        alt={user.name}
+        fill
+        sizes="48px"
+        className="object-cover"
+      />
+    </div>
+  );
+
+  const RowActions = ({ user }: { user: User }) => (
+    <div className="flex flex-row flex-nowrap items-center gap-2">
+      <button
+        type="button"
+        onClick={() => openEdit(user)}
+        className={`${PILL_BTN} border-[#1F3A34]/25 text-[#1F3A34] hover:bg-[#1F3A34] hover:text-white`}
+      >
+        Edit
+      </button>
+      <button
+        type="button"
+        onClick={() => toggleStatus(user)}
+        className={`${PILL_BTN} ${
+          user.status === "suspended"
+            ? "border-[#1F3A34]/25 bg-[#1F3A34]/5 text-[#1F3A34] hover:bg-[#1F3A34] hover:text-white"
+            : "border-[#B5532C]/30 text-[#B5532C] hover:bg-[#B5532C] hover:text-white"
+        }`}
+      >
+        {user.status === "suspended" ? "Activate" : "Suspend"}
+      </button>
+      <button
+        type="button"
+        onClick={() => setConfirmDelete(user._id)}
+        className={`${PILL_BTN} border-red-200 text-red-600 hover:bg-red-600 hover:text-white`}
+      >
+        Delete
+      </button>
+    </div>
+  );
+
   return (
-    <div className="min-h-screen bg-gray-50 font-sans text-black">
-      {/* Toast */}
+    <div>
+      {/* TOAST */}
       {toast && (
         <div
-          className={`fixed top-4 right-4 z-50 px-4 py-3 rounded-xl shadow-lg text-sm font-medium transition-all ${
+          role={toast.type === "error" ? "alert" : "status"}
+          className={`fixed top-4 right-4 z-50 px-5 py-3 rounded-xl shadow-lg text-sm font-medium ${
             toast.type === "success"
-              ? "bg-emerald-600 text-white"
+              ? "bg-[#1F3A34] text-white"
               : "bg-red-600 text-white"
           }`}
         >
@@ -393,16 +508,22 @@ export default function AdminUsersPage() {
         </div>
       )}
 
-      {/* Delete confirmation */}
+      {/* DELETE CONFIRMATION */}
       {confirmDelete && (
-        <div className="fixed inset-0 bg-black/40 backdrop-blur-sm z-50 flex items-center justify-center p-4">
-          <div className="bg-white rounded-2xl shadow-2xl p-6 w-full max-w-sm">
-            <div className="w-12 h-12 rounded-full bg-red-100 flex items-center justify-center mx-auto mb-4 text-red-600">
+        <div
+          role="dialog"
+          aria-modal="true"
+          aria-labelledby="delete-title"
+          className="fixed inset-0 bg-[#1F3A34]/40 backdrop-blur-sm z-50 flex items-center justify-center p-4"
+        >
+          <div className="bg-white rounded-2xl shadow-2xl p-6 w-full max-w-sm border border-[#1F3A34]/10">
+            <div className="w-12 h-12 rounded-full bg-red-50 flex items-center justify-center mx-auto mb-4 text-red-600">
               <svg
                 className="w-6 h-6"
                 fill="none"
                 viewBox="0 0 24 24"
                 stroke="currentColor"
+                aria-hidden="true"
               >
                 <path
                   strokeLinecap="round"
@@ -414,30 +535,29 @@ export default function AdminUsersPage() {
             </div>
 
             <div className="text-center">
-              <h3 className="font-bold text-black mb-1">
+              <h3
+                id="delete-title"
+                className="font-serif text-xl text-[#1F3A34] mb-1"
+              >
                 Delete user?
               </h3>
-
-              <p className="text-sm text-slate-600 mb-6">
+              <p className="text-sm text-[#1F3A34]/70 mb-6">
                 This action cannot be undone.
               </p>
             </div>
 
             <div className="flex gap-3">
               <button
-                onClick={() =>
-                  setConfirmDelete(null)
-                }
-                className="flex-1 px-4 py-2 text-sm border border-slate-200 rounded-xl text-black hover:bg-slate-50 transition"
+                type="button"
+                onClick={() => setConfirmDelete(null)}
+                className={`flex-1 px-4 py-2.5 text-sm font-medium border border-[#1F3A34]/20 rounded-full text-[#1F3A34] hover:bg-[#F0E6D3]/60 transition ${FOCUS}`}
               >
                 Cancel
               </button>
-
               <button
-                onClick={() =>
-                  deleteUser(confirmDelete)
-                }
-                className="flex-1 px-4 py-2 text-sm font-semibold bg-red-600 hover:bg-red-700 text-white rounded-xl transition"
+                type="button"
+                onClick={() => deleteUser(confirmDelete)}
+                className={`flex-1 px-4 py-2.5 text-sm font-medium bg-red-600 hover:bg-red-700 text-white rounded-full transition ${FOCUS}`}
               >
                 Delete
               </button>
@@ -446,37 +566,45 @@ export default function AdminUsersPage() {
         </div>
       )}
 
-      {/* Add/Edit drawer */}
+      {/* ADD / EDIT DRAWER */}
       {drawerOpen && (
         <div className="fixed inset-0 z-40 flex">
           <div
-            className="flex-1 bg-black/30 backdrop-blur-sm"
+            className="flex-1 bg-[#1F3A34]/30 backdrop-blur-sm"
             onClick={closeDrawer}
           />
 
-          <div className="w-full max-w-lg bg-white shadow-2xl flex flex-col">
-            <div className="flex items-center justify-between px-6 py-5 border-b border-slate-100">
+          <div
+            role="dialog"
+            aria-modal="true"
+            aria-labelledby="drawer-title"
+            className="w-full max-w-lg bg-white shadow-2xl flex flex-col"
+          >
+            <div className="flex items-start justify-between gap-4 bg-[#FAF5EC] border-b border-[#1F3A34]/10 px-6 py-5">
               <div>
-                <h2 className="text-base font-bold text-black">
-                  {drawerMode === "add"
-                    ? "Add New User"
-                    : "Edit User"}
+                <h2
+                  id="drawer-title"
+                  className="font-serif font-normal text-2xl text-[#1F3A34]"
+                >
+                  {drawerMode === "add" ? "Add a New User" : "Edit User"}
                 </h2>
-
-                <p className="text-xs text-slate-600 mt-0.5">
-                  Manage account information and access level
+                <p className="text-[#1F3A34]/70 text-sm mt-1">
+                  Manage account information and access level.
                 </p>
               </div>
 
               <button
+                type="button"
                 onClick={closeDrawer}
-                className="w-8 h-8 rounded-lg hover:bg-slate-100 flex items-center justify-center transition text-black"
+                aria-label="Close"
+                className={`w-9 h-9 rounded-full hover:bg-[#1F3A34]/10 flex items-center justify-center transition text-[#1F3A34] ${FOCUS}`}
               >
                 <svg
                   className="w-4 h-4"
                   fill="none"
                   viewBox="0 0 24 24"
                   stroke="currentColor"
+                  aria-hidden="true"
                 >
                   <path
                     strokeLinecap="round"
@@ -488,853 +616,562 @@ export default function AdminUsersPage() {
               </button>
             </div>
 
-            <div className="flex-1 overflow-y-auto px-6 py-6 space-y-5">
+            <div className="flex-1 overflow-y-auto px-6 py-6 space-y-8">
               {/* Photo */}
-              <div className="flex flex-col items-center gap-3">
-                <div
-                  onClick={() =>
-                    fileInputRef.current?.click()
-                  }
-                  className="relative w-20 h-20 rounded-full cursor-pointer group overflow-hidden border-2 border-dashed border-slate-200 hover:border-[#7A1B0F] transition"
-                >
-                  {photoPreview ? (
-                    <Image
-                      src={photoPreview}
-                      alt="Preview"
-                      fill
-                      sizes="80px"
-                      className="object-cover"
-                    />
-                  ) : (
-                    <div className="w-full h-full flex items-center justify-center bg-slate-50">
-                      <svg
-                        className="w-7 h-7 text-black"
-                        fill="none"
-                        viewBox="0 0 24 24"
-                        stroke="currentColor"
-                      >
-                        <path
-                          strokeLinecap="round"
-                          strokeLinejoin="round"
-                          strokeWidth={1.5}
-                          d="M16 7a4 4 0 11-8 0 4 4 0 018 0zM12 14a7 7 0 00-7 7h14a7 7 0 00-7-7z"
-                        />
-                      </svg>
-                    </div>
-                  )}
+              <section>
+                <h3 className={`${SECTION_TITLE_CLASS} mb-4`}>Profile photo</h3>
 
-                  <div className="absolute inset-0 bg-black/30 opacity-0 group-hover:opacity-100 flex items-center justify-center transition">
-                    <svg
-                      className="w-5 h-5 text-white"
-                      fill="none"
-                      viewBox="0 0 24 24"
-                      stroke="currentColor"
-                    >
-                      <path
-                        strokeLinecap="round"
-                        strokeLinejoin="round"
-                        strokeWidth={2}
-                        d="M3 9a2 2 0 012-2h.93a2 2 0 001.664-.89l.812-1.22A2 2 0 0110.07 4h3.86a2 2 0 011.664.89l.812 1.22A2 2 0 0118.07 7H19a2 2 0 012 2v9a2 2 0 01-2 2H5a2 2 0 01-2-2V9z"
+                <div className="flex items-center gap-4 border border-[#1F3A34]/10 rounded-2xl p-4 bg-[#FAF5EC]">
+                  <button
+                    type="button"
+                    onClick={() => fileInputRef.current?.click()}
+                    aria-label={photoPreview ? "Change photo" : "Upload photo"}
+                    className={`relative w-24 h-24 flex-shrink-0 rounded-full overflow-hidden border-2 border-dashed border-[#1F3A34]/25 hover:border-[#B5532C] transition bg-white group ${FOCUS}`}
+                  >
+                    {photoPreview ? (
+                      <Image
+                        src={photoPreview}
+                        alt="Preview"
+                        fill
+                        sizes="96px"
+                        className="object-cover"
                       />
-                      <path
-                        strokeLinecap="round"
-                        strokeLinejoin="round"
-                        strokeWidth={2}
-                        d="M15 13a3 3 0 11-6 0 3 3 0 016 0z"
-                      />
-                    </svg>
+                    ) : (
+                      <span className="w-full h-full flex items-center justify-center text-[#1F3A34]/50">
+                        <svg
+                          className="w-8 h-8"
+                          fill="none"
+                          viewBox="0 0 24 24"
+                          stroke="currentColor"
+                          aria-hidden="true"
+                        >
+                          <path
+                            strokeLinecap="round"
+                            strokeLinejoin="round"
+                            strokeWidth={1.5}
+                            d="M16 7a4 4 0 11-8 0 4 4 0 018 0zM12 14a7 7 0 00-7 7h14a7 7 0 00-7-7z"
+                          />
+                        </svg>
+                      </span>
+                    )}
+
+                    <span className="absolute inset-0 bg-black/40 opacity-0 group-hover:opacity-100 group-focus-visible:opacity-100 transition flex items-center justify-center text-white text-xs">
+                      {photoPreview ? "Change" : "Upload"}
+                    </span>
+                  </button>
+
+                  <input
+                    ref={fileInputRef}
+                    type="file"
+                    accept="image/*"
+                    className="hidden"
+                    onChange={handlePhotoChange}
+                  />
+
+                  <div>
+                    <p className="text-sm font-medium text-[#1F3A34]">
+                      {photoPreview ? "Photo added" : "No photo yet"}
+                    </p>
+                    <p className="text-xs text-[#1F3A34]/70 mt-1">
+                      Click the circle to upload an image.
+                    </p>
                   </div>
                 </div>
+              </section>
 
-                <input
-                  ref={fileInputRef}
-                  type="file"
-                  accept="image/*"
-                  className="hidden"
-                  onChange={handlePhotoChange}
-                />
+              {/* Details */}
+              <section>
+                <h3 className={`${SECTION_TITLE_CLASS} mb-4`}>User details</h3>
 
-                <p className="text-xs text-slate-600">
-                  Click to upload photo
-                </p>
-              </div>
+                <div className="space-y-5">
+                  {[
+                    {
+                      label: "Full name",
+                      key: "name",
+                      type: "text",
+                      placeholder: "Jane Doe",
+                      required: true,
+                    },
+                    {
+                      label: "Email address",
+                      key: "email",
+                      type: "email",
+                      placeholder: "jane@example.com",
+                      required: true,
+                    },
+                    {
+                      label: "Phone number",
+                      key: "phone",
+                      type: "tel",
+                      placeholder: "+254 700 000 000",
+                      required: false,
+                    },
+                  ].map(({ label, key, type, placeholder, required }) => (
+                    <div key={key}>
+                      <label htmlFor={`user-${key}`} className={LABEL_CLASS}>
+                        {label}
+                        {required && <span className="text-red-600"> *</span>}
+                      </label>
 
-              {/* Text fields */}
-              {[
-                {
-                  label: "Full Name",
-                  key: "name",
-                  type: "text",
-                  placeholder: "Jane Doe",
-                },
-                {
-                  label: "Email Address",
-                  key: "email",
-                  type: "email",
-                  placeholder: "jane@example.com",
-                },
-                {
-                  label: "Phone Number",
-                  key: "phone",
-                  type: "tel",
-                  placeholder: "+254 700 000 000",
-                },
-              ].map(
-                ({
-                  label,
-                  key,
-                  type,
-                  placeholder,
-                }) => (
-                  <div key={key}>
-                    <label className="block text-xs font-semibold text-black mb-1.5">
-                      {label}
+                      <input
+                        id={`user-${key}`}
+                        type={type}
+                        placeholder={placeholder}
+                        value={
+                          (formData as Record<string, string>)[key] || ""
+                        }
+                        onChange={(e) =>
+                          setFormData((f) => ({
+                            ...f,
+                            [key]: e.target.value,
+                          }))
+                        }
+                        className={INPUT_CLASS}
+                      />
+                    </div>
+                  ))}
+
+                  <div>
+                    <label htmlFor="user-password" className={LABEL_CLASS}>
+                      {drawerMode === "add" ? "Password" : "New password"}
+                      {drawerMode === "add" && (
+                        <span className="text-red-600"> *</span>
+                      )}
                     </label>
 
-                    <input
-                      type={type}
-                      placeholder={placeholder}
-                      value={
-                        (
-                          formData as Record<
-                            string,
-                            string
-                          >
-                        )[key] || ""
-                      }
+                    <div className="relative">
+                      <input
+                        id="user-password"
+                        type={showPassword ? "text" : "password"}
+                        autoComplete="new-password"
+                        placeholder={
+                          drawerMode === "add"
+                            ? "At least 8 characters"
+                            : "Leave blank to keep current password"
+                        }
+                        value={formData.password ?? ""}
+                        onChange={(e) =>
+                          setFormData((f) => ({
+                            ...f,
+                            password: e.target.value,
+                          }))
+                        }
+                        className={`${INPUT_CLASS} pr-16`}
+                      />
+
+                      <button
+                        type="button"
+                        onClick={() => setShowPassword((s) => !s)}
+                        aria-label={
+                          showPassword ? "Hide password" : "Show password"
+                        }
+                        aria-pressed={showPassword}
+                        className={`absolute right-2 top-1/2 -translate-y-1/2 px-3 py-1 rounded-full text-xs font-medium text-[#B5532C] hover:bg-[#B5532C]/10 transition ${FOCUS}`}
+                      >
+                        {showPassword ? "Hide" : "Show"}
+                      </button>
+                    </div>
+
+                    <p className="text-xs text-[#1F3A34]/70 mt-1">
+                      {drawerMode === "add"
+                        ? "The user signs in with this password."
+                        : "Only fill this in to reset the user's password."}
+                    </p>
+                  </div>
+                </div>
+              </section>
+
+              {/* Access */}
+              <section>
+                <h3 className={`${SECTION_TITLE_CLASS} mb-4`}>Access</h3>
+
+                <div className="space-y-5">
+                  <div>
+                    <label htmlFor="user-role" className={LABEL_CLASS}>
+                      Access role
+                    </label>
+
+                    <select
+                      id="user-role"
+                      value={formData.role}
                       onChange={(e) =>
                         setFormData((f) => ({
                           ...f,
-                          [key]: e.target.value,
+                          role: e.target.value as UserRole,
                         }))
                       }
-                      className="w-full border border-slate-200 rounded-xl px-3 py-2.5 text-sm text-black placeholder-slate-400 focus:outline-none focus:ring-2 focus:ring-[#7A1B0F] focus:border-transparent transition"
-                    />
-                  </div>
-                )
-              )}
-
-              {/* Access Role */}
-              <div>
-                <label className="block text-xs font-semibold text-black mb-1.5">
-                  Access Role
-                </label>
-
-                <select
-                  value={formData.role}
-                  onChange={(e) =>
-                    setFormData((f) => ({
-                      ...f,
-                      role: e.target.value as UserRole,
-                    }))
-                  }
-                  className="w-full border border-slate-200 rounded-xl px-3 py-2.5 text-sm text-black focus:outline-none focus:ring-2 focus:ring-[#7A1B0F] focus:border-transparent transition bg-white"
-                >
-                  <option value="admin">
-                    Admin
-                  </option>
-
-                  {/* <option value="staff">
-                    Staff
-                  </option> */}
-
-                  <option value="tenant">
-                    Tenant
-                  </option>
-
-                  <option value="guest">
-                    Guest
-                  </option>
-                </select>
-
-                <p className="text-xs text-slate-600 mt-1.5">
-                  Choose the level of access for this account.
-                </p>
-              </div>
-
-              {/* Account status */}
-              <div>
-                <label className="block text-xs font-semibold text-black mb-2">
-                  Account Status
-                </label>
-
-                <div className="flex gap-2">
-                  {(
-                    ["active", "suspended"] as const
-                  ).map((status) => (
-                    <button
-                      key={status}
-                      onClick={() =>
-                        setFormData((f) => ({
-                          ...f,
-                          status,
-                        }))
-                      }
-                      className={`flex-1 py-2 rounded-xl text-sm font-semibold border transition ${
-                        formData.status === status
-                          ? status === "active"
-                            ? "bg-emerald-600 border-emerald-600 text-white"
-                            : "bg-red-600 border-red-600 text-white"
-                          : "border-slate-200 text-black hover:bg-slate-50"
-                      }`}
+                      className={INPUT_CLASS}
                     >
-                      {status.charAt(0).toUpperCase() +
-                        status.slice(1)}
-                    </button>
-                  ))}
+                      <option value="admin">Admin</option>
+
+                      {/* <option value="staff">
+                        Staff
+                      </option> */}
+
+                      <option value="tenant">Tenant</option>
+                      <option value="guest">Guest</option>
+                    </select>
+
+                    <p className="text-xs text-[#1F3A34]/70 mt-1">
+                      Choose the level of access for this account.
+                    </p>
+                  </div>
+
+                  <div>
+                    <span className={LABEL_CLASS}>Account status</span>
+
+                    <div className="flex gap-2">
+                      {(["active", "suspended"] as const).map((status) => (
+                        <button
+                          type="button"
+                          key={status}
+                          aria-pressed={formData.status === status}
+                          onClick={() =>
+                            setFormData((f) => ({
+                              ...f,
+                              status,
+                            }))
+                          }
+                          className={`flex-1 py-2.5 rounded-full text-sm font-medium border transition ${FOCUS} ${
+                            formData.status === status
+                              ? status === "active"
+                                ? "bg-[#1F3A34] border-[#1F3A34] text-white"
+                                : "bg-red-600 border-red-600 text-white"
+                              : "border-[#1F3A34]/20 text-[#1F3A34] hover:bg-[#F0E6D3]/60"
+                          }`}
+                        >
+                          {status.charAt(0).toUpperCase() + status.slice(1)}
+                        </button>
+                      ))}
+                    </div>
+                  </div>
                 </div>
-              </div>
+              </section>
             </div>
 
-            <div className="px-6 py-4 border-t border-slate-100 flex gap-3">
+            <div className="px-6 py-4 border-t border-[#1F3A34]/10 flex gap-3 bg-white">
               <button
+                type="button"
                 onClick={closeDrawer}
-                className="flex-1 px-4 py-2.5 text-sm font-medium text-black border border-slate-200 rounded-xl hover:bg-slate-50 transition"
+                className={`flex-1 px-6 py-2.5 border border-[#1F3A34]/20 text-[#1F3A34] hover:bg-[#F0E6D3]/60 text-sm font-medium rounded-full transition ${FOCUS}`}
               >
                 Cancel
               </button>
 
               <button
+                type="button"
                 onClick={saveUser}
                 disabled={saving}
-                className="flex-1 px-4 py-2.5 text-sm font-semibold bg-[#7A1B0F] hover:bg-[#64160C] disabled:opacity-60 text-white rounded-xl transition"
+                className={`flex-1 px-6 py-2.5 bg-[#B5532C] hover:opacity-90 disabled:opacity-50 text-white text-sm font-medium rounded-full transition flex items-center justify-center gap-2 ${FOCUS}`}
               >
-                {saving
-                  ? "Saving…"
-                  : drawerMode === "add"
-                    ? "Add User"
-                    : "Save Changes"}
+                {saving ? (
+                  <>
+                    <span className="w-4 h-4 border-2 border-white border-t-transparent rounded-full animate-spin" />
+                    Saving...
+                  </>
+                ) : drawerMode === "add" ? (
+                  "Add User"
+                ) : (
+                  "Save Changes"
+                )}
               </button>
             </div>
           </div>
         </div>
       )}
 
-      {/* Main Page */}
-      <div className="max-w-7xl mx-auto px-4 sm:px-6 py-8 space-y-6">
-        {/* Header */}
-        <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4">
-          <div>
-            <h1 className="text-2xl font-bold text-black">
-              Users
-            </h1>
+      {/* PAGE HEADER */}
+      <div className="flex flex-wrap items-center justify-between gap-4 mb-8">
+        <div>
+          <h1 className="font-serif font-normal text-3xl text-[#1F3A34]">
+            Users
+          </h1>
+          <p className="text-[#1F3A34]/70 text-sm mt-1">
+            Manage users, access roles and account status.
+          </p>
+        </div>
 
-            <p className="text-sm text-slate-600 mt-0.5">
-              Manage users, access roles and account status
-            </p>
-          </div>
+        <button
+          type="button"
+          onClick={openAdd}
+          className={`px-5 py-2.5 bg-[#B5532C] hover:opacity-90 text-white text-sm font-medium rounded-full transition shadow-sm ${FOCUS}`}
+        >
+          + Add User
+        </button>
+      </div>
 
-          <button
-            onClick={openAdd}
-            className="flex items-center justify-center gap-2 px-4 py-2.5 bg-[#7A1B0F] hover:bg-[#64160C] text-white text-sm font-semibold rounded-xl transition shadow-sm"
-          >
-            <svg
-              width="16"
-              height="16"
-              fill="none"
-              viewBox="0 0 24 24"
-              stroke="currentColor"
-              strokeWidth={2.5}
+      {/* SUMMARY CARDS */}
+      <div className="grid grid-cols-3 gap-2 sm:gap-4 mb-8">
+        <div className="bg-white border border-[#1F3A34]/10 rounded-2xl p-3 sm:p-5 min-w-0">
+          <p className="text-[11px] sm:text-xs text-[#1F3A34]/70 uppercase tracking-wide sm:tracking-wider truncate">
+            Total Users
+          </p>
+          <p className="text-2xl font-semibold text-[#1F3A34] mt-2">{total}</p>
+        </div>
+        <div className="bg-white border border-[#1F3A34]/10 rounded-2xl p-3 sm:p-5 min-w-0">
+          <p className="text-[11px] sm:text-xs text-[#1F3A34]/70 uppercase tracking-wide sm:tracking-wider truncate">
+            Active
+          </p>
+          <p className="text-2xl font-semibold text-[#1F3A34] mt-2">
+            {activeCount}
+          </p>
+        </div>
+        <div className="bg-white border border-[#1F3A34]/10 rounded-2xl p-3 sm:p-5 min-w-0">
+          <p className="text-[11px] sm:text-xs text-[#1F3A34]/70 uppercase tracking-wide sm:tracking-wider truncate">
+            Suspended
+          </p>
+          <p className="text-2xl font-semibold text-red-700 mt-2">
+            {suspendedCount}
+          </p>
+        </div>
+      </div>
+
+      {/* FILTERS */}
+      <div className="bg-white rounded-2xl border border-[#1F3A34]/10 p-5 mb-6 space-y-4">
+        <div className="flex flex-col lg:flex-row lg:items-center gap-4">
+          <div className="relative flex-1 max-w-md">
+            <span
+              className="absolute left-4 top-1/2 -translate-y-1/2 text-[#1F3A34]/50"
+              aria-hidden="true"
             >
-              <path d="M12 5v14M5 12h14" />
-            </svg>
+              <svg
+                width="16"
+                height="16"
+                fill="none"
+                viewBox="0 0 24 24"
+                stroke="currentColor"
+                strokeWidth={2}
+              >
+                <circle cx="11" cy="11" r="8" />
+                <path d="M21 21l-4.35-4.35" />
+              </svg>
+            </span>
 
-            Add User
-          </button>
-        </div>
-
-        {/* Filters */}
-        <div className="bg-white rounded-2xl border border-slate-200 shadow-sm px-5 py-4 space-y-4">
-          <div className="flex flex-col lg:flex-row gap-4">
-            {/* Search */}
-            <div className="relative flex-1 max-w-md">
-              <span className="absolute left-3 top-1/2 -translate-y-1/2 text-black">
-                <svg
-                  width="16"
-                  height="16"
-                  fill="none"
-                  viewBox="0 0 24 24"
-                  stroke="currentColor"
-                  strokeWidth={2}
-                >
-                  <circle
-                    cx="11"
-                    cy="11"
-                    r="8"
-                  />
-
-                  <path d="M21 21l-4.35-4.35" />
-                </svg>
-              </span>
-
-              <input
-                type="text"
-                placeholder="Search by name, email or phone..."
-                className="w-full pl-9 pr-3 py-2.5 text-sm text-black border border-slate-200 rounded-xl focus:outline-none focus:ring-2 focus:ring-[#7A1B0F] focus:border-transparent transition"
-                value={search}
-                onChange={(e) =>
-                  setSearch(e.target.value)
-                }
-              />
-            </div>
-
-            {/* Role filters */}
-            <div className="flex gap-2 flex-wrap">
-              {FILTER_TABS.map(
-                ({ key, label }) => (
-                  <button
-                    key={key}
-                    onClick={() => {
-                      setActiveTab(key);
-
-                      if (key !== "staff") {
-                        setStaffPosition("all");
-                      }
-                    }}
-                    className={`px-3.5 py-2.5 rounded-xl text-sm font-semibold border transition ${
-                      activeTab === key
-                        ? "bg-[#7A1B0F] border-[#7A1B0F] text-white shadow-sm"
-                        : "border-slate-200 bg-white text-black hover:border-[#7A1B0F] hover:text-[#7A1B0F]"
-                    }`}
-                  >
-                    {label}
-                  </button>
-                )
-              )}
-            </div>
+            <input
+              type="text"
+              aria-label="Search users"
+              placeholder="Search by name, email or phone..."
+              className={`${INPUT_CLASS} pl-10`}
+              value={search}
+              onChange={(e) => setSearch(e.target.value)}
+            />
           </div>
 
-          {/* Staff filters */}
-          {activeTab === "staff" && (
-            <div className="border-t border-slate-100 pt-4">
-              <div className="flex flex-col gap-3">
-                <div>
-                  <p className="text-sm font-semibold text-black">
-                    Staff Categories
-                  </p>
+          <div className="flex gap-2 flex-wrap">
+            {FILTER_TABS.map(({ key, label }) => (
+              <button
+                type="button"
+                key={key}
+                aria-pressed={activeTab === key}
+                onClick={() => {
+                  setActiveTab(key);
 
-                  <p className="text-xs text-slate-600 mt-0.5">
-                    Filter staff by their job title.
-                  </p>
-                </div>
-
-                <div className="flex flex-wrap gap-2">
-                  <button
-                    onClick={() =>
-                      setStaffPosition("all")
-                    }
-                    className={`px-3 py-1.5 rounded-full text-xs font-semibold border transition ${
-                      staffPosition === "all"
-                        ? "bg-[#7A1B0F] border-[#7A1B0F] text-white"
-                        : "border-slate-200 bg-white text-black hover:border-[#7A1B0F] hover:text-[#7A1B0F]"
-                    }`}
-                  >
-                    All Staff
-                  </button>
-
-                  {STAFF_POSITIONS.map(
-                    (position) => (
-                      <button
-                        key={position}
-                        onClick={() =>
-                          setStaffPosition(position)
-                        }
-                        className={`px-3 py-1.5 rounded-full text-xs font-semibold border transition ${
-                          staffPosition === position
-                            ? "bg-[#7A1B0F] border-[#7A1B0F] text-white"
-                            : "bg-[#7A1B0F]/10 border-transparent text-[#7A1B0F] hover:bg-[#7A1B0F]/20"
-                        }`}
-                      >
-                        {position}
-
-                        <span className="ml-1.5 opacity-70">
-                          {staffCounts[position] ?? 0}
-                        </span>
-                      </button>
-                    )
-                  )}
-                </div>
-              </div>
-            </div>
-          )}
+                  if (key !== "staff") {
+                    setStaffPosition("all");
+                  }
+                }}
+                className={`px-4 py-2 rounded-full text-sm font-medium border transition ${FOCUS} ${
+                  activeTab === key
+                    ? "bg-[#1F3A34] border-[#1F3A34] text-white"
+                    : "border-[#1F3A34]/20 bg-white text-[#1F3A34] hover:bg-[#F0E6D3]/60"
+                }`}
+              >
+                {label}
+              </button>
+            ))}
+          </div>
         </div>
 
-        {/* Users Table */}
-        <div className="bg-white rounded-2xl border border-slate-200 shadow-sm overflow-hidden">
-          {loading ? (
-            <div className="divide-y divide-slate-100">
-              {Array.from({ length: 5 }).map(
-                (_, i) => (
-                  <div
-                    key={i}
-                    className="grid grid-cols-[minmax(280px,2fr)_minmax(150px,1fr)_120px_120px_120px] gap-6 items-center px-6 py-4 animate-pulse"
-                  >
-                    <div className="flex items-center gap-3">
-                      <div className="w-11 h-11 bg-slate-200 rounded-full flex-shrink-0" />
+        {activeTab === "staff" && (
+          <div className="border-t border-[#1F3A34]/10 pt-4">
+            <h3 className={SECTION_TITLE_CLASS}>Staff categories</h3>
+            <p className="text-xs text-[#1F3A34]/70 mt-1 mb-3">
+              Filter staff by their job title.
+            </p>
 
-                      <div className="space-y-2">
-                        <div className="h-3.5 bg-slate-200 rounded w-32" />
-                        <div className="h-3 bg-slate-100 rounded w-48" />
-                      </div>
-                    </div>
+            <div className="flex flex-wrap gap-2">
+              <button
+                type="button"
+                aria-pressed={staffPosition === "all"}
+                onClick={() => setStaffPosition("all")}
+                className={`px-3.5 py-1.5 rounded-full text-xs font-medium border transition ${FOCUS} ${
+                  staffPosition === "all"
+                    ? "bg-[#B5532C] border-[#B5532C] text-white"
+                    : "border-[#B5532C]/30 bg-[#B5532C]/10 text-[#B5532C] hover:bg-[#B5532C]/20"
+                }`}
+              >
+                All Staff
+              </button>
 
-                    <div className="h-3 bg-slate-100 rounded w-28" />
-
-                    <div className="h-6 bg-slate-100 rounded-full w-20 mx-auto" />
-
-                    <div className="h-6 bg-slate-100 rounded-full w-20 mx-auto" />
-
-                    <div className="h-8 bg-slate-100 rounded-lg w-24 ml-auto" />
-                  </div>
-                )
-              )}
-            </div>
-          ) : visibleUsers.length === 0 ? (
-            <div className="py-16 text-center">
-              <div className="w-12 h-12 bg-slate-100 rounded-full flex items-center justify-center mx-auto mb-3 text-black">
-                <svg
-                  width="20"
-                  height="20"
-                  fill="none"
-                  viewBox="0 0 24 24"
-                  stroke="currentColor"
-                  strokeWidth={1.8}
+              {STAFF_POSITIONS.map((position) => (
+                <button
+                  type="button"
+                  key={position}
+                  aria-pressed={staffPosition === position}
+                  onClick={() => setStaffPosition(position)}
+                  className={`px-3.5 py-1.5 rounded-full text-xs font-medium border transition ${FOCUS} ${
+                    staffPosition === position
+                      ? "bg-[#B5532C] border-[#B5532C] text-white"
+                      : "border-[#B5532C]/30 bg-[#B5532C]/10 text-[#B5532C] hover:bg-[#B5532C]/20"
+                  }`}
                 >
-                  <circle
-                    cx="12"
-                    cy="8"
-                    r="4"
-                  />
-
-                  <path d="M4 20v-1a6 6 0 016-6h4a6 6 0 016 6v1" />
-                </svg>
-              </div>
-
-              <p className="text-black font-semibold">
-                No users found
-              </p>
-
-              <p className="text-slate-600 text-sm mt-1">
-                {activeTab === "staff" &&
-                staffPosition !== "all"
-                  ? `No staff members found in ${staffPosition}.`
-                  : "Try adjusting your search or filters."}
-              </p>
+                  {position}
+                  <span className="ml-1.5 opacity-80">
+                    {staffCounts[position] ?? 0}
+                  </span>
+                </button>
+              ))}
             </div>
-          ) : (
-            <>
-              {/* Desktop Table */}
-              <div className="hidden md:block overflow-x-auto">
-                <div className="min-w-[900px]">
-                  {/* Header */}
-                  <div className="grid grid-cols-[minmax(280px,2fr)_minmax(150px,1fr)_120px_120px_120px] gap-6 items-center px-6 py-4 bg-slate-50 border-b border-slate-200">
-                    <div className="text-[11px] font-bold text-black uppercase tracking-wider">
-                      User
-                    </div>
+          </div>
+        )}
+      </div>
 
-                    <div className="text-[11px] font-bold text-black uppercase tracking-wider">
-                      Phone
-                    </div>
+      {/* USERS LIST */}
+      <div className="flex flex-wrap items-center justify-between gap-3 mb-4">
+        <h2 className="font-serif text-xl text-[#1F3A34]">All Users</h2>
+      </div>
 
-                    <div className="text-[11px] font-bold text-black uppercase tracking-wider text-center">
-                      Role
-                    </div>
+      {loading ? (
+        <div className="space-y-3">
+          {[1, 2, 3, 4].map((item) => (
+            <div
+              key={item}
+              className="bg-white border border-[#1F3A34]/10 rounded-2xl p-4 animate-pulse flex gap-4"
+            >
+              <div className="w-12 h-12 bg-[#1F3A34]/10 rounded-full" />
+              <div className="flex-1 space-y-2">
+                <div className="h-4 bg-[#1F3A34]/10 rounded w-1/3" />
+                <div className="h-4 bg-[#1F3A34]/10 rounded w-1/4" />
+              </div>
+            </div>
+          ))}
+        </div>
+      ) : visibleUsers.length === 0 ? (
+        <div className="text-center py-20 bg-white rounded-2xl border border-[#1F3A34]/10">
+          <h2 className="font-serif text-2xl text-[#1F3A34] mb-2">
+            No users found
+          </h2>
+          <p className="text-[#1F3A34]/70 text-sm">
+            {activeTab === "staff" && staffPosition !== "all"
+              ? `No staff members found in ${staffPosition}.`
+              : "Try adjusting your search or filters."}
+          </p>
+        </div>
+      ) : (
+        <>
+          {/* Desktop table */}
+          <div className="hidden md:block bg-white rounded-2xl shadow-sm border border-[#1F3A34]/15 overflow-hidden">
+            <div className="overflow-x-auto">
+              <table className="w-full min-w-[900px] border-collapse text-left">
+                <thead>
+                  <tr className="bg-[#1F3A34]">
+                    {["User", "Phone", "Role", "Status", "Actions"].map(
+                      (header) => (
+                        <th key={header} scope="col" className={TH_CLASS}>
+                          {header}
+                        </th>
+                      )
+                    )}
+                  </tr>
+                </thead>
 
-                    <div className="text-[11px] font-bold text-black uppercase tracking-wider text-center">
-                      Status
-                    </div>
+                <tbody>
+                  {visibleUsers.map((user) => {
+                    const role = user.role ?? "guest";
 
-                    <div className="text-[11px] font-bold text-black uppercase tracking-wider text-right">
-                      Actions
-                    </div>
-                  </div>
-
-                  {/* Rows */}
-                  <div className="divide-y divide-slate-100">
-                    {visibleUsers.map((user) => {
-                      const role = user.role ?? "guest";
-
-                      return (
-                        <div
-                          key={user._id}
-                          className="grid grid-cols-[minmax(280px,2fr)_minmax(150px,1fr)_120px_120px_120px] gap-6 items-center px-6 py-4 hover:bg-[#7A1B0F]/[0.025] transition-colors duration-150"
-                        >
-                          {/* User */}
+                    return (
+                      <tr
+                        key={user._id}
+                        className="border-b border-[#1F3A34]/15 last:border-b-0 hover:bg-[#FAF5EC] transition"
+                      >
+                        <td className={TD_CLASS}>
                           <div className="flex items-center gap-3 min-w-0">
-                            <div className="relative w-11 h-11 rounded-full overflow-hidden flex-shrink-0 bg-slate-100 border border-slate-200">
-                              <Image
-                                src={
-                                  user.photo?.trim()
-                                    ? user.photo
-                                    : "/avatar.png"
-                                }
-                                alt={user.name}
-                                fill
-                                sizes="44px"
-                                className="object-cover"
-                              />
-                            </div>
-
+                            <Avatar user={user} />
                             <div className="min-w-0">
-                              <p className="text-sm font-semibold text-black truncate">
+                              <p className="text-sm font-medium text-[#1F3A34] truncate">
                                 {user.name}
                               </p>
-
-                              <p className="text-xs text-slate-600 mt-1 truncate">
+                              <p className="text-xs text-[#1F3A34]/70 mt-1 truncate">
                                 {user.email}
                               </p>
                             </div>
                           </div>
+                        </td>
 
-                          {/* Phone */}
-                          <div className="min-w-0">
-                            <p className="text-sm text-black truncate">
-                              {user.phone || "—"}
-                            </p>
-                          </div>
+                        <td
+                          className={`${TD_CLASS} text-sm text-[#1F3A34] whitespace-nowrap`}
+                        >
+                          {user.phone || "—"}
+                        </td>
 
-                          {/* Role */}
-                          <div className="flex justify-center">
-                            <span
-                              className={`inline-flex items-center justify-center min-w-[76px] px-3 py-1.5 rounded-full text-[11px] font-bold ${
-                                ROLE_COLORS[role]
-                              }`}
-                            >
-                              {ROLE_LABELS[role]}
-                            </span>
-                          </div>
+                        <td className={TD_CLASS}>
+                          <RoleBadge role={role} />
+                        </td>
 
-                          {/* Status */}
-                          <div className="flex justify-center">
-                            <span
-                              className={`inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full text-[11px] font-semibold ${
-                                user.status ===
-                                "suspended"
-                                  ? "bg-red-50 text-red-700 border border-red-200"
-                                  : "bg-emerald-50 text-emerald-700 border border-emerald-200"
-                              }`}
-                            >
-                              <span
-                                className={`w-1.5 h-1.5 rounded-full ${
-                                  user.status ===
-                                  "suspended"
-                                    ? "bg-red-600"
-                                    : "bg-emerald-600"
-                                }`}
-                              />
+                        <td className={TD_CLASS}>
+                          <StatusBadge user={user} />
+                        </td>
 
-                              {user.status ===
-                              "suspended"
-                                ? "Suspended"
-                                : "Active"}
-                            </span>
-                          </div>
+                        <td className={`${TD_CLASS} whitespace-nowrap`}>
+                          <RowActions user={user} />
+                        </td>
+                      </tr>
+                    );
+                  })}
+                </tbody>
+              </table>
+            </div>
+          </div>
 
-                          {/* Actions */}
-                          <div className="flex items-center justify-end gap-1">
-                            {/* Edit */}
-                            <button
-                              onClick={() =>
-                                openEdit(user)
-                              }
-                              title="Edit user"
-                              className="w-9 h-9 flex items-center justify-center rounded-lg text-black hover:text-[#7A1B0F] hover:bg-[#7A1B0F]/10 transition"
-                            >
-                              <svg
-                                width="15"
-                                height="15"
-                                fill="none"
-                                viewBox="0 0 24 24"
-                                stroke="currentColor"
-                                strokeWidth={2}
-                              >
-                                <path d="M11 4H4a2 2 0 00-2 2v14a2 2 0 002 2h14a2 2 0 002-2v-7" />
+          {/* Mobile cards */}
+          <div className="md:hidden space-y-3">
+            {visibleUsers.map((user) => {
+              const role = user.role ?? "guest";
 
-                                <path d="M18.5 2.5a2.121 2.121 0 013 3L12 15l-4 1 1-4 9.5-9.5z" />
-                              </svg>
-                            </button>
+              return (
+                <div
+                  key={user._id}
+                  className="bg-white border border-[#1F3A34]/15 rounded-2xl p-4"
+                >
+                  <div className="flex items-center gap-3">
+                    <Avatar user={user} />
+                    <div className="min-w-0 flex-1">
+                      <p className="text-sm font-medium text-[#1F3A34] truncate">
+                        {user.name}
+                      </p>
+                      <p className="text-xs text-[#1F3A34]/70 truncate mt-0.5">
+                        {user.email}
+                      </p>
+                      <p className="text-xs text-[#1F3A34]/70 mt-0.5">
+                        {user.phone || "No phone number"}
+                      </p>
+                    </div>
+                  </div>
 
-                            {/* Toggle status */}
-                            <button
-                              onClick={() =>
-                                toggleStatus(user)
-                              }
-                              title={
-                                user.status ===
-                                "active"
-                                  ? "Suspend account"
-                                  : "Activate account"
-                              }
-                              className={`w-9 h-9 flex items-center justify-center rounded-lg transition ${
-                                user.status ===
-                                "active"
-                                  ? "text-black hover:text-amber-600 hover:bg-amber-50"
-                                  : "text-emerald-600 hover:text-emerald-700 hover:bg-emerald-50"
-                              }`}
-                            >
-                              {user.status ===
-                              "active" ? (
-                                <svg
-                                  width="15"
-                                  height="15"
-                                  fill="none"
-                                  viewBox="0 0 24 24"
-                                  stroke="currentColor"
-                                  strokeWidth={2}
-                                >
-                                  <circle
-                                    cx="12"
-                                    cy="12"
-                                    r="9"
-                                  />
+                  <div className="flex items-center gap-2 mt-4">
+                    <RoleBadge role={role} />
+                    <StatusBadge user={user} />
+                  </div>
 
-                                  <path d="M5.5 5.5l13 13" />
-                                </svg>
-                              ) : (
-                                <svg
-                                  width="15"
-                                  height="15"
-                                  fill="none"
-                                  viewBox="0 0 24 24"
-                                  stroke="currentColor"
-                                  strokeWidth={2}
-                                >
-                                  <path d="M20 6L9 17l-5-5" />
-                                </svg>
-                              )}
-                            </button>
-
-                            {/* Delete */}
-                            <button
-                              onClick={() =>
-                                setConfirmDelete(
-                                  user._id
-                                )
-                              }
-                              title="Delete user"
-                              className="w-9 h-9 flex items-center justify-center rounded-lg text-black hover:text-red-600 hover:bg-red-50 transition"
-                            >
-                              <svg
-                                width="15"
-                                height="15"
-                                fill="none"
-                                viewBox="0 0 24 24"
-                                stroke="currentColor"
-                                strokeWidth={2}
-                              >
-                                <polyline points="3 6 5 6 21 6" />
-
-                                <path d="M19 6l-1 14a2 2 0 01-2 2H8a2 2 0 01-2-2L5 6" />
-
-                                <path d="M10 11v6M14 11v6M9 6V4a1 1 0 011-1h4a1 1 0 011 1v2" />
-                              </svg>
-                            </button>
-                          </div>
-                        </div>
-                      );
-                    })}
+                  <div className="mt-4 pt-4 border-t border-[#1F3A34]/10 overflow-x-auto">
+                    <RowActions user={user} />
                   </div>
                 </div>
-              </div>
+              );
+            })}
+          </div>
+        </>
+      )}
 
-              {/* Mobile */}
-              <div className="md:hidden divide-y divide-slate-100">
-                {visibleUsers.map((user) => {
-                  const role = user.role ?? "guest";
-
-                  return (
-                    <div
-                      key={user._id}
-                      className="p-4 hover:bg-slate-50 transition"
-                    >
-                      <div className="flex items-center gap-3">
-                        <div className="relative w-11 h-11 rounded-full overflow-hidden flex-shrink-0 bg-slate-100 border border-slate-200">
-                          <Image
-                            src={
-                              user.photo?.trim()
-                                ? user.photo
-                                : "/avatar.png"
-                            }
-                            alt={user.name}
-                            fill
-                            sizes="44px"
-                            className="object-cover"
-                          />
-                        </div>
-
-                        <div className="min-w-0 flex-1">
-                          <p className="text-sm font-semibold text-black truncate">
-                            {user.name}
-                          </p>
-
-                          <p className="text-xs text-slate-600 truncate mt-0.5">
-                            {user.email}
-                          </p>
-
-                          <p className="text-xs text-slate-600 mt-1">
-                            {user.phone ||
-                              "No phone number"}
-                          </p>
-                        </div>
-                      </div>
-
-                      <div className="flex items-center justify-between mt-4">
-                        <div className="flex items-center gap-2">
-                          <span
-                            className={`inline-flex items-center px-3 py-1.5 rounded-full text-[11px] font-bold ${
-                              ROLE_COLORS[role]
-                            }`}
-                          >
-                            {ROLE_LABELS[role]}
-                          </span>
-
-                          <span
-                            className={`inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full text-[11px] font-semibold ${
-                              user.status ===
-                              "suspended"
-                                ? "bg-red-50 text-red-700 border border-red-200"
-                                : "bg-emerald-50 text-emerald-700 border border-emerald-200"
-                            }`}
-                          >
-                            <span
-                              className={`w-1.5 h-1.5 rounded-full ${
-                                user.status ===
-                                "suspended"
-                                  ? "bg-red-600"
-                                  : "bg-emerald-600"
-                              }`}
-                            />
-
-                            {user.status ===
-                            "suspended"
-                              ? "Suspended"
-                              : "Active"}
-                          </span>
-                        </div>
-
-                        <div className="flex items-center gap-1">
-                          {/* Edit */}
-                          <button
-                            onClick={() =>
-                              openEdit(user)
-                            }
-                            title="Edit user"
-                            className="w-9 h-9 flex items-center justify-center rounded-lg text-black hover:text-[#7A1B0F] hover:bg-[#7A1B0F]/10 transition"
-                          >
-                            <svg
-                              width="15"
-                              height="15"
-                              fill="none"
-                              viewBox="0 0 24 24"
-                              stroke="currentColor"
-                              strokeWidth={2}
-                            >
-                              <path d="M11 4H4a2 2 0 00-2 2v14a2 2 0 002 2h14a2 2 0 002-2v-7" />
-
-                              <path d="M18.5 2.5a2.121 2.121 0 013 3L12 15l-4 1 1-4 9.5-9.5z" />
-                            </svg>
-                          </button>
-
-                          {/* Toggle */}
-                          <button
-                            onClick={() =>
-                              toggleStatus(user)
-                            }
-                            title={
-                              user.status ===
-                              "active"
-                                ? "Suspend account"
-                                : "Activate account"
-                            }
-                            className={`w-9 h-9 flex items-center justify-center rounded-lg transition ${
-                              user.status ===
-                              "active"
-                                ? "text-black hover:text-amber-600 hover:bg-amber-50"
-                                : "text-emerald-600 hover:text-emerald-700 hover:bg-emerald-50"
-                            }`}
-                          >
-                            {user.status ===
-                            "active" ? (
-                              <svg
-                                width="15"
-                                height="15"
-                                fill="none"
-                                viewBox="0 0 24 24"
-                                stroke="currentColor"
-                                strokeWidth={2}
-                              >
-                                <circle
-                                  cx="12"
-                                  cy="12"
-                                  r="9"
-                                />
-
-                                <path d="M5.5 5.5l13 13" />
-                              </svg>
-                            ) : (
-                              <svg
-                                width="15"
-                                height="15"
-                                fill="none"
-                                viewBox="0 0 24 24"
-                                stroke="currentColor"
-                                strokeWidth={2}
-                              >
-                                <path d="M20 6L9 17l-5-5" />
-                              </svg>
-                            )}
-                          </button>
-
-                          {/* Delete */}
-                          <button
-                            onClick={() =>
-                              setConfirmDelete(
-                                user._id
-                              )
-                            }
-                            title="Delete user"
-                            className="w-9 h-9 flex items-center justify-center rounded-lg text-black hover:text-red-600 hover:bg-red-50 transition"
-                          >
-                            <svg
-                              width="15"
-                              height="15"
-                              fill="none"
-                              viewBox="0 0 24 24"
-                              stroke="currentColor"
-                              strokeWidth={2}
-                            >
-                              <polyline points="3 6 5 6 21 6" />
-
-                              <path d="M19 6l-1 14a2 2 0 01-2 2H8a2 2 0 01-2-2L5 6" />
-
-                              <path d="M10 11v6M14 11v6M9 6V4a1 1 0 011-1h4a1 1 0 011 1v2" />
-                            </svg>
-                          </button>
-                        </div>
-                      </div>
-                    </div>
-                  );
-                })}
-              </div>
-
-              {/* Footer */}
-              <div className="px-6 py-4 border-t border-slate-200 bg-slate-50">
-                <p className="text-xs font-medium text-black">
-                  Showing{" "}
-                  <span className="font-bold text-[#7A1B0F]">
-                    {visibleUsers.length}
-                  </span>{" "}
-                  of{" "}
-                  <span className="font-bold">
-                    {total}
-                  </span>{" "}
-                  users
-                </p>
-              </div>
-            </>
-          )}
-        </div>
-      </div>
+      {!loading && visibleUsers.length > 0 && (
+        <p className="text-xs text-[#1F3A34]/70 mt-4">
+          Showing{" "}
+          <span className="font-semibold text-[#B5532C]">
+            {visibleUsers.length}
+          </span>{" "}
+          of <span className="font-semibold">{total}</span> users.
+        </p>
+      )}
     </div>
   );
 }
