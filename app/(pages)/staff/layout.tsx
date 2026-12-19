@@ -44,6 +44,7 @@ interface ApiResponse {
   viewings?: unknown;
   requests?: unknown;
   messages?: unknown;
+  contacts?: unknown;
   notifications?: unknown;
   unreadCount?: number;
   total?: number;
@@ -74,24 +75,23 @@ const COLORS = {
 
 function extractList<T>(
   response: ApiResponse,
-  keys: string[] = []
+  keys: readonly (keyof ApiResponse)[] = []
 ): T[] {
+  // Check whether data is directly an array.
   if (Array.isArray(response?.data)) {
     return response.data as T[];
   }
 
-  if (Array.isArray(response?.data)) {
-    return response.data as T[];
-  }
-
+  // Check arrays directly on the API response.
   for (const key of keys) {
-    const value = response?.[key];
+    const value = response[key];
 
     if (Array.isArray(value)) {
       return value as T[];
     }
   }
 
+  // Check arrays nested inside response.data.
   if (
     response?.data &&
     typeof response.data === "object"
@@ -362,7 +362,7 @@ export default function StaffLayout({
           result?.success &&
           result?.data
         ) {
-          setStaffProfile(result.data);
+          setStaffProfile(result.data as StaffProfile);
         }
       } catch (error) {
         console.error(
@@ -450,7 +450,7 @@ export default function StaffLayout({
           viewings,
           notifications,
           contacts,
-        ] = await Promise.all([
+        ]: ApiResponse[] = await Promise.all([
           bookingsRes.ok
             ? bookingsRes.json()
             : Promise.resolve({}),
@@ -497,12 +497,17 @@ export default function StaffLayout({
             ).length
           : 0;
 
+        const notificationData =
+          notifications?.data &&
+          typeof notifications.data === "object"
+            ? notifications.data as { unreadCount?: number }
+            : undefined;
+
         const notificationCount =
-          notifications?.success &&
-          typeof notifications.unreadCount === "number"
+          typeof notifications?.unreadCount === "number"
             ? notifications.unreadCount
-            : typeof notifications?.data?.unreadCount === "number"
-              ? notifications.data.unreadCount
+            : typeof notificationData?.unreadCount === "number"
+              ? notificationData.unreadCount
               : 0;
 
         const contactCount = contacts?.success
@@ -686,12 +691,12 @@ export default function StaffLayout({
 
                     {badge > 0 && (
                       <span
-                        className={`
+                        className="
                           flex-shrink-0 min-w-5 h-5
                           px-1.5 rounded-full
                           text-[10px] font-bold
                           flex items-center justify-center
-                        `}
+                        "
                         style={{
                           backgroundColor: isActive
                             ? "rgba(255,255,255,0.2)"
