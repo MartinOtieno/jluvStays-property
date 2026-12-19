@@ -1,7 +1,9 @@
+
 "use client";
 
-import { useSession } from "next-auth/react";
 import { useEffect, useRef, useState } from "react";
+import type { ChangeEvent } from "react";
+import { useSession } from "next-auth/react";
 import { useRouter } from "next/navigation";
 import Image from "next/image";
 import Navbar from "@/app/components/Navbar";
@@ -20,57 +22,60 @@ interface ProfileData {
   createdAt: string;
 }
 
-// ─── Password strength ────────────────────────────────────────────────────────
+type ProfileTab = "profile" | "password";
 
-function getStrength(pw: string) {
-  let score = 0;
+// ─── Password helpers ─────────────────────────────────────────────────────────
 
-  if (pw.length >= 8) score++;
-  if (/[A-Z]/.test(pw)) score++;
-  if (/[a-z]/.test(pw)) score++;
-  if (/[0-9]/.test(pw)) score++;
-  if (/[!@#$%^&*(),.?":{}|<>]/.test(pw)) score++;
+function getPasswordStrength(password: string) {
+  const checks = [
+    password.length >= 8,
+    /[A-Z]/.test(password),
+    /[a-z]/.test(password),
+    /[0-9]/.test(password),
+    /[!@#$%^&*(),.?":{}|<>]/.test(password),
+  ];
 
-  const labels = ["", "Too weak", "Weak", "Fair", "Good", "Strong"];
+  const score = checks.filter(Boolean).length;
+
+  const labels = ["Too weak", "Too weak", "Weak", "Fair", "Good", "Strong"];
 
   const colors = [
-    "",
     "bg-red-500",
-    "bg-orange-400",
-    "bg-yellow-400",
-    "bg-blue-400",
+    "bg-red-500",
+    "bg-orange-500",
+    "bg-yellow-500",
     "bg-emerald-500",
+    "bg-[#1F3A34]",
   ];
 
   return {
     score,
-    label: labels[score] ?? "",
-    color: colors[score] ?? "",
+    label: password ? labels[score] : "",
+    color: colors[score],
+    checks,
   };
 }
 
-const pwRules = (pw: string) => [
-  {
-    label: "At least 8 characters",
-    met: pw.length >= 8,
-  },
-  {
-    label: "One uppercase letter",
-    met: /[A-Z]/.test(pw),
-  },
-  {
-    label: "One lowercase letter",
-    met: /[a-z]/.test(pw),
-  },
-  {
-    label: "One number",
-    met: /[0-9]/.test(pw),
-  },
-  {
-    label: "One special character",
-    met: /[!@#$%^&*(),.?":{}|<>]/.test(pw),
-  },
+const PASSWORD_RULES = [
+  "At least 8 characters",
+  "One uppercase letter",
+  "One lowercase letter",
+  "One number",
+  "One special character",
 ];
+
+const ROLE_LABELS: Record<string, string> = {
+  guest: "Guest",
+  tenant: "Tenant",
+  admin: "Administrator",
+  staff: "Staff",
+  property_manager: "Property Manager",
+  receptionist: "Receptionist",
+  caretaker: "Caretaker",
+  accountant: "Accountant",
+  security: "Security",
+  maintenance: "Maintenance",
+};
 
 // ─── Page ─────────────────────────────────────────────────────────────────────
 
@@ -79,25 +84,23 @@ export default function GuestProfilePage() {
   const router = useRouter();
   const fileRef = useRef<HTMLInputElement>(null);
 
-  // Profile state
   const [profile, setProfile] = useState<ProfileData | null>(null);
 
   const [form, setForm] = useState({
     name: "",
     phone: "",
-    gender: "",
+    gender: "prefer_not_to_say",
   });
 
   const [photoPreview, setPhotoPreview] = useState("");
   const [photoFile, setPhotoFile] = useState<File | null>(null);
+
   const [loadingData, setLoadingData] = useState(true);
   const [saving, setSaving] = useState(false);
+  const [savingPw, setSavingPw] = useState(false);
 
-  const [activeTab, setActiveTab] = useState<"profile" | "password">(
-    "profile"
-  );
+  const [activeTab, setActiveTab] = useState<ProfileTab>("profile");
 
-  // Password state
   const [pwForm, setPwForm] = useState({
     current: "",
     next: "",
@@ -110,9 +113,7 @@ export default function GuestProfilePage() {
     confirm: false,
   });
 
-  const [savingPw, setSavingPw] = useState(false);
-
-  // ─── Auth guard ─────────────────────────────────────────────────────────────
+  // ─── Authentication ────────────────────────────────────────────────────────
 
   useEffect(() => {
     if (status === "unauthenticated") {
@@ -125,39 +126,72 @@ export default function GuestProfilePage() {
   useEffect(() => {
     if (!session) return;
 
-    fetch("/api/profile")
-      .then((r) => r.json())
-      .then((d) => {
-        if (d.success) {
-          setProfile(d.data);
+    let cancelled = false;
 
-          setForm({
-            name: d.data.name ?? "",
-            phone: d.data.phone ?? "",
-            gender: d.data.gender ?? "prefer_not_to_say",
-          });
+    const loadProfile = async () => {
+      try {
+        const response = await fetch("/api/profile");
+        const data = await response.json();
 
-          setPhotoPreview(d.data.photo ?? "");
+        if (!response.ok || !data.success) {
+          throw new Error(data.message || "Failed to load profile.");
         }
-      })
-      .catch(() => toast.error("Failed to load profile."))
-      .finally(() => setLoadingData(false));
+
+        if (cancelled) return;
+
+        setProfile(data.data);
+        setForm({
+          name: data.data.name ?? "",
+          phone: data.data.phone ?? "",
+          gender: data.data.gender ?? "prefer_not_to_say",
+        });
+        setPhotoPreview(data.data.photo ?? "");
+      } catch (error) {
+        if (!cancelled) {
+          toast.error(
+            error instanceof Error
+              ? error.message
+              : "Failed to load profile."
+          );
+        }
+      } finally {
+        if (!cancelled) setLoadingData(false);
+      }
+    };
+
+    loadProfile();
+
+    return () => {
+      cancelled = true;
+    };
   }, [session]);
 
-  // ─── Handle photo file pick ────────────────────────────────────────────────
+  // ─── Photo preview cleanup ─────────────────────────────────────────────────
 
-  const handlePhotoChange = (e: React.ChangeEvent<HTMLInputElement>) => {
-    const file = e.target.files?.[0];
+  useEffect(() => {
+    return () => {
+      if (photoPreview.startsWith("blob:")) {
+        URL.revokeObjectURL(photoPreview);
+      }
+    };
+  }, [photoPreview]);
+
+  // ─── Handle photo selection ────────────────────────────────────────────────
+
+  const handlePhotoChange = (event: ChangeEvent<HTMLInputElement>) => {
+    const file = event.target.files?.[0];
 
     if (!file) return;
 
-    if (file.size > 5 * 1024 * 1024) {
-      toast.error("Photo must be under 5 MB.");
+    if (!file.type.startsWith("image/")) {
+      toast.error("Please select a valid image file.");
+      event.target.value = "";
       return;
     }
 
-    if (!file.type.startsWith("image/")) {
-      toast.error("Please select an image file.");
+    if (file.size > 5 * 1024 * 1024) {
+      toast.error("Photo must be under 5 MB.");
+      event.target.value = "";
       return;
     }
 
@@ -165,38 +199,44 @@ export default function GuestProfilePage() {
     setPhotoPreview(URL.createObjectURL(file));
   };
 
-  // ─── Upload to Cloudinary ──────────────────────────────────────────────────
+  // ─── Upload photo to Cloudinary ────────────────────────────────────────────
 
   const uploadPhoto = async (file: File): Promise<string> => {
+    const cloudName = process.env.NEXT_PUBLIC_CLOUDINARY_CLOUD_NAME;
+    const uploadPreset = process.env.NEXT_PUBLIC_CLOUDINARY_UPLOAD_PRESET;
+
+    if (!cloudName || !uploadPreset) {
+      throw new Error("Cloudinary upload settings are missing.");
+    }
+
     const data = new FormData();
 
     data.append("file", file);
-    data.append(
-      "upload_preset",
-      process.env.NEXT_PUBLIC_CLOUDINARY_UPLOAD_PRESET ?? ""
-    );
+    data.append("upload_preset", uploadPreset);
     data.append("folder", "jluvstays/profiles");
 
-    const res = await fetch(
-      `https://api.cloudinary.com/v1_1/${process.env.NEXT_PUBLIC_CLOUDINARY_CLOUD_NAME}/image/upload`,
+    const response = await fetch(
+      `https://api.cloudinary.com/v1_1/${cloudName}/image/upload`,
       {
         method: "POST",
         body: data,
       }
     );
 
-    if (!res.ok) {
-      throw new Error("Upload failed");
+    const result = await response.json();
+
+    if (!response.ok || !result.secure_url) {
+      throw new Error(result.error?.message || "Photo upload failed.");
     }
 
-    return (await res.json()).secure_url as string;
+    return result.secure_url as string;
   };
 
-  // ─── Save profile ──────────────────────────────────────────────────────────
+  // ─── Save profile ─────────────────────────────────────────────────────────
 
   const handleSaveProfile = async () => {
     if (!form.name.trim()) {
-      toast.error("Name is required.");
+      toast.error("Full name is required.");
       return;
     }
 
@@ -209,51 +249,51 @@ export default function GuestProfilePage() {
         try {
           photoUrl = await uploadPhoto(photoFile);
         } catch {
-          toast.error(
-            "Photo upload failed. Saving without photo update."
-          );
+          toast.error("Photo upload failed. Your other details will still be saved.");
         }
       }
 
-      const res = await fetch("/api/profile", {
+      const response = await fetch("/api/profile", {
         method: "PUT",
         headers: {
           "Content-Type": "application/json",
         },
         body: JSON.stringify({
           ...form,
+          name: form.name.trim(),
           photo: photoUrl,
         }),
       });
 
-      const data = await res.json();
+      const data = await response.json();
 
-      if (!data.success) {
-        throw new Error(data.message);
+      if (!response.ok || !data.success) {
+        throw new Error(data.message || "Failed to update profile.");
       }
 
-      setProfile((prev) =>
-        prev
+      setProfile((previous) =>
+        previous
           ? {
-              ...prev,
+              ...previous,
               ...form,
+              name: form.name.trim(),
               photo: photoUrl,
             }
-          : prev
+          : previous
       );
 
       setPhotoFile(null);
 
       await updateSession({
-        name: form.name,
+        name: form.name.trim(),
         photo: photoUrl,
       });
 
-      toast.success("Profile updated successfully.");
-    } catch (e: unknown) {
+      toast.success("Your profile has been updated.");
+    } catch (error) {
       toast.error(
-        e instanceof Error
-          ? e.message
+        error instanceof Error
+          ? error.message
           : "Failed to save profile."
       );
     } finally {
@@ -265,26 +305,26 @@ export default function GuestProfilePage() {
 
   const handleChangePassword = async () => {
     if (!pwForm.current || !pwForm.next || !pwForm.confirm) {
-      toast.error("All password fields are required.");
+      toast.error("Please complete all password fields.");
       return;
     }
 
     if (pwForm.next !== pwForm.confirm) {
-      toast.error("New passwords do not match.");
+      toast.error("Your new passwords do not match.");
       return;
     }
 
-    const strength = getStrength(pwForm.next);
+    const strength = getPasswordStrength(pwForm.next);
 
     if (strength.score < 5) {
-      toast.error("Password does not meet all requirements.");
+      toast.error("Your new password does not meet all requirements.");
       return;
     }
 
     setSavingPw(true);
 
     try {
-      const res = await fetch("/api/profile/password", {
+      const response = await fetch("/api/profile/password", {
         method: "PUT",
         headers: {
           "Content-Type": "application/json",
@@ -295,10 +335,10 @@ export default function GuestProfilePage() {
         }),
       });
 
-      const data = await res.json();
+      const data = await response.json();
 
-      if (!data.success) {
-        throw new Error(data.message);
+      if (!response.ok || !data.success) {
+        throw new Error(data.message || "Failed to change password.");
       }
 
       toast.success("Password changed successfully.");
@@ -308,10 +348,10 @@ export default function GuestProfilePage() {
         next: "",
         confirm: "",
       });
-    } catch (e: unknown) {
+    } catch (error) {
       toast.error(
-        e instanceof Error
-          ? e.message
+        error instanceof Error
+          ? error.message
           : "Failed to change password."
       );
     } finally {
@@ -319,422 +359,182 @@ export default function GuestProfilePage() {
     }
   };
 
-  // ─── Styles ────────────────────────────────────────────────────────────────
+  // ─── Shared styles ─────────────────────────────────────────────────────────
 
-  const inputCls =
-    "w-full px-4 py-3 text-sm border border-gray-200 rounded-xl focus:outline-none focus:ring-2 focus:ring-[#7A1B0F]/20 focus:border-[#7A1B0F] bg-white text-gray-800 transition";
+  const inputClass =
+    "w-full rounded-xl border border-[#DCE5E1] bg-white px-4 py-3 text-sm text-[#1F2D2A] placeholder:text-[#89948F] outline-none transition focus:border-[#1F3A34] focus:ring-2 focus:ring-[#1F3A34]/10";
 
-  const labelCls =
-    "block text-sm font-semibold text-gray-700 mb-1.5";
+  const labelClass =
+    "mb-2 block text-sm font-semibold text-[#1F2D2A]";
 
-  const ROLE_LABELS: Record<string, string> = {
-    guest: "Guest",
-    tenant: "Tenant",
-    admin: "Administrator",
-    staff: "Staff",
-    property_manager: "Property Manager",
-    receptionist: "Receptionist",
-    caretaker: "Caretaker",
-    accountant: "Accountant",
-    security: "Security",
-    maintenance: "Maintenance",
-  };
+  const primaryButton =
+    "inline-flex min-h-11 items-center justify-center gap-2 rounded-xl bg-[#1F3A34] px-6 py-3 text-sm font-semibold text-white transition hover:bg-[#14241F] disabled:cursor-not-allowed disabled:opacity-60";
 
-  // ─── Loading ───────────────────────────────────────────────────────────────
+  const secondaryButton =
+    "inline-flex min-h-11 items-center justify-center gap-2 rounded-xl border border-[#DCE5E1] bg-white px-5 py-3 text-sm font-semibold text-[#1F3A34] transition hover:bg-[#FAF5EC]";
 
-  if (status === "loading" || loadingData) {
-    return (
-      <div className="min-h-screen bg-gray-50">
-        <Navbar />
+  const strength = getPasswordStrength(pwForm.next);
 
-        <div className="flex items-center justify-center min-h-[400px]">
-          <div className="flex flex-col items-center">
-            <div className="w-9 h-9 border-[3px] border-[#7A1B0F] border-t-transparent rounded-full animate-spin" />
-            <p className="mt-4 text-sm text-gray-500">
-              Loading your profile...
-            </p>
-          </div>
-        </div>
+  const memberSince = profile?.createdAt
+    ? new Date(profile.createdAt).toLocaleDateString("en-KE", {
+        day: "numeric",
+        month: "long",
+        year: "numeric",
+      })
+    : "—";
 
-        <Footer />
-      </div>
-    );
-  }
-
-  const strength = getStrength(pwForm.next);
-  const rules = pwRules(pwForm.next);
+  // ─── Page ───────────────────────────────────────────────────────────────────
 
   return (
-    <div className="min-h-screen bg-gray-50">
+    <div className="min-h-screen bg-[#FAF5EC] text-[#1F2D2A]">
       <Toaster
         position="top-center"
         toastOptions={{
+          duration: 3500,
           style: {
-            borderRadius: "10px",
-            background: "#1e293b",
-            color: "#f8fafc",
+            borderRadius: "12px",
+            background: "#1F3A34",
+            color: "#FFFFFF",
             fontSize: "14px",
-          },
-          success: {
-            iconTheme: {
-              primary: "#22c55e",
-              secondary: "#fff",
-            },
-          },
-          error: {
-            iconTheme: {
-              primary: "#ef4444",
-              secondary: "#fff",
-            },
           },
         }}
       />
 
       <Navbar />
 
-      {/* ────────────────────────────────────────────────────────────────────
-          Header
-      ──────────────────────────────────────────────────────────────────── */}
-
-      <section className="bg-[#7A1B0F] py-10 px-4">
-        <div className="max-w-3xl mx-auto">
-          <div className="flex items-center gap-5">
-            {/* Avatar */}
-            <div
-              onClick={() => fileRef.current?.click()}
-              className="relative w-20 h-20 rounded-full overflow-hidden bg-white/15 border-2 border-white/30 flex items-center justify-center cursor-pointer group flex-shrink-0 shadow-lg"
-            >
-              {photoPreview ? (
-                <Image
-                  src={photoPreview}
-                  alt={form.name || "Profile"}
-                  fill
-                  sizes="80px"
-                  className="object-cover"
-                />
-              ) : (
-                <span className="text-3xl font-bold text-white">
-                  {form.name?.charAt(0).toUpperCase() ?? "?"}
-                </span>
-              )}
-
-              <div className="absolute inset-0 bg-black/45 opacity-0 group-hover:opacity-100 transition flex items-center justify-center">
-                <svg
-                  className="w-6 h-6 text-white"
-                  fill="none"
-                  viewBox="0 0 24 24"
-                  stroke="currentColor"
-                  strokeWidth={2}
-                >
-                  <path
-                    strokeLinecap="round"
-                    strokeLinejoin="round"
-                    d="M4 16v1a3 3 0 003 3h10a3 3 0 003-3v-1m-4-8l-4-4m0 0L8 8m4-4v12"
-                  />
-                </svg>
-              </div>
-            </div>
-
-            <input
-              ref={fileRef}
-              type="file"
-              accept="image/*"
-              onChange={handlePhotoChange}
-              className="hidden"
-            />
-
-            <div>
-              <p className="text-white/70 text-xs font-medium uppercase tracking-wider mb-1">
-                My Account
-              </p>
-
-              <h1 className="text-2xl sm:text-3xl font-bold text-white">
-                {profile?.name}
-              </h1>
-
-              <p className="text-white/70 text-sm mt-1">
-                {profile?.email}
-              </p>
-
-              <span className="inline-flex items-center mt-2 px-3 py-1 bg-white/15 border border-white/20 text-white text-xs font-semibold rounded-full">
-                {ROLE_LABELS[profile?.role ?? ""] ??
-                  profile?.role}
-              </span>
-            </div>
+      {status === "loading" || loadingData ? (
+        <main className="flex min-h-[65vh] items-center justify-center px-4">
+          <div className="flex flex-col items-center">
+            <div className="h-10 w-10 animate-spin rounded-full border-4 border-[#DCE5E1] border-t-[#1F3A34]" />
+            <p className="mt-4 text-sm text-[#4A5A55]">
+              Loading your account...
+            </p>
           </div>
-        </div>
-      </section>
+        </main>
+      ) : (
+        <main className="pb-16">
+          {/* Page heading */}
+          <section className="border-b border-[#DCE5E1] bg-white">
+            <div className="mx-auto max-w-6xl px-4 py-9 sm:px-6 lg:px-8">
+              <div className="flex flex-col justify-between gap-5 sm:flex-row sm:items-center">
+                <div>
+                  <p className="mb-2 text-xs font-bold uppercase tracking-[0.2em] text-[#B5532C]">
+                    Your JluvStays account
+                  </p>
 
-      {/* ────────────────────────────────────────────────────────────────────
-          Main
-      ──────────────────────────────────────────────────────────────────── */}
+                  <h1 className="text-3xl font-semibold tracking-tight text-[#1F3A34] sm:text-4xl">
+                    Account settings
+                  </h1>
 
-      <div className="max-w-3xl mx-auto px-4 py-8">
-
-        {/* Tabs */}
-        <div className="flex gap-1 bg-white border border-gray-100 rounded-xl p-1.5 w-fit shadow-sm mb-6">
-          {[
-            {
-              key: "profile",
-              label: "Personal Details",
-            },
-            {
-              key: "password",
-              label: "Change Password",
-            },
-          ].map((tab) => (
-            <button
-              key={tab.key}
-              onClick={() =>
-                setActiveTab(
-                  tab.key as "profile" | "password"
-                )
-              }
-              className={`px-5 py-2.5 rounded-lg text-sm font-semibold transition-all ${
-                activeTab === tab.key
-                  ? "bg-[#7A1B0F] text-white shadow-sm"
-                  : "text-gray-500 hover:text-gray-800 hover:bg-gray-50"
-              }`}
-            >
-              {tab.label}
-            </button>
-          ))}
-        </div>
-
-        {/* ──────────────────────────────────────────────────────────────────
-            Profile Tab
-        ────────────────────────────────────────────────────────────────── */}
-
-        {activeTab === "profile" && (
-          <div className="bg-white rounded-2xl border border-gray-100 shadow-sm overflow-hidden">
-
-            {/* Card header */}
-            <div className="px-6 py-5 border-b border-gray-100">
-              <h2 className="text-lg font-bold text-gray-900">
-                Personal Details
-              </h2>
-
-              <p className="text-sm text-gray-500 mt-1">
-                Update your personal information and profile photo.
-              </p>
-            </div>
-
-            <div className="p-6 space-y-6">
-
-              {/* Photo upload */}
-              <div
-                onClick={() => fileRef.current?.click()}
-                className="flex items-center gap-4 p-4 border border-dashed border-gray-200 rounded-xl cursor-pointer hover:border-[#7A1B0F]/50 hover:bg-[#7A1B0F]/5 transition group"
-              >
-                <div className="relative w-16 h-16 rounded-full overflow-hidden bg-[#7A1B0F]/10 border border-[#7A1B0F]/10 flex-shrink-0">
-                  {photoPreview ? (
-                    <Image
-                      src={photoPreview}
-                      alt="Profile preview"
-                      fill
-                      sizes="64px"
-                      className="object-cover"
-                    />
-                  ) : (
-                    <div className="w-full h-full flex items-center justify-center text-[#7A1B0F] font-bold text-xl">
-                      {form.name?.charAt(0).toUpperCase() ??
-                        "?"}
-                    </div>
-                  )}
+                  <p className="mt-2 max-w-xl text-sm leading-6 text-[#4A5A55]">
+                    Manage your personal information and keep your account
+                    details up to date.
+                  </p>
                 </div>
 
-                <div>
-                  <p className="text-sm font-semibold text-gray-700 group-hover:text-[#7A1B0F] transition">
-                    {photoFile
-                      ? photoFile.name
-                      : "Change profile photo"}
-                  </p>
+                <div className="flex items-center gap-3 rounded-2xl border border-[#DCE5E1] bg-[#FAF5EC] p-3">
+                  <div className="relative flex h-12 w-12 shrink-0 items-center justify-center overflow-hidden rounded-full bg-[#1F3A34] text-lg font-semibold text-white">
+                    {photoPreview ? (
+                      <Image
+                        src={photoPreview}
+                        alt={form.name || "Profile photo"}
+                        fill
+                        sizes="48px"
+                        className="object-cover"
+                      />
+                    ) : (
+                      form.name.charAt(0).toUpperCase() || "?"
+                    )}
+                  </div>
 
-                  <p className="text-xs text-gray-400 mt-1">
-                    PNG, JPG or WEBP — maximum 5 MB
-                  </p>
-
-                  <p className="text-xs text-[#7A1B0F] mt-1 font-medium">
-                    Click anywhere here to choose a new photo
-                  </p>
+                  <div className="min-w-0">
+                    <p className="max-w-[180px] truncate text-sm font-semibold text-[#1F2D2A]">
+                      {profile?.name || "Your account"}
+                    </p>
+                    <p className="text-xs text-[#4A5A55]">
+                      {ROLE_LABELS[profile?.role ?? ""] || profile?.role}
+                    </p>
+                  </div>
                 </div>
               </div>
+            </div>
+          </section>
 
-              {/* Fields */}
-              <div className="grid grid-cols-1 sm:grid-cols-2 gap-5">
-
-                {/* Full name */}
-                <div className="sm:col-span-2">
-                  <label className={labelCls}>
-                    Full Name
-                  </label>
-
-                  <input
-                    type="text"
-                    value={form.name}
-                    onChange={(e) =>
-                      setForm((p) => ({
-                        ...p,
-                        name: e.target.value,
-                      }))
-                    }
-                    placeholder="Your full name"
-                    className={inputCls}
-                  />
-                </div>
-
-                {/* Email */}
-                <div>
-                  <label className={labelCls}>
-                    Email Address
-                  </label>
-
-                  <input
-                    type="email"
-                    value={profile?.email ?? ""}
-                    disabled
-                    className={`${inputCls} bg-gray-50 text-gray-400 cursor-not-allowed`}
-                  />
-
-                  <p className="text-xs text-gray-400 mt-1.5">
-                    Email address cannot be changed.
-                  </p>
-                </div>
-
-                {/* Phone */}
-                <div>
-                  <label className={labelCls}>
-                    Phone Number
-                  </label>
-
-                  <input
-                    type="tel"
-                    value={form.phone}
-                    onChange={(e) =>
-                      setForm((p) => ({
-                        ...p,
-                        phone: e.target.value,
-                      }))
-                    }
-                    placeholder="+254 7XX XXX XXX"
-                    className={inputCls}
-                  />
-                </div>
-
-                {/* Gender */}
-                <div>
-                  <label className={labelCls}>
-                    Gender
-                  </label>
-
-                  <select
-                    value={form.gender}
-                    onChange={(e) =>
-                      setForm((p) => ({
-                        ...p,
-                        gender: e.target.value,
-                      }))
-                    }
-                    className={inputCls}
+          {/* Main content */}
+          <div className="mx-auto grid max-w-6xl grid-cols-1 gap-8 px-4 py-8 sm:px-6 lg:grid-cols-[260px_minmax(0,1fr)] lg:px-8">
+            {/* Sidebar */}
+            <aside className="space-y-5">
+              <div className="rounded-2xl border border-[#DCE5E1] bg-white p-5 shadow-sm">
+                <div className="flex flex-col items-center text-center">
+                  <button
+                    type="button"
+                    onClick={() => fileRef.current?.click()}
+                    aria-label="Change profile photo"
+                    className="group relative h-24 w-24 overflow-hidden rounded-full border-4 border-[#F0E6D3] bg-[#1F3A34] text-3xl font-semibold text-white"
                   >
-                    <option value="male">Male</option>
-                    <option value="female">Female</option>
-                    <option value="other">Other</option>
-                    <option value="prefer_not_to_say">
-                      Prefer not to say
-                    </option>
-                  </select>
-                </div>
+                    {photoPreview ? (
+                      <Image
+                        src={photoPreview}
+                        alt="Profile photo"
+                        fill
+                        sizes="96px"
+                        className="object-cover"
+                      />
+                    ) : (
+                      form.name.charAt(0).toUpperCase() || "?"
+                    )}
 
-                {/* Member since */}
-                <div>
-                  <label className={labelCls}>
-                    Member Since
-                  </label>
+                    <span className="absolute inset-0 flex items-center justify-center bg-[#14241F]/65 text-xs font-semibold text-white opacity-0 transition group-hover:opacity-100">
+                      Change
+                    </span>
+                  </button>
 
                   <input
-                    type="text"
-                    value={
-                      profile?.createdAt
-                        ? new Date(
-                            profile.createdAt
-                          ).toLocaleDateString("en-KE", {
-                            day: "numeric",
-                            month: "long",
-                            year: "numeric",
-                          })
-                        : "—"
-                    }
-                    disabled
-                    className={`${inputCls} bg-gray-50 text-gray-400 cursor-not-allowed`}
+                    ref={fileRef}
+                    type="file"
+                    accept="image/*"
+                    onChange={handlePhotoChange}
+                    className="hidden"
                   />
+
+                  <h2 className="mt-4 text-base font-semibold text-[#1F2D2A]">
+                    {profile?.name || "Your name"}
+                  </h2>
+
+                  <p className="mt-1 max-w-full break-all text-xs text-[#4A5A55]">
+                    {profile?.email}
+                  </p>
+
+                  <span className="mt-3 rounded-full bg-[#F0E6D3] px-3 py-1 text-xs font-semibold text-[#1F3A34]">
+                    {ROLE_LABELS[profile?.role ?? ""] || profile?.role}
+                  </span>
+                </div>
+
+                <div className="mt-5 border-t border-[#DCE5E1] pt-4">
+                  <div className="flex items-center justify-between text-sm">
+                    <span className="text-[#4A5A55]">Member since</span>
+                    <span className="font-medium text-[#1F2D2A]">
+                      {memberSince}
+                    </span>
+                  </div>
                 </div>
               </div>
 
-              {/* Save button */}
-              <div className="pt-2 flex justify-end">
+              <nav
+                aria-label="Account settings"
+                className="rounded-2xl border border-[#DCE5E1] bg-white p-2 shadow-sm"
+              >
                 <button
-                  onClick={handleSaveProfile}
-                  disabled={saving}
-                  className="flex items-center justify-center gap-2 px-7 py-3 bg-[#7A1B0F] hover:bg-[#64160C] text-white text-sm font-semibold rounded-xl transition shadow-sm hover:shadow-md disabled:opacity-60 disabled:cursor-not-allowed"
+                  type="button"
+                  onClick={() => setActiveTab("profile")}
+                  className={`flex w-full items-center gap-3 rounded-xl px-4 py-3 text-left text-sm font-semibold transition ${
+                    activeTab === "profile"
+                      ? "bg-[#1F3A34] text-white"
+                      : "text-[#3C4A46] hover:bg-[#FAF5EC]"
+                  }`}
                 >
-                  {saving && (
-                    <svg
-                      className="w-4 h-4 animate-spin"
-                      viewBox="0 0 24 24"
-                      fill="none"
-                    >
-                      <circle
-                        className="opacity-25"
-                        cx="12"
-                        cy="12"
-                        r="10"
-                        stroke="currentColor"
-                        strokeWidth="4"
-                      />
-
-                      <path
-                        className="opacity-75"
-                        fill="currentColor"
-                        d="M4 12a8 8 0 018-8v8H4z"
-                      />
-                    </svg>
-                  )}
-
-                  {saving
-                    ? "Saving Changes..."
-                    : "Save Changes"}
-                </button>
-              </div>
-            </div>
-          </div>
-        )}
-
-        {/* ──────────────────────────────────────────────────────────────────
-            Password Tab
-        ────────────────────────────────────────────────────────────────── */}
-
-        {activeTab === "password" && (
-          <div className="bg-white rounded-2xl border border-gray-100 shadow-sm overflow-hidden">
-
-            {/* Header */}
-            <div className="px-6 py-5 border-b border-gray-100">
-              <h2 className="text-lg font-bold text-gray-900">
-                Change Password
-              </h2>
-
-              <p className="text-sm text-gray-500 mt-1">
-                Keep your account secure by using a strong password.
-              </p>
-            </div>
-
-            <div className="p-6 space-y-5">
-
-              {/* Security notice */}
-              <div className="flex gap-3 p-4 bg-[#7A1B0F]/5 border border-[#7A1B0F]/10 rounded-xl">
-                <div className="w-9 h-9 rounded-lg bg-[#7A1B0F]/10 flex items-center justify-center flex-shrink-0">
                   <svg
-                    className="w-5 h-5 text-[#7A1B0F]"
+                    className="h-5 w-5"
                     fill="none"
                     viewBox="0 0 24 24"
                     stroke="currentColor"
@@ -743,262 +543,548 @@ export default function GuestProfilePage() {
                     <path
                       strokeLinecap="round"
                       strokeLinejoin="round"
-                      d="M12 15v2m-6 4h12a2 2 0 002-2v-5a2 2 0 00-2-2H6a2 2 0 00-2 2v5a2 2 0 002 2zm10-9V7a4 4 0 00-8 0v3h8z"
+                      d="M15.75 6a3.75 3.75 0 11-7.5 0 3.75 3.75 0 017.5 0zM4.5 20.1a7.5 7.5 0 0115 0A17.9 17.9 0 0112 21.75c-2.7 0-5.25-.6-7.5-1.65z"
+                    />
+                  </svg>
+                  Personal information
+                </button>
+
+                <button
+                  type="button"
+                  onClick={() => setActiveTab("password")}
+                  className={`flex w-full items-center gap-3 rounded-xl px-4 py-3 text-left text-sm font-semibold transition ${
+                    activeTab === "password"
+                      ? "bg-[#1F3A34] text-white"
+                      : "text-[#3C4A46] hover:bg-[#FAF5EC]"
+                  }`}
+                >
+                  <svg
+                    className="h-5 w-5"
+                    fill="none"
+                    viewBox="0 0 24 24"
+                    stroke="currentColor"
+                    strokeWidth={1.8}
+                  >
+                    <path
+                      strokeLinecap="round"
+                      strokeLinejoin="round"
+                      d="M16.5 10.5V6.75a4.5 4.5 0 00-9 0v3.75m-.75 0h10.5A2.25 2.25 0 0119.5 12.75v6A2.25 2.25 0 0117.25 21H6.75a2.25 2.25 0 01-2.25-2.25v-6a2.25 2.25 0 012.25-2.25z"
+                    />
+                  </svg>
+                  Login & security
+                </button>
+              </nav>
+
+              <div className="rounded-2xl border border-[#E7D9C5] bg-[#F0E6D3] p-5">
+                <div className="flex h-9 w-9 items-center justify-center rounded-full bg-[#1F3A34] text-white">
+                  <svg
+                    className="h-5 w-5"
+                    fill="none"
+                    viewBox="0 0 24 24"
+                    stroke="currentColor"
+                    strokeWidth={1.8}
+                  >
+                    <path
+                      strokeLinecap="round"
+                      strokeLinejoin="round"
+                      d="M12 9v3.75m9-.75a9 9 0 11-18 0 9 9 0 0118 0zm-9 3.75h.008v.008H12v-.008z"
                     />
                   </svg>
                 </div>
 
-                <div>
-                  <p className="text-sm font-semibold text-gray-800">
-                    Account security
-                  </p>
+                <h3 className="mt-3 text-sm font-semibold text-[#1F3A34]">
+                  Keep your account secure
+                </h3>
 
-                  <p className="text-xs text-gray-500 mt-0.5 leading-relaxed">
-                    Use a strong password that you do not use
-                    on other websites.
-                  </p>
-                </div>
+                <p className="mt-1 text-xs leading-5 text-[#4A5A55]">
+                  Use a strong, unique password and keep your contact
+                  information up to date.
+                </p>
               </div>
+            </aside>
 
-              {/* Current password */}
-              <div>
-                <label className={labelCls}>
-                  Current Password
-                </label>
+            {/* Content panel */}
+            <section className="min-w-0">
+              {activeTab === "profile" ? (
+                <div className="overflow-hidden rounded-2xl border border-[#DCE5E1] bg-white shadow-sm">
+                  <div className="border-b border-[#DCE5E1] px-5 py-5 sm:px-7">
+                    <p className="text-xs font-bold uppercase tracking-[0.18em] text-[#B5532C]">
+                      Personal details
+                    </p>
 
-                <div className="relative">
-                  <input
-                    type={
-                      showPw.current ? "text" : "password"
-                    }
-                    value={pwForm.current}
-                    onChange={(e) =>
-                      setPwForm((p) => ({
-                        ...p,
-                        current: e.target.value,
-                      }))
-                    }
-                    placeholder="Enter current password"
-                    className={`${inputCls} pr-11`}
-                  />
+                    <h2 className="mt-1 text-xl font-semibold text-[#1F3A34] sm:text-2xl">
+                      Your information
+                    </h2>
 
-                  <button
-                    type="button"
-                    onClick={() =>
-                      setShowPw((p) => ({
-                        ...p,
-                        current: !p.current,
-                      }))
-                    }
-                    className="absolute right-3 top-1/2 -translate-y-1/2 text-gray-400 hover:text-[#7A1B0F] transition"
-                  >
-                    {showPw.current ? (
-                      <EyeOpen />
-                    ) : (
-                      <EyeOff />
-                    )}
-                  </button>
-                </div>
-              </div>
+                    <p className="mt-1 text-sm text-[#4A5A55]">
+                      Update the details associated with your JluvStays
+                      account.
+                    </p>
+                  </div>
 
-              {/* New password */}
-              <div>
-                <label className={labelCls}>
-                  New Password
-                </label>
+                  <div className="space-y-7 p-5 sm:p-7">
+                    {/* Profile photo */}
+                    <div>
+                      <label className="mb-3 block text-sm font-semibold text-[#1F2D2A]">
+                        Profile photo
+                      </label>
 
-                <div className="relative">
-                  <input
-                    type={showPw.next ? "text" : "password"}
-                    value={pwForm.next}
-                    onChange={(e) =>
-                      setPwForm((p) => ({
-                        ...p,
-                        next: e.target.value,
-                      }))
-                    }
-                    placeholder="Minimum 8 characters"
-                    className={`${inputCls} pr-11`}
-                  />
+                      <div className="flex flex-col gap-4 rounded-xl border border-dashed border-[#CBBFA8] bg-[#FAF5EC] p-4 sm:flex-row sm:items-center">
+                        <div className="relative flex h-16 w-16 shrink-0 items-center justify-center overflow-hidden rounded-full bg-[#1F3A34] text-2xl font-semibold text-white">
+                          {photoPreview ? (
+                            <Image
+                              src={photoPreview}
+                              alt="Profile preview"
+                              fill
+                              sizes="64px"
+                              className="object-cover"
+                            />
+                          ) : (
+                            form.name.charAt(0).toUpperCase() || "?"
+                          )}
+                        </div>
 
-                  <button
-                    type="button"
-                    onClick={() =>
-                      setShowPw((p) => ({
-                        ...p,
-                        next: !p.next,
-                      }))
-                    }
-                    className="absolute right-3 top-1/2 -translate-y-1/2 text-gray-400 hover:text-[#7A1B0F] transition"
-                  >
-                    {showPw.next ? (
-                      <EyeOpen />
-                    ) : (
-                      <EyeOff />
-                    )}
-                  </button>
-                </div>
+                        <div className="min-w-0 flex-1">
+                          <p className="text-sm font-semibold text-[#1F2D2A]">
+                            {photoFile
+                              ? photoFile.name
+                              : "Choose a profile photo"}
+                          </p>
 
-                {/* Strength meter */}
-                {pwForm.next && (
-                  <div className="mt-3 p-4 bg-gray-50 rounded-xl border border-gray-100 space-y-3">
+                          <p className="mt-1 text-xs text-[#4A5A55]">
+                            JPG, PNG or WEBP. Maximum file size: 5 MB.
+                          </p>
+                        </div>
 
-                    <div className="flex items-center justify-between">
-                      <p className="text-xs font-semibold text-gray-600">
-                        Password strength
-                      </p>
-
-                      <p className="text-xs font-semibold text-gray-700">
-                        {strength.label}
-                      </p>
-                    </div>
-
-                    <div className="flex gap-1.5">
-                      {[1, 2, 3, 4, 5].map((i) => (
-                        <div
-                          key={i}
-                          className={`h-1.5 flex-1 rounded-full transition-all ${
-                            i <= strength.score
-                              ? strength.color
-                              : "bg-gray-200"
-                          }`}
-                        />
-                      ))}
-                    </div>
-
-                    <div className="grid grid-cols-1 sm:grid-cols-2 gap-1.5">
-                      {rules.map((rule) => (
-                        <p
-                          key={rule.label}
-                          className={`text-[11px] flex items-center gap-1.5 ${
-                            rule.met
-                              ? "text-emerald-600"
-                              : "text-gray-400"
-                          }`}
+                        <button
+                          type="button"
+                          onClick={() => fileRef.current?.click()}
+                          className={secondaryButton}
                         >
-                          <span className="font-bold">
-                            {rule.met ? "✓" : "✗"}
-                          </span>
+                          Browse photo
+                        </button>
+                      </div>
+                    </div>
 
-                          {rule.label}
-                        </p>
-                      ))}
+                    {/* Personal fields */}
+                    <div>
+                      <h3 className="mb-4 text-sm font-semibold text-[#1F3A34]">
+                        Personal information
+                      </h3>
+
+                      <div className="grid grid-cols-1 gap-5 sm:grid-cols-2">
+                        <div className="sm:col-span-2">
+                          <label htmlFor="profile-name" className={labelClass}>
+                            Full name
+                          </label>
+
+                          <input
+                            id="profile-name"
+                            type="text"
+                            autoComplete="name"
+                            value={form.name}
+                            onChange={(event) =>
+                              setForm((previous) => ({
+                                ...previous,
+                                name: event.target.value,
+                              }))
+                            }
+                            placeholder="Enter your full name"
+                            className={inputClass}
+                          />
+                        </div>
+
+                        <div>
+                          <label htmlFor="profile-email" className={labelClass}>
+                            Email address
+                          </label>
+
+                          <input
+                            id="profile-email"
+                            type="email"
+                            value={profile?.email ?? ""}
+                            disabled
+                            className={`${inputClass} cursor-not-allowed bg-[#F0E6D3] text-[#68736E]`}
+                          />
+
+                          <p className="mt-1.5 text-xs text-[#68736E]">
+                            Your email address cannot be changed here.
+                          </p>
+                        </div>
+
+                        <div>
+                          <label htmlFor="profile-phone" className={labelClass}>
+                            Phone number
+                          </label>
+
+                          <input
+                            id="profile-phone"
+                            type="tel"
+                            autoComplete="tel"
+                            value={form.phone}
+                            onChange={(event) =>
+                              setForm((previous) => ({
+                                ...previous,
+                                phone: event.target.value,
+                              }))
+                            }
+                            placeholder="Enter your phone number"
+                            className={inputClass}
+                          />
+                        </div>
+
+                        <div>
+                          <label htmlFor="profile-gender" className={labelClass}>
+                            Gender
+                          </label>
+
+                          <select
+                            id="profile-gender"
+                            value={form.gender}
+                            onChange={(event) =>
+                              setForm((previous) => ({
+                                ...previous,
+                                gender: event.target.value,
+                              }))
+                            }
+                            className={inputClass}
+                          >
+                            <option value="male">Male</option>
+                            <option value="female">Female</option>
+                            <option value="other">Other</option>
+                            <option value="prefer_not_to_say">
+                              Prefer not to say
+                            </option>
+                          </select>
+                        </div>
+
+                        <div>
+                          <label htmlFor="profile-member" className={labelClass}>
+                            Member since
+                          </label>
+
+                          <input
+                            id="profile-member"
+                            type="text"
+                            value={memberSince}
+                            disabled
+                            className={`${inputClass} cursor-not-allowed bg-[#F0E6D3] text-[#68736E]`}
+                          />
+                        </div>
+                      </div>
+                    </div>
+
+                    {/* Save profile */}
+                    <div className="flex flex-col-reverse gap-3 border-t border-[#DCE5E1] pt-5 sm:flex-row sm:justify-end">
+                      <button
+                        type="button"
+                        onClick={() => {
+                          setForm({
+                            name: profile?.name ?? "",
+                            phone: profile?.phone ?? "",
+                            gender: profile?.gender ?? "prefer_not_to_say",
+                          });
+                          setPhotoFile(null);
+                          setPhotoPreview(profile?.photo ?? "");
+                        }}
+                        className={secondaryButton}
+                      >
+                        Discard changes
+                      </button>
+
+                      <button
+                        type="button"
+                        onClick={handleSaveProfile}
+                        disabled={saving}
+                        className={primaryButton}
+                      >
+                        {saving ? (
+                          <>
+                            <span className="h-4 w-4 animate-spin rounded-full border-2 border-white/40 border-t-white" />
+                            Saving...
+                          </>
+                        ) : (
+                          "Save changes"
+                        )}
+                      </button>
                     </div>
                   </div>
-                )}
-              </div>
-
-              {/* Confirm password */}
-              <div>
-                <label className={labelCls}>
-                  Confirm New Password
-                </label>
-
-                <div className="relative">
-                  <input
-                    type={
-                      showPw.confirm ? "text" : "password"
-                    }
-                    value={pwForm.confirm}
-                    onChange={(e) =>
-                      setPwForm((p) => ({
-                        ...p,
-                        confirm: e.target.value,
-                      }))
-                    }
-                    placeholder="Re-enter new password"
-                    className={`${inputCls} pr-11 ${
-                      pwForm.confirm &&
-                      pwForm.next !== pwForm.confirm
-                        ? "border-red-300 focus:border-red-500 focus:ring-red-100"
-                        : ""
-                    }`}
-                  />
-
-                  <button
-                    type="button"
-                    onClick={() =>
-                      setShowPw((p) => ({
-                        ...p,
-                        confirm: !p.confirm,
-                      }))
-                    }
-                    className="absolute right-3 top-1/2 -translate-y-1/2 text-gray-400 hover:text-[#7A1B0F] transition"
-                  >
-                    {showPw.confirm ? (
-                      <EyeOpen />
-                    ) : (
-                      <EyeOff />
-                    )}
-                  </button>
                 </div>
-
-                {pwForm.confirm &&
-                  pwForm.next !== pwForm.confirm && (
-                    <p className="text-xs text-red-500 mt-1.5">
-                      Passwords do not match.
+              ) : (
+                <div className="overflow-hidden rounded-2xl border border-[#DCE5E1] bg-white shadow-sm">
+                  <div className="border-b border-[#DCE5E1] px-5 py-5 sm:px-7">
+                    <p className="text-xs font-bold uppercase tracking-[0.18em] text-[#B5532C]">
+                      Account security
                     </p>
-                  )}
 
-                {pwForm.confirm &&
-                  pwForm.next === pwForm.confirm && (
-                    <p className="text-xs text-emerald-600 mt-1.5">
-                      ✓ Passwords match.
+                    <h2 className="mt-1 text-xl font-semibold text-[#1F3A34] sm:text-2xl">
+                      Login & security
+                    </h2>
+
+                    <p className="mt-1 text-sm text-[#4A5A55]">
+                      Change your password to help protect your account.
                     </p>
-                  )}
-              </div>
+                  </div>
 
-              {/* Update password */}
-              <div className="pt-2 flex justify-end">
-                <button
-                  onClick={handleChangePassword}
-                  disabled={savingPw}
-                  className="flex items-center justify-center gap-2 px-7 py-3 bg-[#7A1B0F] hover:bg-[#64160C] text-white text-sm font-semibold rounded-xl transition shadow-sm hover:shadow-md disabled:opacity-60 disabled:cursor-not-allowed"
-                >
-                  {savingPw && (
-                    <svg
-                      className="w-4 h-4 animate-spin"
-                      viewBox="0 0 24 24"
-                      fill="none"
-                    >
-                      <circle
-                        className="opacity-25"
-                        cx="12"
-                        cy="12"
-                        r="10"
-                        stroke="currentColor"
-                        strokeWidth="4"
-                      />
+                  <div className="space-y-6 p-5 sm:p-7">
+                    {/* Security notice */}
+                    <div className="flex gap-3 rounded-xl border border-[#DCE5E1] bg-[#FAF5EC] p-4">
+                      <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-[#1F3A34] text-white">
+                        <svg
+                          className="h-5 w-5"
+                          fill="none"
+                          viewBox="0 0 24 24"
+                          stroke="currentColor"
+                          strokeWidth={1.8}
+                        >
+                          <path
+                            strokeLinecap="round"
+                            strokeLinejoin="round"
+                            d="M12 15v2m-6 4h12a2 2 0 002-2v-5a2 2 0 00-2-2H6a2 2 0 00-2 2v5a2 2 0 002 2zm10-9V7a4 4 0 00-8 0v3h8z"
+                          />
+                        </svg>
+                      </div>
 
-                      <path
-                        className="opacity-75"
-                        fill="currentColor"
-                        d="M4 12a8 8 0 018-8v8H4z"
-                      />
-                    </svg>
-                  )}
+                      <div>
+                        <p className="text-sm font-semibold text-[#1F3A34]">
+                          Protect your account
+                        </p>
+                        <p className="mt-1 text-xs leading-5 text-[#4A5A55]">
+                          Choose a password that is difficult to guess and
+                          that you do not use on other websites.
+                        </p>
+                      </div>
+                    </div>
 
-                  {savingPw
-                    ? "Updating..."
-                    : "Update Password"}
-                </button>
-              </div>
-            </div>
+                    {/* Current password */}
+                    <div>
+                      <label htmlFor="pw-current" className={labelClass}>
+                        Current password
+                      </label>
+
+                      <div className="relative">
+                        <input
+                          id="pw-current"
+                          type={showPw.current ? "text" : "password"}
+                          autoComplete="current-password"
+                          value={pwForm.current}
+                          onChange={(event) =>
+                            setPwForm((previous) => ({
+                              ...previous,
+                              current: event.target.value,
+                            }))
+                          }
+                          placeholder="Enter your current password"
+                          className={`${inputClass} pr-12`}
+                        />
+
+                        <button
+                          type="button"
+                          onClick={() =>
+                            setShowPw((previous) => ({
+                              ...previous,
+                              current: !previous.current,
+                            }))
+                          }
+                          aria-label={
+                            showPw.current
+                              ? "Hide current password"
+                              : "Show current password"
+                          }
+                          className="absolute right-3 top-1/2 -translate-y-1/2 rounded-lg p-2 text-[#68736E] transition hover:bg-[#F0E6D3] hover:text-[#1F3A34]"
+                        >
+                          {showPw.current ? <EyeOpen /> : <EyeOff />}
+                        </button>
+                      </div>
+                    </div>
+
+                    {/* New password */}
+                    <div>
+                      <label htmlFor="pw-next" className={labelClass}>
+                        New password
+                      </label>
+
+                      <div className="relative">
+                        <input
+                          id="pw-next"
+                          type={showPw.next ? "text" : "password"}
+                          autoComplete="new-password"
+                          value={pwForm.next}
+                          onChange={(event) =>
+                            setPwForm((previous) => ({
+                              ...previous,
+                              next: event.target.value,
+                            }))
+                          }
+                          placeholder="Create a new password"
+                          className={`${inputClass} pr-12`}
+                        />
+
+                        <button
+                          type="button"
+                          onClick={() =>
+                            setShowPw((previous) => ({
+                              ...previous,
+                              next: !previous.next,
+                            }))
+                          }
+                          aria-label={
+                            showPw.next
+                              ? "Hide new password"
+                              : "Show new password"
+                          }
+                          className="absolute right-3 top-1/2 -translate-y-1/2 rounded-lg p-2 text-[#68736E] transition hover:bg-[#F0E6D3] hover:text-[#1F3A34]"
+                        >
+                          {showPw.next ? <EyeOpen /> : <EyeOff />}
+                        </button>
+                      </div>
+
+                      {/* Password strength */}
+                      {pwForm.next && (
+                        <div className="mt-4 rounded-xl border border-[#DCE5E1] bg-[#FAF5EC] p-4">
+                          <div className="flex items-center justify-between">
+                            <p className="text-xs font-bold uppercase tracking-wider text-[#4A5A55]">
+                              Password strength
+                            </p>
+
+                            <span className="text-xs font-semibold text-[#1F3A34]">
+                              {strength.label}
+                            </span>
+                          </div>
+
+                          <div className="mt-3 flex gap-1.5">
+                            {[1, 2, 3, 4, 5].map((item) => (
+                              <div
+                                key={item}
+                                className={`h-1.5 flex-1 rounded-full ${
+                                  item <= strength.score
+                                    ? strength.color
+                                    : "bg-[#DCE5E1]"
+                                }`}
+                              />
+                            ))}
+                          </div>
+
+                          <div className="mt-4 grid grid-cols-1 gap-2 sm:grid-cols-2">
+                            {PASSWORD_RULES.map((rule, index) => (
+                              <p
+                                key={rule}
+                                className={`flex items-center gap-2 text-xs ${
+                                  strength.checks[index]
+                                    ? "font-medium text-[#1F3A34]"
+                                    : "text-[#68736E]"
+                                }`}
+                              >
+                                <span className="font-bold">
+                                  {strength.checks[index] ? "✓" : "○"}
+                                </span>
+                                {rule}
+                              </p>
+                            ))}
+                          </div>
+                        </div>
+                      )}
+                    </div>
+
+                    {/* Confirm password */}
+                    <div>
+                      <label htmlFor="pw-confirm" className={labelClass}>
+                        Confirm new password
+                      </label>
+
+                      <div className="relative">
+                        <input
+                          id="pw-confirm"
+                          type={showPw.confirm ? "text" : "password"}
+                          autoComplete="new-password"
+                          value={pwForm.confirm}
+                          onChange={(event) =>
+                            setPwForm((previous) => ({
+                              ...previous,
+                              confirm: event.target.value,
+                            }))
+                          }
+                          placeholder="Enter your new password again"
+                          className={`${inputClass} pr-12 ${
+                            pwForm.confirm &&
+                            pwForm.confirm !== pwForm.next
+                              ? "border-red-400 focus:border-red-500 focus:ring-red-100"
+                              : ""
+                          }`}
+                        />
+
+                        <button
+                          type="button"
+                          onClick={() =>
+                            setShowPw((previous) => ({
+                              ...previous,
+                              confirm: !previous.confirm,
+                            }))
+                          }
+                          aria-label={
+                            showPw.confirm
+                              ? "Hide confirmation password"
+                              : "Show confirmation password"
+                          }
+                          className="absolute right-3 top-1/2 -translate-y-1/2 rounded-lg p-2 text-[#68736E] transition hover:bg-[#F0E6D3] hover:text-[#1F3A34]"
+                        >
+                          {showPw.confirm ? <EyeOpen /> : <EyeOff />}
+                        </button>
+                      </div>
+
+                      {pwForm.confirm &&
+                        pwForm.confirm !== pwForm.next && (
+                          <p className="mt-2 text-xs font-medium text-red-600">
+                            Your passwords do not match.
+                          </p>
+                        )}
+
+                      {pwForm.confirm &&
+                        pwForm.confirm === pwForm.next && (
+                          <p className="mt-2 text-xs font-medium text-[#1F3A34]">
+                            ✓ Your passwords match.
+                          </p>
+                        )}
+                    </div>
+
+                    {/* Update password */}
+                    <div className="flex justify-end border-t border-[#DCE5E1] pt-5">
+                      <button
+                        type="button"
+                        onClick={handleChangePassword}
+                        disabled={savingPw}
+                        className={primaryButton}
+                      >
+                        {savingPw ? (
+                          <>
+                            <span className="h-4 w-4 animate-spin rounded-full border-2 border-white/40 border-t-white" />
+                            Updating...
+                          </>
+                        ) : (
+                          "Update password"
+                        )}
+                      </button>
+                    </div>
+                  </div>
+                </div>
+              )}
+            </section>
           </div>
-        )}
-      </div>
+        </main>
+      )}
 
       <Footer />
     </div>
   );
 }
 
-// ─── Eye icons ────────────────────────────────────────────────────────────────
+// ─── Password visibility icons ────────────────────────────────────────────────
 
 function EyeOpen() {
   return (
     <svg
-      className="w-4 h-4"
+      aria-hidden="true"
+      className="h-4 w-4"
       fill="none"
       viewBox="0 0 24 24"
       stroke="currentColor"
@@ -1009,7 +1095,6 @@ function EyeOpen() {
         strokeLinejoin="round"
         d="M15 12a3 3 0 11-6 0 3 3 0 016 0z"
       />
-
       <path
         strokeLinecap="round"
         strokeLinejoin="round"
@@ -1022,7 +1107,8 @@ function EyeOpen() {
 function EyeOff() {
   return (
     <svg
-      className="w-4 h-4"
+      aria-hidden="true"
+      className="h-4 w-4"
       fill="none"
       viewBox="0 0 24 24"
       stroke="currentColor"

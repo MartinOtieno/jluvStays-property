@@ -1,3 +1,4 @@
+// room-booking/app/(pages)/admin/bookings/page.tsx
 
 "use client";
 
@@ -14,6 +15,7 @@ interface Booking {
 
   unit?: {
     _id?: string;
+    title?: string;
     Space_name?: string;
     Space_id?: string;
   } | null;
@@ -33,7 +35,10 @@ interface Booking {
   moveInDate: string;
   moveOutDate: string;
 
-  pricePerMonth: number;
+  // Newer bookings carry price + priceUnit; older ones only pricePerMonth.
+  price?: number;
+  priceUnit?: "month" | "night";
+  pricePerMonth?: number;
   currency: "USD" | "KES" | "EUR" | "GBP";
 
   status: "pending" | "confirmed" | "cancelled" | "completed";
@@ -47,6 +52,12 @@ type FilterStatus =
   | "confirmed"
   | "cancelled"
   | "completed";
+
+interface ApiResult {
+  success?: boolean;
+  message?: string;
+  error?: string;
+}
 
 // ─────────────────────────────────────────────
 // Constants
@@ -96,10 +107,31 @@ const STATUS_DOT: Record<Booking["status"], string> = {
 // Helpers
 // ─────────────────────────────────────────────
 
-const formatDate = (date: string) => {
+// Move-in and move-out dates come from <input type="date"> and are stored as
+// UTC midnight, so show the stored calendar day. Reading them in local time
+// shows the previous day for anyone west of UTC (for example Chicago staff).
+const formatDay = (date: string) => {
   if (!date) return "—";
 
-  return new Date(date).toLocaleDateString("en-KE", {
+  const parsed = new Date(date);
+  if (Number.isNaN(parsed.getTime())) return "—";
+
+  return parsed.toLocaleDateString("en-US", {
+    timeZone: "UTC",
+    day: "numeric",
+    month: "short",
+    year: "numeric",
+  });
+};
+
+// createdAt is a real moment in time, so that one is shown in local time.
+const formatTimestamp = (date: string) => {
+  if (!date) return "—";
+
+  const parsed = new Date(date);
+  if (Number.isNaN(parsed.getTime())) return "—";
+
+  return parsed.toLocaleDateString("en-US", {
     day: "numeric",
     month: "short",
     year: "numeric",
@@ -107,6 +139,7 @@ const formatDate = (date: string) => {
 };
 
 const listingName = (booking: Booking) =>
+  booking.unit?.title ??
   booking.unit?.Space_name ??
   booking.unit?.Space_id ??
   booking.room?.label ??
@@ -124,6 +157,41 @@ const formatPrice = (price: number, currency: string) => {
   }
 };
 
+const bookingRate = (booking: Booking) =>
+  Number(booking.price ?? booking.pricePerMonth ?? 0);
+
+const bookingRateUnit = (booking: Booking) => booking.priceUnit ?? "month";
+
+// Reads a response body without throwing when it isn't JSON (for example an
+// HTML error page from a route that crashed).
+async function readJson(response: Response): Promise<ApiResult | null> {
+  const text = await response.text();
+  if (!text) return null;
+
+  try {
+    return JSON.parse(text) as ApiResult;
+  } catch {
+    return null;
+  }
+}
+
+// Turns a failed response into a message that says what actually went wrong.
+function describeFailure(response: Response, result: ApiResult | null) {
+  const reason = result?.message || result?.error;
+
+  if (reason) return `${reason} (HTTP ${response.status})`;
+
+  if (response.status === 401 || response.status === 403) {
+    return `You don't have permission to change this booking (HTTP ${response.status}).`;
+  }
+
+  if (response.status === 404 || response.status === 405) {
+    return `The server has no PATCH handler for /api/bookings/[id] (HTTP ${response.status}).`;
+  }
+
+  return `The server couldn't update this booking (HTTP ${response.status}).`;
+}
+
 // ─────────────────────────────────────────────
 // Page
 // ─────────────────────────────────────────────
@@ -137,44 +205,67 @@ export default function AdminBookingsPage() {
 
   const [search, setSearch] = useState("");
 
-  const [updatingId, setUpdatingId] = useState<string | null>(null);
+  const [updating, setUpdating] = useState<{
+    id: string;
+    status: "confirmed" | "cancelled";
+  } | null>(null);
 
   const [success, setSuccess] = useState("");
+  const [error, setError] = useState("");
 
   const [expanded, setExpanded] = useState<string | null>(null);
 
   const [page, setPage] = useState(1);
 
+  const showSuccess = (message: string) => {
+    setSuccess(message);
+
+    setTimeout(() => {
+      setSuccess("");
+    }, 3000);
+  };
+
   // ─────────────────────────────────────────
   // Load bookings
   // ─────────────────────────────────────────
 
-  const loadBookings = async () => {
-    setLoading(true);
+  // silent = true refreshes the table without the loading skeleton.
+  const loadBookings = async (silent = false) => {
+    if (!silent) setLoading(true);
 
     try {
       const response = await fetch("/api/bookings", {
         cache: "no-store",
       });
 
-      const data = await response.json();
+      const data = await readJson(response);
 
-      if (!response.ok || !data.success) {
-        throw new Error(data.message || "Failed to load bookings");
+      if (!response.ok || !data || data.success === false) {
+        throw new Error(
+          data?.message || `Failed to load bookings (HTTP ${response.status})`
+        );
       }
 
-      setBookings(
-        Array.isArray(data.data) ? data.data : []
-      );
-    } catch (error) {
-      console.error("Failed to load bookings:", error);
+      const rows = (data as { data?: unknown }).data;
+
+      setBookings(Array.isArray(rows) ? (rows as Booking[]) : []);
+    } catch (err) {
+      console.error("Failed to load bookings:", err);
+
+      if (!silent) {
+        setError(
+          err instanceof Error ? err.message : "Failed to load bookings."
+        );
+      }
     } finally {
-      setLoading(false);
+      if (!silent) setLoading(false);
     }
   };
 
   useEffect(() => {
     loadBookings();
+    // Only run on mount.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
   // Reset pagination
@@ -190,7 +281,9 @@ export default function AdminBookingsPage() {
     id: string,
     status: "confirmed" | "cancelled"
   ) => {
-    setUpdatingId(id);
+    setError("");
+    setSuccess("");
+    setUpdating({ id, status });
 
     try {
       const response = await fetch(`/api/bookings/${id}`, {
@@ -203,10 +296,12 @@ export default function AdminBookingsPage() {
         }),
       });
 
-      const data = await response.json();
+      const result = await readJson(response);
 
-      if (!response.ok || !data.success) {
-        throw new Error(data.message || "Failed to update booking");
+      // Only fail on a real error. Some routes return the updated booking
+      // without a `success` field, which the old check treated as a failure.
+      if (!response.ok || result?.success === false) {
+        throw new Error(describeFailure(response, result));
       }
 
       setBookings((previous) =>
@@ -220,22 +315,33 @@ export default function AdminBookingsPage() {
         )
       );
 
-      setSuccess(`Booking ${status} successfully!`);
+      showSuccess(`Booking ${status} successfully!`);
 
-      setTimeout(() => {
-        setSuccess("");
-      }, 3000);
-    } catch (error) {
-      console.error(error);
+      // Re-read from the server, so the table shows what was really saved.
+      // If a row flips back to its old status here, the route said "success"
+      // but did not save the change.
+      loadBookings(true);
+    } catch (err) {
+      console.error(`[bookings] could not set ${id} to ${status}:`, err);
 
-      alert(
-        error instanceof Error
-          ? error.message
-          : "Failed to update booking"
+      setError(
+        err instanceof Error ? err.message : "Failed to update booking."
       );
     } finally {
-      setUpdatingId(null);
+      setUpdating(null);
     }
+  };
+
+  const cancelBooking = (id: string) => {
+    if (
+      !window.confirm(
+        "Cancel this booking? You can't undo this from this page."
+      )
+    ) {
+      return;
+    }
+
+    updateStatus(id, "cancelled");
   };
 
   // ─────────────────────────────────────────
@@ -319,13 +425,30 @@ export default function AdminBookingsPage() {
         </p>
       </div>
 
-      {/* ALERT */}
+      {/* ALERTS */}
       {success && (
         <div
           role="status"
           className="mb-6 p-4 bg-[#1F3A34]/10 border border-[#1F3A34]/20 rounded-xl text-[#1F3A34] text-sm"
         >
           {success}
+        </div>
+      )}
+
+      {error && (
+        <div
+          role="alert"
+          className="mb-6 flex items-start justify-between gap-3 p-4 bg-red-50 border border-red-200 rounded-xl text-red-700 text-sm"
+        >
+          <span>{error}</span>
+
+          <button
+            type="button"
+            onClick={() => setError("")}
+            className={`shrink-0 text-xs font-medium underline underline-offset-2 ${FOCUS}`}
+          >
+            Dismiss
+          </button>
         </div>
       )}
 
@@ -507,7 +630,7 @@ export default function AdminBookingsPage() {
                     scope="col"
                     className={`${TH_CLASS} hidden lg:table-cell`}
                   >
-                    Monthly Rate
+                    Rate
                   </th>
 
                   <th scope="col" className={TH_CLASS}>
@@ -523,7 +646,7 @@ export default function AdminBookingsPage() {
               <tbody>
                 {paginated.map((booking) => {
                   const isPending = booking.status === "pending";
-                  const isUpdating = updatingId === booking._id;
+                  const isUpdating = updating?.id === booking._id;
                   const isOpen = expanded === booking._id;
 
                   const toggleRow = () =>
@@ -595,25 +718,25 @@ export default function AdminBookingsPage() {
                           className={`${TD_CLASS} whitespace-nowrap hidden lg:table-cell`}
                         >
                           <p className="text-[#1F3A34]">
-                            {formatDate(booking.moveInDate)}
+                            {formatDay(booking.moveInDate)}
                           </p>
 
                           <p className="text-xs text-[#1F3A34]/70 mt-0.5">
-                            to {formatDate(booking.moveOutDate)}
+                            to {formatDay(booking.moveOutDate)}
                           </p>
                         </td>
 
-                        {/* Monthly Rate */}
+                        {/* Rate */}
                         <td
                           className={`${TD_CLASS} font-medium text-[#1F3A34] whitespace-nowrap hidden lg:table-cell`}
                         >
                           {formatPrice(
-                            booking.pricePerMonth,
+                            bookingRate(booking),
                             booking.currency
                           )}
 
                           <span className="text-xs text-[#1F3A34]/60 font-normal">
-                            /month
+                            /{bookingRateUnit(booking)}
                           </span>
                         </td>
 
@@ -642,32 +765,37 @@ export default function AdminBookingsPage() {
                             <button
                               type="button"
                               onClick={() =>
-                                isPending &&
                                 updateStatus(booking._id, "confirmed")
                               }
-                              disabled={!isPending || isUpdating}
+                              disabled={!isPending || updating !== null}
+                              title={
+                                isPending
+                                  ? "Confirm this booking"
+                                  : "Only pending bookings can be confirmed"
+                              }
                               className={`${PILL_BTN} ${
                                 isPending
                                   ? "border-[#1F3A34] bg-[#1F3A34] text-white hover:opacity-90"
                                   : "border-[#1F3A34]/25 text-[#1F3A34]"
                               }`}
                             >
-                              {isUpdating ? "..." : "Confirm"}
+                              {isUpdating && updating?.status === "confirmed"
+                                ? "..."
+                                : "Confirm"}
                             </button>
 
                             <button
                               type="button"
-                              onClick={() =>
-                                booking.status !== "cancelled" &&
-                                updateStatus(booking._id, "cancelled")
-                              }
+                              onClick={() => cancelBooking(booking._id)}
                               disabled={
                                 booking.status === "cancelled" ||
-                                isUpdating
+                                updating !== null
                               }
                               className={`${PILL_BTN} border-red-200 text-red-600 hover:bg-red-600 hover:text-white`}
                             >
-                              Cancel
+                              {isUpdating && updating?.status === "cancelled"
+                                ? "..."
+                                : "Cancel"}
                             </button>
 
                             <a
@@ -726,7 +854,7 @@ export default function AdminBookingsPage() {
                                   Move-in
                                 </dt>
                                 <dd className="text-[#1F3A34]">
-                                  {formatDate(booking.moveInDate)}
+                                  {formatDay(booking.moveInDate)}
                                 </dd>
                               </div>
 
@@ -735,24 +863,24 @@ export default function AdminBookingsPage() {
                                   Move-out
                                 </dt>
                                 <dd className="text-[#1F3A34]">
-                                  {formatDate(booking.moveOutDate)}
+                                  {formatDay(booking.moveOutDate)}
                                 </dd>
                               </div>
 
                               <div>
                                 <dt className="text-xs text-[#1F3A34]/70 mb-0.5">
-                                  Monthly rate
+                                  Rate
                                 </dt>
                                 <dd className="text-[#1F3A34]">
                                   <span className="font-semibold">
                                     {formatPrice(
-                                      booking.pricePerMonth,
+                                      bookingRate(booking),
                                       booking.currency
                                     )}
                                   </span>
 
                                   <span className="text-[#1F3A34]/60">
-                                    /month
+                                    /{bookingRateUnit(booking)}
                                   </span>
                                 </dd>
                               </div>
@@ -762,7 +890,7 @@ export default function AdminBookingsPage() {
                                   Booked on
                                 </dt>
                                 <dd className="text-[#1F3A34]">
-                                  {formatDate(booking.createdAt)}
+                                  {formatTimestamp(booking.createdAt)}
                                 </dd>
                               </div>
 

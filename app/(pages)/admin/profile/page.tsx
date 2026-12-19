@@ -78,6 +78,26 @@ const Icons = {
   ),
 };
 
+// ─── Style tokens (shared with the Units admin page) ──────────────────────────
+
+const INPUT_CLASS =
+  "w-full px-4 py-2.5 border border-[#1F3A34]/20 rounded-xl bg-white text-sm text-[#1F3A34] placeholder:text-[#1F3A34]/40 focus:outline-none focus:ring-2 focus:ring-[#B5532C] focus:border-transparent";
+
+const DISABLED_CLASS =
+  "w-full px-4 py-2.5 border border-[#1F3A34]/10 rounded-xl bg-[#FAF5EC] text-sm text-[#1F3A34]/70 cursor-not-allowed";
+
+const LABEL_CLASS = "block text-sm font-medium text-[#1F3A34] mb-1";
+
+const HINT_CLASS = "text-xs text-[#1F3A34]/70 mt-1.5";
+
+const SECTION_TITLE_CLASS =
+  "text-xs font-semibold uppercase tracking-[0.2em] text-[#B5532C]";
+
+const FOCUS =
+  "focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#B5532C] focus-visible:ring-offset-2";
+
+const PRIMARY_BTN = `inline-flex items-center justify-center gap-2 h-11 px-6 rounded-full border border-[#B5532C] bg-[#B5532C] text-white text-sm font-medium shadow-sm transition hover:opacity-90 disabled:opacity-60 disabled:cursor-not-allowed ${FOCUS}`;
+
 // ─── Role labels ──────────────────────────────────────────────────────────────
 
 const ROLE_LABELS: Record<string, string> = {
@@ -95,15 +115,15 @@ const ROLE_LABELS: Record<string, string> = {
 // ─── Role colors ──────────────────────────────────────────────────────────────
 
 const ROLE_COLORS: Record<string, string> = {
-  admin: "bg-blue-100 text-blue-700",
-  property_manager: "bg-emerald-100 text-emerald-700",
-  receptionist: "bg-violet-100 text-violet-700",
-  caretaker: "bg-amber-100 text-amber-700",
-  accountant: "bg-rose-100 text-rose-700",
-  security: "bg-orange-100 text-orange-700",
-  maintenance: "bg-slate-100 text-slate-700",
-  tenant: "bg-slate-100 text-slate-700",
-  guest: "bg-slate-100 text-slate-700",
+  admin: "bg-[#1F3A34] text-white",
+  property_manager: "bg-[#1F3A34]/10 text-[#1F3A34]",
+  receptionist: "bg-[#B5532C]/10 text-[#B5532C]",
+  caretaker: "bg-[#D4BF9B]/30 text-[#6B4E16]",
+  accountant: "bg-[#F0E6D3] text-[#1F3A34]",
+  security: "bg-[#B5532C]/10 text-[#B5532C]",
+  maintenance: "bg-[#D4BF9B]/30 text-[#6B4E16]",
+  tenant: "bg-[#F0E6D3] text-[#1F3A34]",
+  guest: "bg-[#F0E6D3] text-[#1F3A34]",
 };
 
 // ─── Password strength ────────────────────────────────────────────────────────
@@ -119,23 +139,23 @@ function passwordStrength(pw: string) {
   const map = [
     {
       label: "",
-      color: "bg-slate-200",
+      color: "bg-[#1F3A34]/15",
     },
     {
       label: "Weak",
-      color: "bg-red-400",
+      color: "bg-red-500",
     },
     {
       label: "Fair",
-      color: "bg-amber-400",
+      color: "bg-[#D4A24C]",
     },
     {
       label: "Good",
-      color: "bg-blue-400",
+      color: "bg-[#6E9A5B]",
     },
     {
       label: "Strong",
-      color: "bg-emerald-500",
+      color: "bg-[#1F3A34]",
     },
   ];
 
@@ -148,34 +168,71 @@ function passwordStrength(pw: string) {
 // ─── Password input ───────────────────────────────────────────────────────────
 
 function PasswordInput({
+  id,
   value,
   onChange,
   placeholder,
+  autoComplete,
 }: {
+  id?: string;
   value: string;
   onChange: (v: string) => void;
   placeholder?: string;
+  autoComplete?: string;
 }) {
   const [show, setShow] = useState(false);
 
   return (
     <div className="relative">
       <input
+        id={id}
         type={show ? "text" : "password"}
         value={value}
         onChange={(e) => onChange(e.target.value)}
         placeholder={placeholder}
-        className="w-full border border-slate-200 rounded-xl px-3 py-2.5 pr-10 text-sm text-slate-900 placeholder:text-slate-400 focus:outline-none focus:ring-2 focus:ring-[#7A1B0F] focus:border-transparent"
+        autoComplete={autoComplete}
+        className={`${INPUT_CLASS} pr-11`}
       />
 
       <button
         type="button"
         onClick={() => setShow((s) => !s)}
-        className="absolute right-3 top-1/2 -translate-y-1/2 text-slate-500 hover:text-[#7A1B0F] transition"
+        className={`absolute right-3 top-1/2 -translate-y-1/2 rounded-full p-1 text-[#1F3A34]/60 hover:text-[#B5532C] transition ${FOCUS}`}
         aria-label={show ? "Hide password" : "Show password"}
       >
         {show ? <Icons.EyeOff /> : <Icons.Eye />}
       </button>
+    </div>
+  );
+}
+
+// ─── Card header band ─────────────────────────────────────────────────────────
+
+function CardHeader({
+  icon,
+  title,
+  subtitle,
+}: {
+  icon: React.ReactNode;
+  title: string;
+  subtitle: string;
+}) {
+  return (
+    <div className="flex items-center gap-4 bg-[#FAF5EC] border-b border-[#1F3A34]/10 px-6 py-5">
+      <div
+        aria-hidden="true"
+        className="w-10 h-10 rounded-full bg-[#1F3A34] text-[#D4BF9B] flex items-center justify-center flex-shrink-0"
+      >
+        {icon}
+      </div>
+
+      <div>
+        <h2 className="font-serif font-normal text-2xl text-[#1F3A34]">
+          {title}
+        </h2>
+
+        <p className="text-sm text-[#1F3A34]/70 mt-0.5">{subtitle}</p>
+      </div>
     </div>
   );
 }
@@ -453,43 +510,29 @@ export default function ProfilePage() {
       .join("")
       .toUpperCase() || "?";
 
-  const avatarBg = [
-    "bg-blue-500",
-    "bg-violet-500",
-    "bg-emerald-500",
-  ][(name.charCodeAt(0) ?? 0) % 3];
-
-  // Main input style
-  const inputCls =
-    "w-full border border-slate-200 rounded-xl px-3 py-2.5 text-sm text-slate-900 placeholder:text-slate-400 focus:outline-none focus:ring-2 focus:ring-[#7A1B0F] focus:border-[#7A1B0F] bg-white";
-
-  // Disabled input style
-  const disabledCls =
-    "w-full border border-slate-200 rounded-xl px-3 py-2.5 text-sm bg-slate-50 text-slate-600 cursor-not-allowed";
-
   if (loadingProfile) {
     return (
       <div className="flex justify-center py-20">
-        <div className="w-8 h-8 border-2 border-[#7A1B0F] border-t-transparent rounded-full animate-spin" />
+        <div className="w-8 h-8 border-2 border-[#B5532C] border-t-transparent rounded-full animate-spin" />
       </div>
     );
   }
 
   return (
-    <div className="space-y-6 max-w-2xl">
+    <div className="max-w-2xl">
       <Toaster
         position="top-center"
         toastOptions={{
           style: {
-            borderRadius: "10px",
-            background: "#1e293b",
-            color: "#f8fafc",
+            borderRadius: "12px",
+            background: "#1F3A34",
+            color: "#FAF5EC",
             fontSize: "14px",
           },
           success: {
             iconTheme: {
-              primary: "#22c55e",
-              secondary: "#fff",
+              primary: "#D4BF9B",
+              secondary: "#1F3A34",
             },
           },
           error: {
@@ -501,313 +544,303 @@ export default function ProfilePage() {
         }}
       />
 
-      {/* ─────────────────────────────────────────────────────────────────── */}
       {/* Header */}
-      {/* ─────────────────────────────────────────────────────────────────── */}
 
-      <div>
-        <h1 className="text-2xl font-bold text-slate-900">
+      <div className="mb-8">
+        <h1 className="font-serif font-normal text-3xl text-[#1F3A34]">
           My Profile
         </h1>
 
-        <p className="text-slate-600 text-sm mt-1">
+        <p className="text-[#1F3A34]/70 text-sm mt-1">
           Manage your personal information, profile photo, password, and
           account details.
         </p>
       </div>
 
-      {/* ─────────────────────────────────────────────────────────────────── */}
-      {/* Personal Information */}
-      {/* ─────────────────────────────────────────────────────────────────── */}
+      {/* ── Personal Information ──────────────────────────────────────────── */}
 
-      <div className="bg-white rounded-2xl border border-slate-100 shadow-sm p-6">
-        <div className="flex items-center gap-3 mb-6 pb-6 border-b border-slate-100">
-          <div className="w-9 h-9 rounded-xl bg-[#7A1B0F]/10 text-[#7A1B0F] flex items-center justify-center">
-            <Icons.User />
-          </div>
+      <div className="bg-white rounded-2xl shadow-sm border border-[#1F3A34]/15 overflow-hidden mb-6">
+        <CardHeader
+          icon={<Icons.User />}
+          title="Personal Information"
+          subtitle="Update the information associated with your account."
+        />
 
-          <div>
-            <h2 className="font-semibold text-slate-900">
-              Personal Information
-            </h2>
+        <div className="p-6">
+          {/* Profile photo */}
 
-            <p className="text-xs text-slate-600 mt-0.5">
-              Update the information associated with your account.
-            </p>
-          </div>
-        </div>
+          <div className="mb-8">
+            <div className="flex items-center gap-5">
+              <div className="relative flex-shrink-0">
+                <div
+                  className={`w-24 h-24 rounded-full overflow-hidden flex items-center justify-center border-2 border-[#D4BF9B] ${
+                    photoPreview ? "" : "bg-[#1F3A34]"
+                  }`}
+                >
+                  {photoPreview ? (
+                    <Image
+                      src={photoPreview}
+                      alt="Profile photo"
+                      width={96}
+                      height={96}
+                      sizes="96px"
+                      className="object-cover w-full h-full"
+                      unoptimized={photoPreview.startsWith("blob:")}
+                    />
+                  ) : (
+                    <span className="font-serif text-[#D4BF9B] text-3xl">
+                      {initials}
+                    </span>
+                  )}
+                </div>
 
-        {/* ── Profile Photo ─────────────────────────────────────────────── */}
+                <button
+                  type="button"
+                  onClick={() => fileRef.current?.click()}
+                  className={`absolute -bottom-1 -right-1 w-9 h-9 bg-[#B5532C] hover:opacity-90 text-white rounded-full flex items-center justify-center shadow-md border-2 border-white transition ${FOCUS}`}
+                  title="Change profile photo"
+                  aria-label="Change profile photo"
+                >
+                  <Icons.Camera />
+                </button>
 
-        <div className="mb-7">
-          <div className="flex items-center gap-5">
-            <div className="relative flex-shrink-0">
-              <div
-                className={`w-20 h-20 rounded-2xl overflow-hidden flex items-center justify-center ${
-                  photoPreview ? "" : avatarBg
-                }`}
-              >
-                {photoPreview ? (
-                  <Image
-                    src={photoPreview}
-                    alt="Profile photo"
-                    width={80}
-                    height={80}
-                    sizes="80px"
-                    className="object-cover w-full h-full"
-                    unoptimized={photoPreview.startsWith("blob:")}
-                  />
-                ) : (
-                  <span className="text-white text-2xl font-bold">
-                    {initials}
-                  </span>
-                )}
+                <input
+                  ref={fileRef}
+                  type="file"
+                  accept="image/*"
+                  onChange={handleAvatarChange}
+                  className="hidden"
+                />
               </div>
 
-              <button
-                type="button"
-                onClick={() => fileRef.current?.click()}
-                className="absolute -bottom-1 -right-1 w-7 h-7 bg-[#7A1B0F] hover:opacity-90 text-white rounded-full flex items-center justify-center shadow-md transition"
-                title="Change profile photo"
-              >
-                <Icons.Camera />
-              </button>
+              <div className="min-w-0">
+                <p className="font-serif text-2xl text-[#1F3A34] break-words">
+                  {name || "Your Name"}
+                </p>
 
-              <input
-                ref={fileRef}
-                type="file"
-                accept="image/*"
-                onChange={handleAvatarChange}
-                className="hidden"
-              />
+                <p className="text-[#1F3A34]/70 text-sm mt-0.5 break-all">
+                  {email}
+                </p>
+
+                <span
+                  className={`inline-block mt-2 px-3 py-1 text-xs font-semibold rounded-full ${
+                    ROLE_COLORS[role] ?? ROLE_COLORS.guest
+                  }`}
+                >
+                  {ROLE_LABELS[role] ?? role}
+                </span>
+
+                {photoFile && (
+                  <p className="text-xs text-[#B5532C] font-medium mt-2">
+                    New photo selected. Save your profile to upload it.
+                  </p>
+                )}
+              </div>
             </div>
+
+            <p className={`${HINT_CLASS} mt-4`}>
+              Choose a clear profile photo. The image must be less than 5 MB.
+            </p>
+          </div>
+
+          {/* Fields */}
+
+          <p className={`${SECTION_TITLE_CLASS} mb-4`}>Your details</p>
+
+          <div className="space-y-5">
+            {/* Full name */}
 
             <div>
-              <p className="font-semibold text-slate-900">
-                {name || "Your Name"}
+              <label htmlFor="profile-name" className={LABEL_CLASS}>
+                Full Name
+              </label>
+
+              <input
+                id="profile-name"
+                value={name}
+                onChange={(e) => setName(e.target.value)}
+                placeholder="Enter your full name"
+                autoComplete="name"
+                className={INPUT_CLASS}
+              />
+
+              <p className={HINT_CLASS}>
+                Enter your name as you would like it to appear throughout the
+                platform.
               </p>
-
-              <p className="text-slate-600 text-sm mt-0.5">
-                {email}
-              </p>
-
-              <span
-                className={`inline-block mt-2 px-2.5 py-1 text-[11px] font-semibold rounded-full ${
-                  ROLE_COLORS[role] ?? ROLE_COLORS.guest
-                }`}
-              >
-                {ROLE_LABELS[role] ?? role}
-              </span>
-
-              {photoFile && (
-                <p className="text-xs text-[#7A1B0F] font-medium mt-2">
-                  New photo selected. Save your profile to upload it.
-                </p>
-              )}
             </div>
-          </div>
 
-          <p className="text-xs text-slate-600 mt-3">
-            Choose a clear profile photo. The image must be less than 5 MB.
-          </p>
-        </div>
+            {/* Email */}
 
-        {/* ── Fields ────────────────────────────────────────────────────── */}
+            <div>
+              <label htmlFor="profile-email" className={LABEL_CLASS}>
+                Email Address
+              </label>
 
-        <div className="space-y-5">
-          {/* Full name */}
+              <input
+                id="profile-email"
+                value={email}
+                disabled
+                className={DISABLED_CLASS}
+              />
 
-          <div>
-            <label className="block text-xs font-semibold text-slate-900 mb-1.5">
-              Full Name
-            </label>
+              <p className={HINT_CLASS}>
+                Your email identifies your account and cannot be changed here.
+                Contact an administrator if you need to update it.
+              </p>
+            </div>
 
-            <input
-              value={name}
-              onChange={(e) => setName(e.target.value)}
-              placeholder="Enter your full name"
-              className={inputCls}
-            />
+            {/* Phone */}
 
-            <p className="text-[11px] text-slate-600 mt-1.5">
-              Enter your name as you would like it to appear throughout the
-              platform.
-            </p>
-          </div>
+            <div>
+              <label htmlFor="profile-phone" className={LABEL_CLASS}>
+                Phone Number
+              </label>
 
-          {/* Email */}
+              <input
+                id="profile-phone"
+                value={phone}
+                onChange={(e) => setPhone(e.target.value)}
+                placeholder="+254 7XX XXX XXX"
+                autoComplete="tel"
+                className={INPUT_CLASS}
+              />
 
-          <div>
-            <label className="block text-xs font-semibold text-slate-900 mb-1.5">
-              Email Address
-            </label>
+              <p className={HINT_CLASS}>
+                Add a phone number where you can be reached for important
+                account or booking-related communication.
+              </p>
+            </div>
 
-            <input
-              value={email}
-              disabled
-              className={disabledCls}
-            />
+            {/* Gender */}
 
-            <p className="text-[11px] text-slate-600 mt-1.5">
-              Your email identifies your account and cannot be changed here.
-              Contact an administrator if you need to update it.
-            </p>
-          </div>
+            <div>
+              <label htmlFor="profile-gender" className={LABEL_CLASS}>
+                Gender
+              </label>
 
-          {/* Phone */}
+              <select
+                id="profile-gender"
+                value={gender}
+                onChange={(e) => setGender(e.target.value)}
+                className={INPUT_CLASS}
+              >
+                <option value="male">Male</option>
+                <option value="female">Female</option>
+                <option value="other">Other</option>
+                <option value="prefer_not_to_say">
+                  Prefer not to say
+                </option>
+              </select>
 
-          <div>
-            <label className="block text-xs font-semibold text-slate-900 mb-1.5">
-              Phone Number
-            </label>
+              <p className={HINT_CLASS}>
+                Select the option that best represents your preference.
+              </p>
+            </div>
 
-            <input
-              value={phone}
-              onChange={(e) => setPhone(e.target.value)}
-              placeholder="+254 7XX XXX XXX"
-              className={inputCls}
-            />
+            {/* Role */}
 
-            <p className="text-[11px] text-slate-600 mt-1.5">
-              Add a phone number where you can be reached for important
-              account or booking-related communication.
-            </p>
-          </div>
+            <div>
+              <label htmlFor="profile-role" className={LABEL_CLASS}>
+                Account Role
+              </label>
 
-          {/* Gender */}
+              <input
+                id="profile-role"
+                value={ROLE_LABELS[role] ?? role}
+                disabled
+                className={DISABLED_CLASS}
+              />
 
-          <div>
-            <label className="block text-xs font-semibold text-slate-900 mb-1.5">
-              Gender
-            </label>
+              <p className={HINT_CLASS}>
+                Your role determines which areas of the platform you can
+                access. Only an administrator can change your role.
+              </p>
+            </div>
 
-            <select
-              value={gender}
-              onChange={(e) => setGender(e.target.value)}
-              className={inputCls}
-            >
-              <option value="male">Male</option>
-              <option value="female">Female</option>
-              <option value="other">Other</option>
-              <option value="prefer_not_to_say">
-                Prefer not to say
-              </option>
-            </select>
+            {/* Save */}
 
-            <p className="text-[11px] text-slate-600 mt-1.5">
-              Select the option that best represents your preference.
-            </p>
-          </div>
+            <div className="flex justify-end pt-2">
+              <button
+                type="button"
+                onClick={saveProfile}
+                disabled={profileSaving || photoUploading}
+                className={PRIMARY_BTN}
+              >
+                {profileSaving || photoUploading ? (
+                  <Icons.Spinner />
+                ) : (
+                  <Icons.Save />
+                )}
 
-          {/* Role */}
-
-          <div>
-            <label className="block text-xs font-semibold text-slate-900 mb-1.5">
-              Account Role
-            </label>
-
-            <input
-              value={ROLE_LABELS[role] ?? role}
-              disabled
-              className={disabledCls}
-            />
-
-            <p className="text-[11px] text-slate-600 mt-1.5">
-              Your role determines which areas of the platform you can
-              access. Only an administrator can change your role.
-            </p>
-          </div>
-
-          {/* Save */}
-
-          <div className="flex justify-end pt-2">
-            <button
-              type="button"
-              onClick={saveProfile}
-              disabled={profileSaving || photoUploading}
-              className="flex items-center gap-2 px-5 py-2.5 bg-[#7A1B0F] hover:opacity-90 text-white text-sm font-semibold rounded-xl transition shadow-sm shadow-[#7A1B0F]/20 disabled:opacity-60 disabled:cursor-not-allowed"
-            >
-              {profileSaving || photoUploading ? (
-                <Icons.Spinner />
-              ) : (
-                <Icons.Save />
-              )}
-
-              {photoUploading
-                ? "Uploading Photo..."
-                : profileSaving
-                ? "Saving..."
-                : "Save Profile"}
-            </button>
+                {photoUploading
+                  ? "Uploading Photo..."
+                  : profileSaving
+                  ? "Saving..."
+                  : "Save Profile"}
+              </button>
+            </div>
           </div>
         </div>
       </div>
 
-      {/* ─────────────────────────────────────────────────────────────────── */}
-      {/* Change Password */}
-      {/* ─────────────────────────────────────────────────────────────────── */}
+      {/* ── Change Password ───────────────────────────────────────────────── */}
 
-      <div className="bg-white rounded-2xl border border-slate-100 shadow-sm p-6">
-        <div className="flex items-center gap-3 mb-2 pb-6 border-b border-slate-100">
-          <div className="w-9 h-9 rounded-xl bg-[#7A1B0F]/10 text-[#7A1B0F] flex items-center justify-center">
-            <Icons.Lock />
-          </div>
+      <div className="bg-white rounded-2xl shadow-sm border border-[#1F3A34]/15 overflow-hidden mb-6">
+        <CardHeader
+          icon={<Icons.Lock />}
+          title="Change Password"
+          subtitle="Keep your account secure by regularly using a strong password."
+        />
 
-          <div>
-            <h2 className="font-semibold text-slate-900">
-              Change Password
-            </h2>
-
-            <p className="text-xs text-slate-600 mt-0.5">
-              Keep your account secure by regularly using a strong password.
-            </p>
-          </div>
-        </div>
-
-        <div className="space-y-5 mt-6">
+        <div className="p-6 space-y-5">
           {/* Current password */}
 
           <div>
-            <label className="block text-xs font-semibold text-slate-900 mb-1.5">
+            <label htmlFor="current-password" className={LABEL_CLASS}>
               Current Password
             </label>
 
             <PasswordInput
+              id="current-password"
               value={currentPw}
               onChange={setCurrentPw}
               placeholder="Enter your current password"
+              autoComplete="current-password"
             />
           </div>
 
           {/* New password */}
 
           <div>
-            <label className="block text-xs font-semibold text-slate-900 mb-1.5">
+            <label htmlFor="new-password" className={LABEL_CLASS}>
               New Password
             </label>
 
             <PasswordInput
+              id="new-password"
               value={newPw}
               onChange={setNewPw}
               placeholder="Enter a new password"
+              autoComplete="new-password"
             />
 
             {newPw && (
               <div className="mt-2 space-y-1">
-                <div className="flex gap-1">
+                <div className="flex gap-1.5">
                   {[1, 2, 3, 4].map((i) => (
                     <div
                       key={i}
-                      className={`h-1 flex-1 rounded-full transition-all ${
+                      className={`h-1.5 flex-1 rounded-full transition-all ${
                         i <= strength.score
                           ? strength.color
-                          : "bg-slate-200"
+                          : "bg-[#1F3A34]/15"
                       }`}
                     />
                   ))}
                 </div>
 
-                <p className="text-xs text-slate-600">
+                <p className="text-xs text-[#1F3A34]/70" aria-live="polite">
                   {strength.label &&
                     `Password strength: ${strength.label}`}
                 </p>
@@ -818,24 +851,26 @@ export default function ProfilePage() {
           {/* Confirm password */}
 
           <div>
-            <label className="block text-xs font-semibold text-slate-900 mb-1.5">
+            <label htmlFor="confirm-password" className={LABEL_CLASS}>
               Confirm New Password
             </label>
 
             <PasswordInput
+              id="confirm-password"
               value={confirmPw}
               onChange={setConfirmPw}
               placeholder="Enter the new password again"
+              autoComplete="new-password"
             />
 
             {confirmPw && newPw !== confirmPw && (
-              <p className="text-xs text-red-600 font-medium mt-1.5">
+              <p className="text-xs text-red-700 font-medium mt-1.5">
                 The passwords do not match.
               </p>
             )}
 
             {confirmPw && newPw === confirmPw && newPw.length >= 8 && (
-              <p className="text-xs text-emerald-600 font-medium mt-1.5">
+              <p className="text-xs text-[#1F3A34] font-medium mt-1.5">
                 ✓ Passwords match.
               </p>
             )}
@@ -843,12 +878,12 @@ export default function ProfilePage() {
 
           {/* Password requirements */}
 
-          <div className="bg-slate-50 border border-slate-200 rounded-xl px-4 py-4">
-            <p className="font-semibold text-slate-900 text-sm mb-2">
+          <div className="bg-[#FAF5EC] border border-[#1F3A34]/10 rounded-2xl px-5 py-4">
+            <p className={`${SECTION_TITLE_CLASS} mb-2`}>
               Password Requirements
             </p>
 
-            <p className="text-xs text-slate-600 mb-3">
+            <p className="text-xs text-[#1F3A34]/70 mb-3">
               Use a strong password that includes all of the following:
             </p>
 
@@ -875,11 +910,16 @@ export default function ProfilePage() {
                   key={rule}
                   className={
                     met && newPw
-                      ? "text-emerald-700 font-medium"
-                      : "text-slate-700"
+                      ? "text-[#1F3A34] font-semibold"
+                      : "text-[#1F3A34]/70"
                   }
                 >
-                  <span className="inline-block w-5">
+                  <span
+                    aria-hidden="true"
+                    className={`inline-block w-5 ${
+                      met && newPw ? "text-[#B5532C]" : ""
+                    }`}
+                  >
                     {met && newPw ? "✓" : "○"}
                   </span>
 
@@ -889,9 +929,13 @@ export default function ProfilePage() {
             </div>
           </div>
 
-          <p className="text-xs text-slate-600">
+          <p className="text-xs text-[#1F3A34]/70">
             After changing your password, a confirmation email will be sent
-            to <span className="font-semibold text-slate-900">{email}</span>.
+            to{" "}
+            <span className="font-semibold text-[#1F3A34] break-all">
+              {email}
+            </span>
+            .
           </p>
 
           {/* Change password button */}
@@ -901,7 +945,7 @@ export default function ProfilePage() {
               type="button"
               onClick={changePassword}
               disabled={pwSaving}
-              className="flex items-center gap-2 px-5 py-2.5 bg-[#7A1B0F] hover:opacity-90 text-white text-sm font-semibold rounded-xl transition shadow-sm shadow-[#7A1B0F]/20 disabled:opacity-60 disabled:cursor-not-allowed"
+              className={PRIMARY_BTN}
             >
               {pwSaving ? <Icons.Spinner /> : <Icons.Lock />}
 
@@ -913,74 +957,72 @@ export default function ProfilePage() {
         </div>
       </div>
 
-      {/* ─────────────────────────────────────────────────────────────────── */}
-      {/* Session Information */}
-      {/* ─────────────────────────────────────────────────────────────────── */}
+      {/* ── Session Information ───────────────────────────────────────────── */}
 
-      <div className="bg-white rounded-2xl border border-slate-100 shadow-sm px-6 py-5">
-        <div className="mb-4">
-          <h3 className="font-semibold text-slate-900 text-sm">
+      <div className="bg-white rounded-2xl shadow-sm border border-[#1F3A34]/15 overflow-hidden mb-6">
+        <div className="bg-[#FAF5EC] border-b border-[#1F3A34]/10 px-6 py-5">
+          <h3 className="font-serif font-normal text-2xl text-[#1F3A34]">
             Session Information
           </h3>
 
-          <p className="text-xs text-slate-600 mt-1">
+          <p className="text-sm text-[#1F3A34]/70 mt-0.5">
             Basic information associated with your current account session.
           </p>
         </div>
 
-        <div className="space-y-3 text-sm">
+        <dl className="px-6 py-2 text-sm">
           {/* Signed in as */}
 
-          <div className="flex items-center justify-between gap-4 py-2 border-b border-slate-100">
-            <span className="text-slate-700 font-medium">
+          <div className="flex items-center justify-between gap-4 py-4 border-b border-[#1F3A34]/10">
+            <dt className="text-[#1F3A34]/70 font-medium">
               Signed in as
-            </span>
+            </dt>
 
-            <span className="font-medium text-slate-900 text-right break-all">
+            <dd className="font-medium text-[#1F3A34] text-right break-all">
               {email || "—"}
-            </span>
+            </dd>
           </div>
 
           {/* Role */}
 
-          <div className="flex items-center justify-between gap-4 py-2 border-b border-slate-100">
-            <span className="text-slate-700 font-medium">
+          <div className="flex items-center justify-between gap-4 py-4 border-b border-[#1F3A34]/10">
+            <dt className="text-[#1F3A34]/70 font-medium">
               Account Role
-            </span>
+            </dt>
 
-            <span
-              className={`px-2.5 py-1 text-[11px] font-semibold rounded-full ${
-                ROLE_COLORS[role] ?? ROLE_COLORS.guest
-              }`}
-            >
-              {ROLE_LABELS[role] ?? role}
-            </span>
+            <dd>
+              <span
+                className={`inline-block px-3 py-1 text-xs font-semibold rounded-full ${
+                  ROLE_COLORS[role] ?? ROLE_COLORS.guest
+                }`}
+              >
+                {ROLE_LABELS[role] ?? role}
+              </span>
+            </dd>
           </div>
 
           {/* User ID */}
 
-          <div className="flex items-center justify-between gap-4 py-2">
-            <span className="text-slate-700 font-medium">
+          <div className="flex items-center justify-between gap-4 py-4">
+            <dt className="text-[#1F3A34]/70 font-medium">
               User ID
-            </span>
+            </dt>
 
-            <span className="font-mono text-xs text-slate-600 break-all text-right">
+            <dd className="font-mono text-xs text-[#1F3A34] break-all text-right">
               {user?.id ?? "—"}
-            </span>
+            </dd>
           </div>
-        </div>
+        </dl>
       </div>
 
-      {/* ─────────────────────────────────────────────────────────────────── */}
-      {/* Security note */}
-      {/* ─────────────────────────────────────────────────────────────────── */}
+      {/* ── Security note ─────────────────────────────────────────────────── */}
 
-      <div className="rounded-2xl border border-[#7A1B0F]/20 bg-[#7A1B0F]/5 px-5 py-4">
-        <p className="text-sm font-semibold text-[#7A1B0F]">
+      <div className="rounded-2xl border border-[#B5532C]/25 bg-[#B5532C]/5 px-6 py-5">
+        <p className={SECTION_TITLE_CLASS}>
           Keep your account secure
         </p>
 
-        <p className="text-xs text-slate-700 mt-1 leading-5">
+        <p className="text-sm text-[#1F3A34] mt-2 leading-6">
           Never share your password with anyone. If you believe someone has
           accessed your account without permission, change your password
           immediately and contact an administrator.

@@ -1,3 +1,4 @@
+
 "use client";
 
 import { useEffect, useState } from "react";
@@ -36,20 +37,84 @@ interface PendingCounts {
   contacts: number;
 }
 
+interface ApiResponse {
+  success?: boolean;
+  data?: unknown;
+  bookings?: unknown;
+  viewings?: unknown;
+  requests?: unknown;
+  messages?: unknown;
+  notifications?: unknown;
+  unreadCount?: number;
+  total?: number;
+}
+
+// ─────────────────────────────────────────────────────────────────────────────
+// Brand Colors
+// ─────────────────────────────────────────────────────────────────────────────
+
+const COLORS = {
+  forest: "#1F3A34",
+  cream: "#FAF5EC",
+  terracotta: "#B5532C",
+  sand: "#F0E6D3",
+  white: "#FFFFFF",
+  ink: "#1F2D2A",
+  slate: "#3C4A46",
+  muted: "#4A5A55",
+  deep: "#14241F",
+  mist: "#DCE5E1",
+  peach: "#F2C4A8",
+  tan: "#CBBFA8",
+};
+
+// ─────────────────────────────────────────────────────────────────────────────
+// Helpers
+// ─────────────────────────────────────────────────────────────────────────────
+
+function extractList<T>(
+  response: ApiResponse,
+  keys: string[] = []
+): T[] {
+  if (Array.isArray(response?.data)) {
+    return response.data as T[];
+  }
+
+  if (Array.isArray(response?.data)) {
+    return response.data as T[];
+  }
+
+  for (const key of keys) {
+    const value = response?.[key];
+
+    if (Array.isArray(value)) {
+      return value as T[];
+    }
+  }
+
+  if (
+    response?.data &&
+    typeof response.data === "object"
+  ) {
+    const nested = response.data as Record<string, unknown>;
+
+    for (const key of keys) {
+      if (Array.isArray(nested[key])) {
+        return nested[key] as T[];
+      }
+    }
+  }
+
+  return [];
+}
+
 // ─────────────────────────────────────────────────────────────────────────────
 // SVG Icons
 // ─────────────────────────────────────────────────────────────────────────────
 
 const Icon = {
   Overview: () => (
-    <svg
-      width="18"
-      height="18"
-      fill="none"
-      viewBox="0 0 24 24"
-      stroke="currentColor"
-      strokeWidth={1.8}
-    >
+    <svg width="18" height="18" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={1.8}>
       <rect x="3" y="3" width="7" height="7" rx="1.5" />
       <rect x="14" y="3" width="7" height="7" rx="1.5" />
       <rect x="3" y="14" width="7" height="7" rx="1.5" />
@@ -58,185 +123,83 @@ const Icon = {
   ),
 
   Units: () => (
-    <svg
-      width="18"
-      height="18"
-      fill="none"
-      viewBox="0 0 24 24"
-      stroke="currentColor"
-      strokeWidth={1.8}
-    >
+    <svg width="18" height="18" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={1.8}>
       <path d="M4 21V7l8-4 8 4v14" />
       <path d="M9 21v-6h6v6M4 11h16" />
     </svg>
   ),
 
   Rooms: () => (
-    <svg
-      width="18"
-      height="18"
-      fill="none"
-      viewBox="0 0 24 24"
-      stroke="currentColor"
-      strokeWidth={1.8}
-    >
+    <svg width="18" height="18" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={1.8}>
       <path d="M3 9.5L12 3l9 6.5V20a1 1 0 01-1 1H4a1 1 0 01-1-1V9.5z" />
       <path d="M9 21V12h6v9" />
     </svg>
   ),
 
   Bookings: () => (
-    <svg
-      width="18"
-      height="18"
-      fill="none"
-      viewBox="0 0 24 24"
-      stroke="currentColor"
-      strokeWidth={1.8}
-    >
+    <svg width="18" height="18" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={1.8}>
       <rect x="3" y="4" width="18" height="18" rx="2" />
       <path d="M16 2v4M8 2v4M3 10h18" />
-      <path
-        d="M8 14h.01M12 14h.01M16 14h.01M8 18h.01M12 18h.01"
-        strokeLinecap="round"
-      />
+      <path d="M8 14h.01M12 14h.01M16 14h.01M8 18h.01M12 18h.01" strokeLinecap="round" />
     </svg>
   ),
 
   Viewings: () => (
-    <svg
-      width="18"
-      height="18"
-      fill="none"
-      viewBox="0 0 24 24"
-      stroke="currentColor"
-      strokeWidth={1.8}
-    >
+    <svg width="18" height="18" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={1.8}>
       <path d="M1 12s4-7 11-7 11 7 11 7-4 7-11 7S1 12 1 12z" />
       <circle cx="12" cy="12" r="3" />
     </svg>
   ),
 
   CheckIn: () => (
-    <svg
-      width="18"
-      height="18"
-      fill="none"
-      viewBox="0 0 24 24"
-      stroke="currentColor"
-      strokeWidth={1.8}
-    >
+    <svg width="18" height="18" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={1.8}>
       <path d="M15 3h4a2 2 0 012 2v14a2 2 0 01-2 2h-4" />
       <path d="M10 17l5-5-5-5M15 12H3" />
     </svg>
   ),
 
-  // Users: () => (
-  //   <svg
-  //     width="18"
-  //     height="18"
-  //     fill="none"
-  //     viewBox="0 0 24 24"
-  //     stroke="currentColor"
-  //     strokeWidth={1.8}
-  //   >
-  //     <circle cx="9" cy="7" r="4" />
-  //     <path d="M3 21v-2a4 4 0 014-4h4a4 4 0 014 4v2" />
-  //     <path d="M16 3.13a4 4 0 010 7.75M21 21v-2a4 4 0 00-3-3.87" />
-  //   </svg>
-  // ),
-
   Reports: () => (
-    <svg
-      width="18"
-      height="18"
-      fill="none"
-      viewBox="0 0 24 24"
-      stroke="currentColor"
-      strokeWidth={1.8}
-    >
+    <svg width="18" height="18" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={1.8}>
       <path d="M14 2H6a2 2 0 00-2 2v16a2 2 0 002 2h12a2 2 0 002-2V8z" />
       <path d="M14 2v6h6M16 13H8M16 17H8M10 9H8" />
     </svg>
   ),
 
   Notifications: () => (
-    <svg
-      width="18"
-      height="18"
-      fill="none"
-      viewBox="0 0 24 24"
-      stroke="currentColor"
-      strokeWidth={1.8}
-    >
+    <svg width="18" height="18" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={1.8}>
       <path d="M18 8A6 6 0 006 8c0 7-3 9-3 9h18s-3-2-3-9" />
       <path d="M13.73 21a2 2 0 01-3.46 0" />
     </svg>
   ),
 
   Contacts: () => (
-    <svg
-      width="18"
-      height="18"
-      fill="none"
-      viewBox="0 0 24 24"
-      stroke="currentColor"
-      strokeWidth={1.8}
-    >
+    <svg width="18" height="18" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={1.8}>
       <path d="M21 15a2 2 0 01-2 2H7l-4 4V5a2 2 0 012-2h14a2 2 0 012 2z" />
     </svg>
   ),
 
   Profile: () => (
-    <svg
-      width="18"
-      height="18"
-      fill="none"
-      viewBox="0 0 24 24"
-      stroke="currentColor"
-      strokeWidth={1.8}
-    >
+    <svg width="18" height="18" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={1.8}>
       <circle cx="12" cy="8" r="4" />
       <path d="M4 20v-1a8 8 0 0116 0v1" />
     </svg>
   ),
 
   SignOut: () => (
-    <svg
-      width="16"
-      height="16"
-      fill="none"
-      viewBox="0 0 24 24"
-      stroke="currentColor"
-      strokeWidth={1.8}
-    >
+    <svg width="16" height="16" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={1.8}>
       <path d="M9 21H5a2 2 0 01-2-2V5a2 2 0 012-2h4" />
       <path d="M16 17l5-5-5-5M21 12H9" />
     </svg>
   ),
 
   Menu: () => (
-    <svg
-      width="20"
-      height="20"
-      fill="none"
-      viewBox="0 0 24 24"
-      stroke="currentColor"
-      strokeWidth={2}
-    >
+    <svg width="20" height="20" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2}>
       <path d="M3 12h18M3 6h18M3 18h18" />
     </svg>
   ),
 
   Close: () => (
-    <svg
-      width="20"
-      height="20"
-      fill="none"
-      viewBox="0 0 24 24"
-      stroke="currentColor"
-      strokeWidth={2}
-    >
+    <svg width="20" height="20" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2}>
       <path d="M18 6L6 18M6 6l12 12" />
     </svg>
   ),
@@ -257,7 +220,6 @@ const NAV_SECTIONS = [
       },
     ],
   },
-
   {
     title: "Management",
     items: [
@@ -286,14 +248,8 @@ const NAV_SECTIONS = [
         href: "/staff/viewings",
         icon: <Icon.Viewings />,
       },
-      // {
-      //   label: "Users",
-      //   href: "/staff/users",
-      //   icon: <Icon.Users />,
-      // },
     ],
   },
-
   {
     title: "System",
     items: [
@@ -350,14 +306,6 @@ export default function StaffLayout({
     });
 
   // ─────────────────────────────────────────────────────────────────────────
-  // Mounted
-  // ─────────────────────────────────────────────────────────────────────────
-
-  useEffect(() => {
-    setMounted(true);
-  }, []);
-
-  // ─────────────────────────────────────────────────────────────────────────
   // Session
   // ─────────────────────────────────────────────────────────────────────────
 
@@ -368,14 +316,17 @@ export default function StaffLayout({
   const userId = sessionUser.id ?? "";
   const userPhoto = sessionUser.photo ?? "";
 
-  /**
-   * IMPORTANT:
-   *
-   * User.role determines whether the user can enter the staff portal.
-   *
-   * StaffProfile.position is only the staff member's job title.
-   */
+  // User.role controls staff portal access.
+  // StaffProfile.position is only the employee's job title.
   const isStaff = userRole === "staff";
+
+  // ─────────────────────────────────────────────────────────────────────────
+  // Mounted
+  // ─────────────────────────────────────────────────────────────────────────
+
+  useEffect(() => {
+    setMounted(true);
+  }, []);
 
   // ─────────────────────────────────────────────────────────────────────────
   // Load Staff Profile
@@ -402,18 +353,16 @@ export default function StaffLayout({
           }
         );
 
-        if (!response.ok) {
-          return;
-        }
+        if (!response.ok) return;
 
-        const data = await response.json();
+        const result = await response.json();
 
         if (
           !cancelled &&
-          data?.success &&
-          data?.data
+          result?.success &&
+          result?.data
         ) {
-          setStaffProfile(data.data);
+          setStaffProfile(result.data);
         }
       } catch (error) {
         console.error(
@@ -449,16 +398,10 @@ export default function StaffLayout({
         router.replace("/");
       }
     }
-  }, [
-    mounted,
-    status,
-    isStaff,
-    userRole,
-    router,
-  ]);
+  }, [mounted, status, isStaff, userRole, router]);
 
   // ─────────────────────────────────────────────────────────────────────────
-  // Fetch Badges
+  // Fetch Pending Counts
   // ─────────────────────────────────────────────────────────────────────────
 
   useEffect(() => {
@@ -508,43 +451,63 @@ export default function StaffLayout({
           notifications,
           contacts,
         ] = await Promise.all([
-          bookingsRes.json(),
-          viewingsRes.json(),
-          notificationsRes.json(),
-          contactsRes.json(),
+          bookingsRes.ok
+            ? bookingsRes.json()
+            : Promise.resolve({}),
+
+          viewingsRes.ok
+            ? viewingsRes.json()
+            : Promise.resolve({}),
+
+          notificationsRes.ok
+            ? notificationsRes.json()
+            : Promise.resolve({}),
+
+          contactsRes.ok
+            ? contactsRes.json()
+            : Promise.resolve({}),
         ]);
 
         if (cancelled) return;
 
-        const bookingCount =
-          bookings?.success &&
-          Array.isArray(bookings?.data)
-            ? bookings.data.filter(
-                (booking: { status?: string }) =>
-                  booking.status === "pending"
-              ).length
-            : 0;
+        const bookingList = extractList<{
+          status?: string;
+        }>(bookings, ["bookings"]);
 
-        const viewingCount =
-          viewings?.success &&
-          Array.isArray(viewings?.data)
-            ? viewings.data.filter(
-                (viewing: { status?: string }) =>
-                  viewing.status === "pending"
-              ).length
-            : 0;
+        const viewingList = extractList<{
+          status?: string;
+        }>(viewings, ["viewings", "requests"]);
+
+        const contactList = extractList(
+          contacts,
+          ["messages", "contacts"]
+        );
+
+        const bookingCount = bookings?.success
+          ? bookingList.filter(
+              (booking) =>
+                booking.status?.toLowerCase() === "pending"
+            ).length
+          : 0;
+
+        const viewingCount = viewings?.success
+          ? viewingList.filter(
+              (viewing) =>
+                viewing.status?.toLowerCase() === "pending"
+            ).length
+          : 0;
 
         const notificationCount =
           notifications?.success &&
           typeof notifications.unreadCount === "number"
             ? notifications.unreadCount
-            : 0;
+            : typeof notifications?.data?.unreadCount === "number"
+              ? notifications.data.unreadCount
+              : 0;
 
-        const contactCount =
-          contacts?.success &&
-          Array.isArray(contacts?.messages)
-            ? contacts.messages.length
-            : 0;
+        const contactCount = contacts?.success
+          ? contactList.length
+          : 0;
 
         setPendingCounts({
           bookings: bookingCount,
@@ -562,10 +525,7 @@ export default function StaffLayout({
 
     fetchCounts();
 
-    const interval = setInterval(
-      fetchCounts,
-      60_000
-    );
+    const interval = setInterval(fetchCounts, 60_000);
 
     return () => {
       cancelled = true;
@@ -578,17 +538,10 @@ export default function StaffLayout({
   // ─────────────────────────────────────────────────────────────────────────
 
   const badges: Record<string, number> = {
-    "/staff/bookings":
-      pendingCounts.bookings,
-
-    "/staff/viewings":
-      pendingCounts.viewings,
-
-    "/staff/notifications":
-      pendingCounts.notifications,
-
-    "/staff/contacts":
-      pendingCounts.contacts,
+    "/staff/bookings": pendingCounts.bookings,
+    "/staff/viewings": pendingCounts.viewings,
+    "/staff/notifications": pendingCounts.notifications,
+    "/staff/contacts": pendingCounts.contacts,
   };
 
   // ─────────────────────────────────────────────────────────────────────────
@@ -596,12 +549,7 @@ export default function StaffLayout({
   // ─────────────────────────────────────────────────────────────────────────
 
   const position =
-    staffProfile?.position?.trim() ||
-    "Staff Member";
-
-  // ─────────────────────────────────────────────────────────────────────────
-  // Total Notifications
-  // ─────────────────────────────────────────────────────────────────────────
+    staffProfile?.position?.trim() || "Staff Member";
 
   const totalPending =
     pendingCounts.bookings +
@@ -613,16 +561,24 @@ export default function StaffLayout({
   // Loading
   // ─────────────────────────────────────────────────────────────────────────
 
-  if (
-    !mounted ||
-    status === "loading"
-  ) {
+  if (!mounted || status === "loading") {
     return (
-      <div className="min-h-screen flex items-center justify-center bg-slate-950">
+      <div
+        className="min-h-screen flex items-center justify-center"
+        style={{ backgroundColor: COLORS.cream }}
+      >
         <div className="flex flex-col items-center gap-4">
-          <div className="w-10 h-10 border-2 border-[#7A1B0F] border-t-transparent rounded-full animate-spin" />
+          <div
+            className="w-10 h-10 border-2 border-t-transparent rounded-full animate-spin"
+            style={{
+              borderColor: `${COLORS.terracotta} transparent ${COLORS.terracotta} ${COLORS.terracotta}`,
+            }}
+          />
 
-          <p className="text-slate-400 text-sm">
+          <p
+            className="text-sm"
+            style={{ color: COLORS.muted }}
+          >
             Loading dashboard…
           </p>
         </div>
@@ -630,10 +586,8 @@ export default function StaffLayout({
     );
   }
 
-  // Prevent unauthorized content from flashing
-  if (!isStaff) {
-    return null;
-  }
+  // Prevent unauthorized content from flashing.
+  if (!isStaff) return null;
 
   // ─────────────────────────────────────────────────────────────────────────
   // Sidebar
@@ -643,83 +597,85 @@ export default function StaffLayout({
     <div className="flex flex-col h-full">
 
       {/* Logo */}
-      <div className="px-6 py-5 border-b border-slate-800">
-        <div className="flex items-center gap-2.5">
-
-          <div className="w-8 h-8 bg-[#7A1B0F] rounded-lg flex items-center justify-center text-white font-bold text-sm">
-            Jluv
+      <div
+        className="px-6 py-5 border-b"
+        style={{ borderColor: "rgba(255,255,255,0.09)" }}
+      >
+        <Link
+          href="/staff"
+          className="flex items-center gap-2.5"
+          onClick={() => setSidebarOpen(false)}
+        >
+          <div
+            className="w-9 h-9 rounded-xl flex items-center justify-center text-white font-bold text-xs"
+            style={{ backgroundColor: COLORS.terracotta }}
+          >
+            JS
           </div>
 
           <div>
             <h1 className="text-white font-bold text-base leading-none">
               Jluv
-              <span className="text-[#7A1B0F]">
+              <span style={{ color: COLORS.peach }}>
                 Stays
               </span>
             </h1>
 
-            <p className="text-slate-500 text-[10px] mt-0.5 uppercase tracking-wider">
+            <p className="text-[10px] mt-1 uppercase tracking-wider text-[#A9B8B1]">
               Staff Portal
             </p>
           </div>
-
-        </div>
+        </Link>
       </div>
 
       {/* Navigation */}
-      <nav className="flex-1 overflow-y-auto py-4 px-3 space-y-6">
-
+      <nav className="flex-1 overflow-y-auto py-5 px-3 space-y-6">
         {NAV_SECTIONS.map((section) => (
           <div key={section.title}>
-
-            <p className="text-slate-600 text-[10px] font-semibold uppercase tracking-widest px-3 mb-1.5">
+            <p
+              className="text-[10px] font-semibold uppercase tracking-widest px-3 mb-2"
+              style={{ color: "#82958C" }}
+            >
               {section.title}
             </p>
 
-            <div className="space-y-0.5">
-
+            <div className="space-y-1">
               {section.items.map((item) => {
                 const isActive =
                   item.href === "/staff"
                     ? pathname === "/staff"
-                    : pathname.startsWith(
-                        item.href
-                      );
+                    : pathname.startsWith(item.href);
 
-                const badge =
-                  badges[item.href] ?? 0;
+                const badge = badges[item.href] ?? 0;
 
                 return (
                   <Link
                     key={item.href}
                     href={item.href}
-                    onClick={() =>
-                      setSidebarOpen(false)
-                    }
+                    onClick={() => setSidebarOpen(false)}
                     className={`
                       group flex items-center gap-3
                       px-3 py-2.5 rounded-xl
                       text-sm font-medium
                       transition-all duration-150
-
                       ${
                         isActive
-                          ? "bg-[#7A1B0F] text-white shadow-lg shadow-[#7A1B0F]/20"
-                          : "text-slate-400 hover:bg-slate-800 hover:text-slate-100"
+                          ? "text-white shadow-sm"
+                          : "text-[#B9C6C0] hover:bg-white/10 hover:text-white"
                       }
                     `}
+                    style={
+                      isActive
+                        ? { backgroundColor: COLORS.forest }
+                        : undefined
+                    }
                   >
-
                     <span
-                      className={`
-                        flex-shrink-0
-
-                        ${
-                          isActive
-                            ? "text-white"
-                            : "text-slate-500 group-hover:text-slate-300"
-                        }
-                      `}
+                      className={`flex-shrink-0 ${
+                        isActive
+                          ? "text-white"
+                          : "text-[#91A39A] group-hover:text-white"
+                      }`}
                     >
                       {item.icon}
                     </span>
@@ -731,113 +687,100 @@ export default function StaffLayout({
                     {badge > 0 && (
                       <span
                         className={`
-                          flex-shrink-0
-                          min-w-[20px]
-                          h-5
-                          px-1.5
-                          rounded-full
-                          text-[10px]
-                          font-bold
-                          flex
-                          items-center
-                          justify-center
-
-                          ${
-                            isActive
-                              ? "bg-white/20 text-white"
-                              : "bg-[#7A1B0F] text-white"
-                          }
+                          flex-shrink-0 min-w-5 h-5
+                          px-1.5 rounded-full
+                          text-[10px] font-bold
+                          flex items-center justify-center
                         `}
+                        style={{
+                          backgroundColor: isActive
+                            ? "rgba(255,255,255,0.2)"
+                            : COLORS.terracotta,
+                          color: COLORS.white,
+                        }}
                       >
-                        {badge > 99
-                          ? "99+"
-                          : badge}
+                        {badge > 99 ? "99+" : badge}
                       </span>
                     )}
-
                   </Link>
                 );
               })}
-
             </div>
           </div>
         ))}
-
       </nav>
 
       {/* User Footer */}
-      <div className="px-3 py-4 border-t border-slate-800">
-
+      <div
+        className="px-3 py-4 border-t"
+        style={{ borderColor: "rgba(255,255,255,0.09)" }}
+      >
         <Link
           href="/staff/profile"
-          onClick={() =>
-            setSidebarOpen(false)
-          }
-          className="flex items-center gap-3 px-3 py-2.5 rounded-xl hover:bg-slate-800 transition mb-1"
+          onClick={() => setSidebarOpen(false)}
+          className="flex items-center gap-3 px-3 py-2.5 rounded-xl hover:bg-white/10 transition mb-2"
         >
-
-          {/* Profile Photo */}
           {userPhoto ? (
             <Image
               src={userPhoto}
-              alt={
-                sessionUser.name ||
-                "Profile"
-              }
-              width={32}
-              height={32}
-              className="w-8 h-8 rounded-full object-cover flex-shrink-0"
+              alt={sessionUser.name || "Profile"}
+              width={36}
+              height={36}
+              className="w-9 h-9 rounded-full object-cover flex-shrink-0"
             />
           ) : (
-            <div className="w-8 h-8 bg-[#7A1B0F] rounded-full flex items-center justify-center text-white text-xs font-bold flex-shrink-0">
-              {sessionUser.name
-                ?.charAt(0)
-                .toUpperCase() || "?"}
+            <div
+              className="w-9 h-9 rounded-full flex items-center justify-center text-white text-xs font-bold flex-shrink-0"
+              style={{ backgroundColor: COLORS.terracotta }}
+            >
+              {sessionUser.name?.charAt(0).toUpperCase() || "?"}
             </div>
           )}
 
           <div className="flex-1 min-w-0">
-
-            <p className="text-slate-200 text-sm font-medium truncate">
-              {sessionUser.name ||
-                "Staff Member"}
+            <p className="text-[#F3F5F3] text-sm font-medium truncate">
+              {sessionUser.name || "Staff Member"}
             </p>
 
-            <p className="text-slate-500 text-[11px] truncate">
+            <p className="text-[#A9B8B1] text-[11px] truncate">
               {position}
             </p>
-
           </div>
 
+          <span className="text-[#82958C]">
+            <Icon.Profile />
+          </span>
         </Link>
 
         {/* Sign Out */}
         <button
           type="button"
           onClick={() =>
-            signOut({
-              callbackUrl: "/login",
-            })
+            signOut({ callbackUrl: "/login" })
           }
-          className="w-full flex items-center gap-2.5 px-3 py-2 rounded-xl text-slate-500 hover:text-red-400 hover:bg-slate-800 transition text-sm"
+          className="w-full flex items-center gap-2.5 px-3 py-2.5 rounded-xl text-[#B9C6C0] hover:text-white hover:bg-white/10 transition text-sm"
         >
           <Icon.SignOut />
           <span>Sign out</span>
         </button>
-
       </div>
     </div>
   );
 
   // ─────────────────────────────────────────────────────────────────────────
-  // Layout
+  // Main Layout
   // ─────────────────────────────────────────────────────────────────────────
 
   return (
-    <div className="min-h-screen bg-slate-50 flex">
-
+    <div
+      className="min-h-screen flex"
+      style={{ backgroundColor: COLORS.cream }}
+    >
       {/* Desktop Sidebar */}
-      <aside className="hidden lg:flex w-64 bg-slate-950 flex-col fixed top-0 left-0 bottom-0 z-40">
+      <aside
+        className="hidden lg:flex w-64 flex-col fixed top-0 left-0 bottom-0 z-40"
+        style={{ backgroundColor: COLORS.deep }}
+      >
         <SidebarContent />
       </aside>
 
@@ -848,27 +791,24 @@ export default function StaffLayout({
           {/* Overlay */}
           <div
             className="fixed inset-0 bg-black/60 backdrop-blur-sm"
-            onClick={() =>
-              setSidebarOpen(false)
-            }
+            onClick={() => setSidebarOpen(false)}
           />
 
           {/* Sidebar */}
-          <aside className="relative w-72 bg-slate-950 flex flex-col h-full z-50 shadow-2xl">
-
+          <aside
+            className="relative w-72 flex flex-col h-full z-50 shadow-2xl"
+            style={{ backgroundColor: COLORS.deep }}
+          >
             <button
               type="button"
-              onClick={() =>
-                setSidebarOpen(false)
-              }
-              className="absolute top-4 right-4 z-10 text-slate-400 hover:text-white"
+              onClick={() => setSidebarOpen(false)}
+              className="absolute top-4 right-4 z-10 text-[#B9C6C0] hover:text-white"
               aria-label="Close menu"
             >
               <Icon.Close />
             </button>
 
             <SidebarContent />
-
           </aside>
         </div>
       )}
@@ -877,41 +817,47 @@ export default function StaffLayout({
       <div className="flex-1 lg:ml-64 flex flex-col min-h-screen">
 
         {/* Mobile Top Bar */}
-        <header className="lg:hidden sticky top-0 z-30 bg-white border-b border-slate-200 px-4 py-3 flex items-center gap-3">
-
+        <header
+          className="lg:hidden sticky top-0 z-30 border-b px-4 py-3 flex items-center gap-3"
+          style={{
+            backgroundColor: COLORS.white,
+            borderColor: COLORS.mist,
+          }}
+        >
           <button
             type="button"
-            onClick={() =>
-              setSidebarOpen(true)
-            }
-            className="text-slate-600 hover:text-slate-900"
+            onClick={() => setSidebarOpen(true)}
+            className="hover:opacity-70"
+            style={{ color: COLORS.forest }}
             aria-label="Open menu"
           >
             <Icon.Menu />
           </button>
 
-          <span className="font-semibold text-slate-800">
+          <span
+            className="font-bold text-base"
+            style={{ color: COLORS.ink }}
+          >
             Jluv
-            <span className="text-[#7A1B0F]">
+            <span style={{ color: COLORS.terracotta }}>
               Stays
             </span>
           </span>
 
           {totalPending > 0 && (
-            <span className="ml-auto bg-red-500 text-white text-[10px] font-bold rounded-full min-w-5 h-5 px-1 flex items-center justify-center">
-              {totalPending > 99
-                ? "99+"
-                : totalPending}
+            <span
+              className="ml-auto text-white text-[10px] font-bold rounded-full min-w-5 h-5 px-1 flex items-center justify-center"
+              style={{ backgroundColor: COLORS.terracotta }}
+            >
+              {totalPending > 99 ? "99+" : totalPending}
             </span>
           )}
-
         </header>
 
         {/* Page Content */}
-        <main className="flex-1 p-6 lg:p-8">
+        <main className="flex-1 p-4 sm:p-6 lg:p-8">
           {children}
         </main>
-
       </div>
     </div>
   );

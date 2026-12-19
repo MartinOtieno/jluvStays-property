@@ -1,22 +1,17 @@
+// room-booking/app/(pages)/admin/check-in-out/page.tsx
+
 "use client";
 
 import { useEffect, useMemo, useState } from "react";
-import toast, { Toaster } from "react-hot-toast";
+import toast from "react-hot-toast";
 
 // ─────────────────────────────────────────────────────────────────────────────
 // Types
 // ─────────────────────────────────────────────────────────────────────────────
 
-type BookingStatus =
-  | "pending"
-  | "confirmed"
-  | "cancelled"
-  | "completed";
+type BookingStatus = "pending" | "confirmed" | "cancelled" | "completed";
 
-type RentalType =
-  | "long_term"
-  | "mid_term"
-  | "short_term";
+type RentalType = "long_term" | "mid_term" | "short_term";
 
 interface Booking {
   _id: string;
@@ -33,6 +28,8 @@ interface Booking {
   unit?: {
     _id?: string;
     title?: string;
+    Space_name?: string;
+    Space_id?: string;
     pricePerMonth?: number;
     images?: string[];
     rentalType?: RentalType;
@@ -41,6 +38,7 @@ interface Booking {
   room?: {
     _id?: string;
     label?: string;
+    pricePerMonth?: number;
     pricePerNight?: number;
     images?: string[];
   } | null;
@@ -48,98 +46,129 @@ interface Booking {
   moveInDate: string;
   moveOutDate: string;
 
-  status: BookingStatus;
+  // Current booking schema
+  pricePerMonth?: number;
 
-  price: number;
-  priceUnit: "month" | "night";
+  // Legacy fields, retained for older bookings
+  price?: number;
+  priceUnit?: "month" | "night";
+
   currency: string;
+
+  status: BookingStatus;
 
   createdAt?: string;
   updatedAt?: string;
 }
 
-type Tab =
-  | "arrivals"
-  | "departures"
-  | "inhouse";
+type Tab = "arrivals" | "departures" | "inhouse";
 
 // ─────────────────────────────────────────────────────────────────────────────
-// Brand colors
+// Styles
 // ─────────────────────────────────────────────────────────────────────────────
 
-const PRIMARY = "#7A1B0F";
-const PRIMARY_LIGHT = "#F7E9E6";
-const PRIMARY_BORDER = "#E6C5BF";
+// Table grid lines, same as the Units and Rooms pages: every cell has a right
+// border (except the last in its row) and every body row has a bottom border
+// (except the last row). The outer frame comes from the wrapper.
+const TH_CLASS =
+  "px-6 py-4 text-xs font-semibold uppercase tracking-wider text-[#D4BF9B] border-r border-white/15 last:border-r-0 whitespace-nowrap";
+const TD_CLASS =
+  "px-6 py-4 align-middle border-r border-[#1F3A34]/15 last:border-r-0";
+
+const TABLE_HEADERS = [
+  "Guest",
+  "Accommodation",
+  "Rental",
+  "Move-in",
+  "Move-out",
+  "Price",
+  "Status",
+];
+
+// ─────────────────────────────────────────────────────────────────────────────
+// Icons
+// ─────────────────────────────────────────────────────────────────────────────
+
+function SvgIcon({
+  size = 20,
+  children,
+}: {
+  size?: number;
+  children: React.ReactNode;
+}) {
+  return (
+    <svg
+      width={size}
+      height={size}
+      fill="none"
+      viewBox="0 0 24 24"
+      stroke="currentColor"
+      strokeWidth={1.8}
+      strokeLinecap="round"
+      strokeLinejoin="round"
+      aria-hidden="true"
+    >
+      {children}
+    </svg>
+  );
+}
+
+const Icons = {
+  Arrival: () => (
+    <SvgIcon>
+      <path d="M15 3h4a2 2 0 012 2v14a2 2 0 01-2 2h-4M10 17l5-5-5-5M15 12H3" />
+    </SvgIcon>
+  ),
+  Departure: () => (
+    <SvgIcon>
+      <path d="M9 21H5a2 2 0 01-2-2V5a2 2 0 012-2h4M16 17l5-5-5-5M21 12H9" />
+    </SvgIcon>
+  ),
+  InHouse: () => (
+    <SvgIcon>
+      <path d="M3 9.5L12 3l9 6.5V20a1 1 0 01-1 1H4a1 1 0 01-1-1V9.5z" />
+      <path d="M9 21V12h6v9" />
+    </SvgIcon>
+  ),
+  Info: () => (
+    <SvgIcon size={16}>
+      <circle cx="12" cy="12" r="9" />
+      <path d="M12 11v5M12 8h.01" />
+    </SvgIcon>
+  ),
+};
 
 // ─────────────────────────────────────────────────────────────────────────────
 // Date helpers
 // ─────────────────────────────────────────────────────────────────────────────
 
-function startOfToday(): Date {
-  const date = new Date();
+// Today's calendar day in the viewer's own timezone, as "YYYY-MM-DD".
+function localDayKey(date: Date): string {
+  const year = date.getFullYear();
+  const month = String(date.getMonth() + 1).padStart(2, "0");
+  const day = String(date.getDate()).padStart(2, "0");
 
-  date.setHours(0, 0, 0, 0);
-
-  return date;
+  return `${year}-${month}-${day}`;
 }
 
-function startOfTomorrow(): Date {
-  const date = startOfToday();
-
-  date.setDate(date.getDate() + 1);
-
-  return date;
+// A booking's calendar day as "YYYY-MM-DD".
+//
+// Booking dates come from <input type="date"> ("2026-08-20") and are stored
+// as UTC midnight, so the calendar day is the UTC date. Reading them in local
+// time shifts them back a day for anyone west of UTC (Chicago staff would see
+// every arrival one day early).
+function storedDayKey(value: string): string {
+  const date = new Date(value);
+  return Number.isNaN(date.getTime()) ? "" : date.toISOString().slice(0, 10);
 }
 
-/**
- * Convert a date into a local calendar day.
- *
- * We intentionally compare calendar dates rather than exact timestamps.
- * This is important because bookings normally represent dates such as:
- *
- * 2026-08-20
- *
- * rather than an exact check-in time.
- */
-function isToday(dateString: string): boolean {
-  const date = new Date(dateString);
-  const today = startOfToday();
+function formatDate(value: string): string {
+  const date = new Date(value);
+  if (Number.isNaN(date.getTime())) return "—";
 
-  return (
-    date.getFullYear() === today.getFullYear() &&
-    date.getMonth() === today.getMonth() &&
-    date.getDate() === today.getDate()
-  );
-}
-
-/**
- * Current in-house rule:
- *
- * moveInDate <= today
- * AND
- * moveOutDate > today
- *
- * Someone whose move-out date is today belongs to departures,
- * not in-house.
- */
-function isCurrentlyInHouse(
-  moveInDate: string,
-  moveOutDate: string
-): boolean {
-  const moveIn = new Date(moveInDate);
-  const moveOut = new Date(moveOutDate);
-
-  const today = startOfToday();
-  const tomorrow = startOfTomorrow();
-
-  return moveIn < tomorrow && moveOut > today;
-}
-
-/**
- * Full date.
- */
-function formatDate(dateString: string): string {
-  return new Date(dateString).toLocaleDateString("en-KE", {
+  // timeZone: "UTC" shows the stored calendar day, whatever the viewer's zone.
+  return date.toLocaleDateString("en-US", {
+    timeZone: "UTC",
     weekday: "short",
     day: "numeric",
     month: "short",
@@ -147,15 +176,33 @@ function formatDate(dateString: string): string {
   });
 }
 
-/**
- * Short date.
- */
-function formatShortDate(dateString: string): string {
-  return new Date(dateString).toLocaleDateString("en-KE", {
-    weekday: "short",
-    day: "numeric",
-    month: "short",
-  });
+function formatMoney(amount: number, currency: string): string {
+  try {
+    return new Intl.NumberFormat("en-US", {
+      style: "currency",
+      currency,
+      maximumFractionDigits: 0,
+    }).format(amount);
+  } catch {
+    return `${currency} ${amount.toLocaleString("en-US")}`;
+  }
+}
+
+function getBookingPrice(booking: Booking): number {
+  const amount =
+    booking.pricePerMonth ??
+    booking.unit?.pricePerMonth ??
+    booking.room?.pricePerMonth ??
+    booking.price ??
+    0;
+
+  return Number(amount) || 0;
+}
+
+function getBookingPriceUnit(booking: Booking): string {
+  // The current JluvStays pricing model uses monthly rates.
+  // Preserve the old unit only for legacy bookings.
+  return booking.priceUnit || "month";
 }
 
 // ─────────────────────────────────────────────────────────────────────────────
@@ -174,53 +221,29 @@ function getGuestPhone(booking: Booking): string {
   return booking.tenant?.phone || "";
 }
 
-function getAccommodationName(
-  booking: Booking
-): string {
-  if (booking.unit) {
-    return booking.unit.title || "Unit";
-  }
-
-  if (booking.room) {
-    return booking.room.label || "Room";
-  }
-
+function getAccommodationName(booking: Booking): string {
+  if (booking.unit) return booking.unit.title || "Unit";
+  if (booking.room) return booking.room.label || "Room";
   return "Accommodation";
 }
 
-function getRentalLabel(
-  rentalType: RentalType
-): string {
+function getRentalLabel(rentalType: RentalType): string {
   switch (rentalType) {
     case "short_term":
       return "Short-term";
-
     case "mid_term":
       return "Mid-term";
-
     case "long_term":
       return "Long-term";
-
     default:
       return rentalType;
   }
 }
 
-function getAccommodationType(
-  booking: Booking
-): string {
-  if (booking.rentalType === "short_term") {
-    return "Room";
-  }
-
-  if (booking.rentalType === "long_term") {
-    return "Long-term Unit";
-  }
-
-  if (booking.rentalType === "mid_term") {
-    return "Mid-term Unit";
-  }
-
+function getAccommodationType(booking: Booking): string {
+  if (booking.rentalType === "short_term") return "Room";
+  if (booking.rentalType === "long_term") return "Long-term unit";
+  if (booking.rentalType === "mid_term") return "Mid-term unit";
   return "Accommodation";
 }
 
@@ -228,22 +251,11 @@ function getAccommodationType(
 // Avatar
 // ─────────────────────────────────────────────────────────────────────────────
 
-function Avatar({
-  name,
-}: {
-  name: string;
-}) {
-  const initial =
-    name?.trim().charAt(0).toUpperCase() || "?";
+function Avatar({ name }: { name: string }) {
+  const initial = name?.trim().charAt(0).toUpperCase() || "?";
 
   return (
-    <div
-      className="w-10 h-10 rounded-full flex items-center justify-center flex-shrink-0 font-bold text-sm"
-      style={{
-        backgroundColor: PRIMARY_LIGHT,
-        color: PRIMARY,
-      }}
-    >
+    <div className="w-10 h-10 rounded-full bg-[#1F3A34] text-[#D4BF9B] flex items-center justify-center flex-shrink-0 font-semibold text-sm">
       {initial}
     </div>
   );
@@ -253,67 +265,33 @@ function Avatar({
 // Status badge
 // ─────────────────────────────────────────────────────────────────────────────
 
-function BookingStatusBadge({
-  status,
-}: {
-  status: BookingStatus;
-}) {
-  const styles: Record<
-    BookingStatus,
-    {
-      background: string;
-      text: string;
-      border: string;
-      dot: string;
-    }
-  > = {
-    pending: {
-      background: "#FFFBEB",
-      text: "#B45309",
-      border: "#FDE68A",
-      dot: "#F59E0B",
-    },
+const STATUS_STYLE: Record<BookingStatus, { badge: string; dot: string }> = {
+  pending: {
+    badge: "bg-[#D4BF9B]/30 text-[#6B4E16] border-[#D4BF9B]",
+    dot: "bg-[#B8923A]",
+  },
+  confirmed: {
+    badge: "bg-[#1F3A34]/10 text-[#1F3A34] border-[#1F3A34]/20",
+    dot: "bg-[#1F3A34]",
+  },
+  cancelled: {
+    badge: "bg-red-50 text-red-700 border-red-200",
+    dot: "bg-red-500",
+  },
+  completed: {
+    badge: "bg-[#F0E6D3] text-[#1F3A34]/70 border-[#1F3A34]/10",
+    dot: "bg-[#1F3A34]/40",
+  },
+};
 
-    confirmed: {
-      background: "#ECFDF5",
-      text: "#047857",
-      border: "#A7F3D0",
-      dot: "#10B981",
-    },
-
-    cancelled: {
-      background: "#FEF2F2",
-      text: "#DC2626",
-      border: "#FECACA",
-      dot: "#EF4444",
-    },
-
-    completed: {
-      background: "#F8FAFC",
-      text: "#475569",
-      border: "#E2E8F0",
-      dot: "#94A3B8",
-    },
-  };
-
-  const style = styles[status];
+function BookingStatusBadge({ status }: { status: BookingStatus }) {
+  const style = STATUS_STYLE[status] ?? STATUS_STYLE.completed;
 
   return (
     <span
-      className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg border text-xs font-semibold capitalize"
-      style={{
-        backgroundColor: style.background,
-        color: style.text,
-        borderColor: style.border,
-      }}
+      className={`inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full border text-xs font-semibold capitalize whitespace-nowrap ${style.badge}`}
     >
-      <span
-        className="w-1.5 h-1.5 rounded-full"
-        style={{
-          backgroundColor: style.dot,
-        }}
-      />
-
+      <span className={`w-1.5 h-1.5 rounded-full ${style.dot}`} />
       {status}
     </span>
   );
@@ -327,6 +305,14 @@ export default function StaffCheckinPage() {
   const [bookings, setBookings] = useState<Booking[]>([]);
   const [loading, setLoading] = useState(true);
   const [tab, setTab] = useState<Tab>("arrivals");
+
+  // Set after mount: the server and the browser can be on different days, so
+  // rendering the date during SSR can cause a hydration mismatch.
+  const [now, setNow] = useState<Date | null>(null);
+
+  useEffect(() => {
+    setNow(new Date());
+  }, []);
 
   // ──────────────────────────────────────────────────────────────────────────
   // Fetch bookings
@@ -345,32 +331,22 @@ export default function StaffCheckinPage() {
         });
 
         if (!response.ok) {
-          throw new Error(
-            `Failed to fetch bookings (${response.status})`
-          );
+          throw new Error(`Failed to fetch bookings (${response.status})`);
         }
 
         const data = await response.json();
 
         if (!data.success) {
-          throw new Error(
-            data.message || "Failed to fetch bookings"
-          );
+          throw new Error(data.message || "Failed to fetch bookings");
         }
 
-        const bookingData: Booking[] =
-          Array.isArray(data.data)
-            ? data.data
-            : [];
+        const bookingData: Booking[] = Array.isArray(data.data) ? data.data : [];
 
         if (mounted) {
           setBookings(bookingData);
         }
       } catch (error) {
-        console.error(
-          "Failed to load check-in/check-out bookings:",
-          error
-        );
+        console.error("Failed to load check-in/check-out bookings:", error);
 
         if (mounted) {
           toast.error("Failed to load bookings");
@@ -392,709 +368,336 @@ export default function StaffCheckinPage() {
   // ──────────────────────────────────────────────────────────────────────────
   // ONLY CONFIRMED BOOKINGS
   //
-  // This intentionally does NOT check the user's role.
-  //
-  // Your Booking schema stores the person making the booking as:
-  //
-  // tenant: ObjectId -> User
-  //
-  // Therefore all users who have bookings can appear here, regardless
-  // of whether their User.role is guest, tenant, staff, admin, etc.
+  // This intentionally does NOT check the user's role. A Booking stores the
+  // person who booked as tenant: ObjectId -> User, so everyone with a booking
+  // can appear here, whatever their User.role is.
   // ──────────────────────────────────────────────────────────────────────────
 
-  const confirmedBookings = useMemo(() => {
-    return bookings.filter(
-      (booking) => booking.status === "confirmed"
-    );
-  }, [bookings]);
+  const todayKey = now ? localDayKey(now) : "";
 
-  // ──────────────────────────────────────────────────────────────────────────
-  // ARRIVALS
-  //
-  // Confirmed bookings where moveInDate is TODAY.
-  // ──────────────────────────────────────────────────────────────────────────
+  const { arrivals, departures, inhouse } = useMemo(() => {
+    const confirmed = bookings.filter(booking => booking.status === "confirmed");
 
-  const arrivals = useMemo(() => {
-    return confirmedBookings.filter((booking) =>
-      isToday(booking.moveInDate)
-    );
-  }, [confirmedBookings]);
+    if (!todayKey) {
+      return {
+        arrivals: [] as Booking[],
+        departures: [] as Booking[],
+        inhouse: [] as Booking[],
+      };
+    }
 
-  // ──────────────────────────────────────────────────────────────────────────
-  // DEPARTURES
-  //
-  // Confirmed bookings where moveOutDate is TODAY.
-  // ──────────────────────────────────────────────────────────────────────────
+    return {
+      // Move-in date is today
+      arrivals: confirmed.filter(
+        booking => storedDayKey(booking.moveInDate) === todayKey
+      ),
 
-  const departures = useMemo(() => {
-    return confirmedBookings.filter((booking) =>
-      isToday(booking.moveOutDate)
-    );
-  }, [confirmedBookings]);
+      // Move-out date is today
+      departures: confirmed.filter(
+        booking => storedDayKey(booking.moveOutDate) === todayKey
+      ),
 
-  // ──────────────────────────────────────────────────────────────────────────
-  // IN-HOUSE
-  //
-  // Confirmed bookings where:
-  //
-  // moveInDate <= today
-  // moveOutDate > today
-  //
-  // A guest departing today is therefore NOT included here.
-  // ──────────────────────────────────────────────────────────────────────────
+      // moveIn <= today AND moveOut > today. A guest leaving today is a
+      // departure, not in-house.
+      inhouse: confirmed.filter(booking => {
+        const moveIn = storedDayKey(booking.moveInDate);
+        const moveOut = storedDayKey(booking.moveOutDate);
 
-  const inhouse = useMemo(() => {
-    return confirmedBookings.filter((booking) =>
-      isCurrentlyInHouse(
-        booking.moveInDate,
-        booking.moveOutDate
-      )
-    );
-  }, [confirmedBookings]);
+        return moveIn !== "" && moveOut !== "" && moveIn <= todayKey && moveOut > todayKey;
+      }),
+    };
+  }, [bookings, todayKey]);
 
-  // ──────────────────────────────────────────────────────────────────────────
-  // Current list
-  // ──────────────────────────────────────────────────────────────────────────
-
-  const lists: Record<Tab, Booking[]> = {
-    arrivals,
-    departures,
-    inhouse,
-  };
-
+  const lists: Record<Tab, Booking[]> = { arrivals, departures, inhouse };
   const currentBookings = lists[tab];
 
-  // ──────────────────────────────────────────────────────────────────────────
-  // Tabs
-  // ──────────────────────────────────────────────────────────────────────────
-
-  const tabs: {
-    key: Tab;
-    label: string;
-  }[] = [
+  const summary: { key: Tab; label: string; tabLabel: string; icon: React.ReactNode }[] = [
     {
       key: "arrivals",
-      label: `Arrivals (${arrivals.length})`,
+      label: "Arriving today",
+      tabLabel: "Arrivals",
+      icon: <Icons.Arrival />,
     },
     {
       key: "departures",
-      label: `Departures (${departures.length})`,
+      label: "Departing today",
+      tabLabel: "Departures",
+      icon: <Icons.Departure />,
     },
     {
       key: "inhouse",
-      label: `In-house (${inhouse.length})`,
+      label: "Currently in-house",
+      tabLabel: "In-house",
+      icon: <Icons.InHouse />,
     },
   ];
 
+  // In the table, highlight the date that matters for the current tab.
+  const highlightMoveIn = tab === "arrivals";
+  const highlightMoveOut = tab === "departures" || tab === "inhouse";
+
   // ──────────────────────────────────────────────────────────────────────────
   // Render
+  // (Toasts come from the <Toaster /> already in app/layout.tsx. A second
+  // <Toaster /> on this page showed every toast twice.)
   // ──────────────────────────────────────────────────────────────────────────
 
   return (
-    <>
-      <Toaster
-        position="top-center"
-        toastOptions={{
-          style: {
-            borderRadius: "10px",
-            background: "#1e293b",
-            color: "#f8fafc",
-            fontSize: "14px",
-          },
-        }}
-      />
+    <div className="space-y-6">
+      {/* ── Header ── */}
+      <div>
+        <h1 className="font-serif font-normal text-3xl tracking-[-0.01em] text-[#1F3A34]">
+          Check-in / Check-out
+        </h1>
 
-      <div className="space-y-6">
-        {/* ──────────────────────────────────────────────────────────────── */}
-        {/* Header */}
-        {/* ──────────────────────────────────────────────────────────────── */}
+        <p className="text-[#1F3A34]/70 text-sm mt-1 min-h-5">
+          {now &&
+            `Today · ${now.toLocaleDateString("en-US", {
+              weekday: "long",
+              day: "numeric",
+              month: "long",
+              year: "numeric",
+            })}`}
+        </p>
+      </div>
 
-        <div>
-          <div className="flex items-center gap-3">
-            <div
-              className="w-10 h-10 rounded-xl flex items-center justify-center"
-              style={{
-                backgroundColor: PRIMARY_LIGHT,
-                color: PRIMARY,
-              }}
-            >
-              <svg
-                width="20"
-                height="20"
-                fill="none"
-                viewBox="0 0 24 24"
-                stroke="currentColor"
-                strokeWidth={2}
-              >
-                <path
-                  strokeLinecap="round"
-                  strokeLinejoin="round"
-                  d="M8 7V3m8 4V3M4 11h16M5 5h14a1 1 0 011 1v14a1 1 0 01-1 1H5a1 1 0 01-1-1V6a1 1 0 011-1z"
-                />
-              </svg>
-            </div>
+      {/* ── Summary cards (they also switch the tab) ── */}
+      <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
+        {summary.map(item => {
+          const active = tab === item.key;
+          const count = lists[item.key].length;
 
-            <div>
-              <h1 className="text-2xl font-bold text-slate-900">
-                Check-in / Check-out
-              </h1>
-
-              <p className="text-slate-500 text-sm mt-1">
-                Today —{" "}
-                {new Date().toLocaleDateString("en-KE", {
-                  weekday: "long",
-                  day: "numeric",
-                  month: "long",
-                  year: "numeric",
-                })}
-              </p>
-            </div>
-          </div>
-        </div>
-
-        {/* ──────────────────────────────────────────────────────────────── */}
-        {/* Summary Cards */}
-        {/* ──────────────────────────────────────────────────────────────── */}
-
-        <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
-          {/* Arrivals */}
-          <button
-            type="button"
-            onClick={() => setTab("arrivals")}
-            className={`text-left rounded-2xl p-5 border transition-all ${
-              tab === "arrivals"
-                ? "shadow-md"
-                : "hover:shadow-sm"
-            }`}
-            style={{
-              backgroundColor:
-                tab === "arrivals"
-                  ? PRIMARY_LIGHT
-                  : "white",
-
-              borderColor:
-                tab === "arrivals"
-                  ? PRIMARY_BORDER
-                  : "#f1f5f9",
-            }}
-          >
-            <div className="flex items-center justify-between">
-              <div>
-                <p
-                  className="text-3xl font-bold"
-                  style={{ color: PRIMARY }}
-                >
-                  {loading
-                    ? "—"
-                    : arrivals.length}
-                </p>
-
-                <p className="text-sm text-slate-600 mt-1">
-                  Arriving today
-                </p>
-              </div>
-
-              <div
-                className="w-10 h-10 rounded-xl flex items-center justify-center"
-                style={{
-                  backgroundColor: PRIMARY_LIGHT,
-                  color: PRIMARY,
-                }}
-              >
-                <svg
-                  width="20"
-                  height="20"
-                  fill="none"
-                  viewBox="0 0 24 24"
-                  stroke="currentColor"
-                  strokeWidth={2}
-                >
-                  <path d="M12 19V5" />
-                  <path d="M5 12l7-7 7 7" />
-                </svg>
-              </div>
-            </div>
-          </button>
-
-          {/* Departures */}
-          <button
-            type="button"
-            onClick={() => setTab("departures")}
-            className={`text-left rounded-2xl p-5 border transition-all ${
-              tab === "departures"
-                ? "shadow-md"
-                : "hover:shadow-sm"
-            }`}
-            style={{
-              backgroundColor:
-                tab === "departures"
-                  ? PRIMARY_LIGHT
-                  : "white",
-
-              borderColor:
-                tab === "departures"
-                  ? PRIMARY_BORDER
-                  : "#f1f5f9",
-            }}
-          >
-            <div className="flex items-center justify-between">
-              <div>
-                <p
-                  className="text-3xl font-bold"
-                  style={{ color: PRIMARY }}
-                >
-                  {loading
-                    ? "—"
-                    : departures.length}
-                </p>
-
-                <p className="text-sm text-slate-600 mt-1">
-                  Departing today
-                </p>
-              </div>
-
-              <div
-                className="w-10 h-10 rounded-xl flex items-center justify-center"
-                style={{
-                  backgroundColor: PRIMARY_LIGHT,
-                  color: PRIMARY,
-                }}
-              >
-                <svg
-                  width="20"
-                  height="20"
-                  fill="none"
-                  viewBox="0 0 24 24"
-                  stroke="currentColor"
-                  strokeWidth={2}
-                >
-                  <path d="M12 5v14" />
-                  <path d="M19 12l-7 7-7-7" />
-                </svg>
-              </div>
-            </div>
-          </button>
-
-          {/* In-house */}
-          <button
-            type="button"
-            onClick={() => setTab("inhouse")}
-            className={`text-left rounded-2xl p-5 border transition-all ${
-              tab === "inhouse"
-                ? "shadow-md"
-                : "hover:shadow-sm"
-            }`}
-            style={{
-              backgroundColor:
-                tab === "inhouse"
-                  ? PRIMARY_LIGHT
-                  : "white",
-
-              borderColor:
-                tab === "inhouse"
-                  ? PRIMARY_BORDER
-                  : "#f1f5f9",
-            }}
-          >
-            <div className="flex items-center justify-between">
-              <div>
-                <p
-                  className="text-3xl font-bold"
-                  style={{ color: PRIMARY }}
-                >
-                  {loading
-                    ? "—"
-                    : inhouse.length}
-                </p>
-
-                <p className="text-sm text-slate-600 mt-1">
-                  Currently in-house
-                </p>
-              </div>
-
-              <div
-                className="w-10 h-10 rounded-xl flex items-center justify-center"
-                style={{
-                  backgroundColor: PRIMARY_LIGHT,
-                  color: PRIMARY,
-                }}
-              >
-                <svg
-                  width="20"
-                  height="20"
-                  fill="none"
-                  viewBox="0 0 24 24"
-                  stroke="currentColor"
-                  strokeWidth={2}
-                >
-                  <path d="M4 19h16" />
-                  <path d="M6 19V8a2 2 0 012-2h8a2 2 0 012 2v11" />
-                  <path d="M9 6V4h6v2" />
-                </svg>
-              </div>
-            </div>
-          </button>
-        </div>
-
-        {/* ──────────────────────────────────────────────────────────────── */}
-        {/* Tabs */}
-        {/* ──────────────────────────────────────────────────────────────── */}
-
-        <div className="flex gap-1 bg-slate-100 rounded-xl p-1 w-fit flex-wrap">
-          {tabs.map((item) => (
+          return (
             <button
               key={item.key}
               type="button"
               onClick={() => setTab(item.key)}
-              className={`px-4 py-2 rounded-lg text-sm font-semibold transition-all ${
-                tab === item.key
-                  ? "bg-white shadow-sm"
-                  : "text-slate-500 hover:text-slate-700"
+              aria-pressed={active}
+              className={`text-left rounded-2xl border p-5 transition ${
+                active
+                  ? "bg-[#1F3A34] border-[#1F3A34] shadow-md"
+                  : "bg-white border-[#1F3A34]/10 shadow-sm hover:shadow-md"
               }`}
-              style={
-                tab === item.key
-                  ? { color: PRIMARY }
-                  : undefined
-              }
             >
-              {item.label}
-            </button>
-          ))}
-        </div>
+              <div className="flex items-center justify-between gap-3">
+                <div>
+                  <p
+                    className={`font-serif text-4xl leading-none ${
+                      active ? "text-[#FAF5EC]" : "text-[#1F3A34]"
+                    }`}
+                  >
+                    {loading || !now ? "—" : count}
+                  </p>
 
-        {/* ──────────────────────────────────────────────────────────────── */}
-        {/* Booking list */}
-        {/* ──────────────────────────────────────────────────────────────── */}
-
-        {loading ? (
-          <div className="bg-white rounded-2xl border border-slate-100 shadow-sm">
-            <div className="flex justify-center py-20">
-              <div
-                className="w-8 h-8 border-2 rounded-full animate-spin"
-                style={{
-                  borderColor: PRIMARY,
-                  borderTopColor: "transparent",
-                }}
-              />
-            </div>
-          </div>
-        ) : currentBookings.length === 0 ? (
-          <div className="bg-white rounded-2xl border border-slate-100 shadow-sm py-20 text-center">
-            <div
-              className="w-12 h-12 rounded-full mx-auto mb-4 flex items-center justify-center"
-              style={{
-                backgroundColor: PRIMARY_LIGHT,
-                color: PRIMARY,
-              }}
-            >
-              <svg
-                width="22"
-                height="22"
-                fill="none"
-                viewBox="0 0 24 24"
-                stroke="currentColor"
-                strokeWidth={2}
-              >
-                <path
-                  strokeLinecap="round"
-                  strokeLinejoin="round"
-                  d="M9 12l2 2 4-4m5.618-4.016A11.955 11.955 0 0112 2.944a11.955 11.955 0 01-8.618 3.04A12.02 12.02 0 003 9c0 5.591 3.824 10.29 9 11.622C17.176 19.29 21 14.591 21 9c0-1.077-.142-2.121-.405-3.016z"
-                />
-              </svg>
-            </div>
-
-            <p className="text-slate-600 font-medium">
-              {tab === "arrivals" &&
-                "No confirmed arrivals today."}
-
-              {tab === "departures" &&
-                "No confirmed departures today."}
-
-              {tab === "inhouse" &&
-                "No confirmed guests currently in-house."}
-            </p>
-
-            <p className="text-slate-400 text-sm mt-1">
-              Only confirmed bookings are shown here.
-            </p>
-          </div>
-        ) : (
-          <div className="space-y-3">
-            {currentBookings.map((booking) => {
-              const guestName =
-                getGuestName(booking);
-
-              const phone =
-                getGuestPhone(booking);
-
-              return (
-                <div
-                  key={booking._id}
-                  className="bg-white rounded-2xl border border-slate-100 shadow-sm px-5 sm:px-6 py-4"
-                >
-                  <div className="flex items-center gap-4">
-                    {/* Avatar */}
-                    <Avatar name={guestName} />
-
-                    {/* Guest */}
-                    <div className="flex-1 min-w-0">
-                      <p className="font-semibold text-slate-800 truncate">
-                        {guestName}
-                      </p>
-
-                      <p className="text-xs text-slate-400 truncate">
-                        {getGuestEmail(booking)}
-                      </p>
-
-                      {phone && (
-                        <p className="text-xs text-slate-400 mt-0.5">
-                          {phone}
-                        </p>
-                      )}
-                    </div>
-
-                    {/* Unit / Room */}
-                    <div className="hidden sm:block min-w-[150px]">
-                      <p className="text-sm font-medium text-slate-700">
-                        {getAccommodationName(
-                          booking
-                        )}
-                      </p>
-
-                      <p className="text-xs text-slate-400">
-                        {getAccommodationType(
-                          booking
-                        )}
-                      </p>
-                    </div>
-
-                    {/* Rental type */}
-                    <div className="hidden md:block min-w-[100px]">
-                      <span
-                        className="inline-flex px-2.5 py-1 rounded-lg text-xs font-semibold"
-                        style={{
-                          backgroundColor:
-                            PRIMARY_LIGHT,
-                          color: PRIMARY,
-                        }}
-                      >
-                        {getRentalLabel(
-                          booking.rentalType
-                        )}
-                      </span>
-                    </div>
-
-                    {/* Dates */}
-                    <div className="hidden lg:block text-right min-w-[190px]">
-                      <p className="text-xs text-slate-500">
-                        {formatShortDate(
-                          booking.moveInDate
-                        )}
-                        {" → "}
-                        {formatShortDate(
-                          booking.moveOutDate
-                        )}
-                      </p>
-
-                      <p className="text-xs font-medium text-slate-700 mt-1">
-                        {booking.currency || "USD"}{" "}
-                        {Number(
-                          booking.price || 0
-                        ).toLocaleString()}
-                        {" / "}
-                        {booking.priceUnit}
-                      </p>
-                    </div>
-
-                    {/* Status */}
-                    <div className="flex-shrink-0">
-                      <BookingStatusBadge
-                        status={booking.status}
-                      />
-                    </div>
-                  </div>
-
-                  {/* Mobile details */}
-                  <div className="mt-4 pt-3 border-t border-slate-100 grid grid-cols-2 gap-3 sm:hidden">
-                    <div>
-                      <p className="text-[10px] uppercase tracking-wide text-slate-400 font-semibold">
-                        Accommodation
-                      </p>
-
-                      <p className="text-sm text-slate-700 mt-0.5">
-                        {getAccommodationName(
-                          booking
-                        )}
-                      </p>
-                    </div>
-
-                    <div>
-                      <p className="text-[10px] uppercase tracking-wide text-slate-400 font-semibold">
-                        Rental type
-                      </p>
-
-                      <p className="text-sm text-slate-700 mt-0.5">
-                        {getRentalLabel(
-                          booking.rentalType
-                        )}
-                      </p>
-                    </div>
-
-                    <div>
-                      <p className="text-[10px] uppercase tracking-wide text-slate-400 font-semibold">
-                        Move in
-                      </p>
-
-                      <p className="text-sm text-slate-700 mt-0.5">
-                        {formatDate(
-                          booking.moveInDate
-                        )}
-                      </p>
-                    </div>
-
-                    <div>
-                      <p className="text-[10px] uppercase tracking-wide text-slate-400 font-semibold">
-                        Move out
-                      </p>
-
-                      <p className="text-sm text-slate-700 mt-0.5">
-                        {formatDate(
-                          booking.moveOutDate
-                        )}
-                      </p>
-                    </div>
-
-                    <div>
-                      <p className="text-[10px] uppercase tracking-wide text-slate-400 font-semibold">
-                        Price
-                      </p>
-
-                      <p className="text-sm text-slate-700 mt-0.5">
-                        {booking.currency ||
-                          "USD"}{" "}
-                        {Number(
-                          booking.price || 0
-                        ).toLocaleString()}
-                      </p>
-                    </div>
-
-                    <div>
-                      <p className="text-[10px] uppercase tracking-wide text-slate-400 font-semibold">
-                        Status
-                      </p>
-
-                      <div className="mt-1">
-                        <BookingStatusBadge
-                          status={booking.status}
-                        />
-                      </div>
-                    </div>
-                  </div>
-
-                  {/* Booking context */}
-                  <div className="hidden lg:flex mt-3 pt-3 border-t border-slate-100 items-center justify-between">
-                    <p className="text-xs text-slate-400">
-                      Booking ID:{" "}
-                      <span className="font-mono">
-                        {booking._id}
-                      </span>
-                    </p>
-
-                    <p
-                      className="text-xs font-semibold"
-                      style={{
-                        color: PRIMARY,
-                      }}
-                    >
-                      {tab === "arrivals" &&
-                        `Expected to move in ${formatDate(
-                          booking.moveInDate
-                        )}`}
-
-                      {tab === "departures" &&
-                        `Expected to move out ${formatDate(
-                          booking.moveOutDate
-                        )}`}
-
-                      {tab === "inhouse" &&
-                        `Staying until ${formatDate(
-                          booking.moveOutDate
-                        )}`}
-                    </p>
-                  </div>
+                  <p
+                    className={`text-sm mt-2 ${
+                      active ? "text-[#FAF5EC]/80" : "text-[#1F3A34]/70"
+                    }`}
+                  >
+                    {item.label}
+                  </p>
                 </div>
-              );
-            })}
-          </div>
-        )}
 
-        {/* ──────────────────────────────────────────────────────────────── */}
-        {/* Information box */}
-        {/* ──────────────────────────────────────────────────────────────── */}
+                <div
+                  className={`w-10 h-10 rounded-xl flex items-center justify-center ${
+                    active
+                      ? "bg-white/10 text-[#D4BF9B]"
+                      : "bg-[#1F3A34]/10 text-[#1F3A34]"
+                  }`}
+                >
+                  {item.icon}
+                </div>
+              </div>
+            </button>
+          );
+        })}
+      </div>
 
-        {!loading && (
-          <div
-            className="rounded-2xl border px-5 py-4"
-            style={{
-              backgroundColor: PRIMARY_LIGHT,
-              borderColor: PRIMARY_BORDER,
-            }}
+      {/* ── Tabs ── */}
+      <div className="flex gap-1 bg-[#1F3A34]/10 rounded-full p-1 w-fit flex-wrap">
+        {summary.map(item => (
+          <button
+            key={item.key}
+            type="button"
+            onClick={() => setTab(item.key)}
+            aria-pressed={tab === item.key}
+            className={`px-4 py-2 rounded-full text-sm font-medium transition ${
+              tab === item.key
+                ? "bg-[#1F3A34] text-[#FAF5EC] shadow-sm"
+                : "text-[#1F3A34]/70 hover:text-[#1F3A34]"
+            }`}
           >
-            <div className="flex items-start gap-3">
-              <div
-                className="w-8 h-8 rounded-lg flex items-center justify-center flex-shrink-0"
-                style={{
-                  backgroundColor: PRIMARY,
-                  color: "white",
-                }}
-              >
-                <svg
-                  width="16"
-                  height="16"
-                  fill="none"
-                  viewBox="0 0 24 24"
-                  stroke="currentColor"
-                  strokeWidth={2}
-                >
-                  <circle
-                    cx="12"
-                    cy="12"
-                    r="9"
-                  />
+            {item.tabLabel} ({lists[item.key].length})
+          </button>
+        ))}
+      </div>
 
-                  <path d="M12 11v5" />
+      {/* ── Booking table ── */}
+      {loading || !now ? (
+        <div className="bg-white rounded-2xl border border-[#1F3A34]/10 shadow-sm">
+          <div className="flex justify-center py-20">
+            <div className="w-8 h-8 border-2 border-[#B5532C] border-t-transparent rounded-full animate-spin" />
+          </div>
+        </div>
+      ) : currentBookings.length === 0 ? (
+        <div className="bg-white rounded-2xl border border-[#1F3A34]/10 shadow-sm py-20 text-center px-6">
+          <h2 className="font-serif font-normal text-2xl text-[#1F3A34] mb-2">
+            {tab === "arrivals" && "No confirmed arrivals today"}
+            {tab === "departures" && "No confirmed departures today"}
+            {tab === "inhouse" && "No confirmed guests in-house"}
+          </h2>
 
-                  <path d="M12 8h.01" />
-                </svg>
-              </div>
+          <p className="text-[#1F3A34]/70 text-sm">
+            Only confirmed bookings are shown here.
+          </p>
+        </div>
+      ) : (
+        <div className="bg-white rounded-2xl shadow-sm border border-[#1F3A34]/15 overflow-hidden">
+          <div className="overflow-x-auto">
+            <table className="w-full min-w-[980px] border-collapse text-left">
+              <thead>
+                <tr className="bg-[#1F3A34]">
+                  {TABLE_HEADERS.map(header => (
+                    <th key={header} scope="col" className={TH_CLASS}>
+                      {header}
+                    </th>
+                  ))}
+                </tr>
+              </thead>
 
-              <div>
-                <p
-                  className="text-sm font-semibold"
-                  style={{
-                    color: PRIMARY,
-                  }}
-                >
-                  Check-in / Check-out information
-                </p>
+              <tbody>
+                {currentBookings.map(booking => {
+                  const guestName = getGuestName(booking);
+                  const phone = getGuestPhone(booking);
 
-                <p className="text-xs text-slate-600 mt-1 leading-relaxed">
-                  Arrivals and departures are
-                  determined from the booking&apos;s{" "}
-                  <strong>move-in</strong> and{" "}
-                  <strong>move-out</strong> dates.
-                  Only bookings with a{" "}
-                  <strong>confirmed</strong> status
-                  are included. A guest is considered
-                  in-house when their move-in date has
-                  started and their move-out date has
-                  not yet been reached.
-                </p>
-              </div>
+                  return (
+                    <tr
+                      key={booking._id}
+                      className="border-b border-[#1F3A34]/15 last:border-b-0 hover:bg-[#FAF5EC] transition"
+                    >
+                      {/* Guest */}
+                      <td className={TD_CLASS}>
+                        <div className="flex items-center gap-3">
+                          <Avatar name={guestName} />
+
+                          <div className="min-w-0">
+                            <p className="text-sm font-medium text-[#1F3A34] whitespace-nowrap">
+                              {guestName}
+                            </p>
+
+                            <p
+                              className="max-w-[200px] truncate text-xs text-[#1F3A34]/60"
+                              title={getGuestEmail(booking)}
+                            >
+                              {getGuestEmail(booking)}
+                            </p>
+
+                            {phone && (
+                              <p className="text-xs text-[#1F3A34]/60">{phone}</p>
+                            )}
+
+                            <p
+                              className="mt-0.5 font-mono text-[10px] text-[#1F3A34]/40"
+                              title={`Booking ID: ${booking._id}`}
+                            >
+                              #{booking._id.slice(-6)}
+                            </p>
+                          </div>
+                        </div>
+                      </td>
+
+                      {/* Accommodation */}
+                      <td className={TD_CLASS}>
+                        <p className="text-sm font-medium text-[#1F3A34]">
+                          {getAccommodationName(booking)}
+                        </p>
+
+                        <p className="text-xs text-[#1F3A34]/60">
+                          {getAccommodationType(booking)}
+                        </p>
+                      </td>
+
+                      {/* Rental type */}
+                      <td className={TD_CLASS}>
+                        <span className="inline-flex px-2.5 py-1 rounded-full bg-[#1F3A34]/10 text-[#1F3A34] text-xs font-semibold whitespace-nowrap">
+                          {getRentalLabel(booking.rentalType)}
+                        </span>
+                      </td>
+
+                      {/* Move-in */}
+                      <td
+                        className={`${TD_CLASS} text-sm whitespace-nowrap ${
+                          highlightMoveIn
+                            ? "font-semibold text-[#B5532C]"
+                            : "text-[#1F3A34]"
+                        }`}
+                      >
+                        {formatDate(booking.moveInDate)}
+                      </td>
+
+                      {/* Move-out */}
+                      <td
+                        className={`${TD_CLASS} text-sm whitespace-nowrap ${
+                          highlightMoveOut
+                            ? "font-semibold text-[#B5532C]"
+                            : "text-[#1F3A34]"
+                        }`}
+                      >
+                        {formatDate(booking.moveOutDate)}
+                      </td>
+
+                      {/* Price */}
+                      <td className={`${TD_CLASS} text-sm text-[#1F3A34] whitespace-nowrap`}>
+                        <span className="font-semibold">
+                          {formatMoney(
+                            getBookingPrice(booking),
+                            booking.currency || "USD"
+                          )}
+                        </span>
+
+                        <span className="text-[#1F3A34]/50">
+                          /{getBookingPriceUnit(booking)}
+                        </span>
+                      </td>
+
+                      {/* Status */}
+                      <td className={TD_CLASS}>
+                        <BookingStatusBadge status={booking.status} />
+                      </td>
+                    </tr>
+                  );
+                })}
+              </tbody>
+            </table>
+          </div>
+        </div>
+      )}
+
+      {/* ── Information box ── */}
+      {!loading && (
+        <div className="rounded-2xl border border-[#B5532C]/30 bg-[#F0E6D3] px-5 py-4">
+          <div className="flex items-start gap-3">
+            <div className="w-8 h-8 rounded-lg bg-[#1F3A34] text-[#D4BF9B] flex items-center justify-center flex-shrink-0">
+              <Icons.Info />
+            </div>
+
+            <div>
+              <p className="text-sm font-semibold text-[#1F3A34]">
+                Check-in / Check-out information
+              </p>
+
+              <p className="text-xs text-[#3C4A46] mt-1 leading-relaxed">
+                Arrivals and departures are determined from the booking&apos;s{" "}
+                <strong>move-in</strong> and <strong>move-out</strong> dates.
+                Only bookings with a <strong>confirmed</strong> status are
+                included. A guest is considered in-house when their move-in
+                date has started and their move-out date has not yet been
+                reached.
+              </p>
             </div>
           </div>
-        )}
-      </div>
-    </>
+        </div>
+      )}
+    </div>
   );
 }

@@ -10,7 +10,6 @@ interface ReportRow {
   [key: string]: unknown;
 }
 
-const BRAND_COLOR = "#7A1B0F";
 
 const REPORT_CONFIG: Record<
   ReportType,
@@ -147,6 +146,27 @@ const Icons = {
     </svg>
   ),
 };
+
+// ─── Style tokens (shared with the Units admin page) ──────────────────────────
+
+const INPUT_CLASS =
+  "px-4 py-2.5 border border-[#1F3A34]/20 rounded-xl bg-white text-sm text-[#1F3A34] placeholder:text-[#1F3A34]/40 focus:outline-none focus:ring-2 focus:ring-[#B5532C] focus:border-transparent";
+
+const LABEL_CLASS = "block text-sm font-medium text-[#1F3A34] mb-1";
+
+const SECTION_TITLE_CLASS =
+  "text-xs font-semibold uppercase tracking-[0.2em] text-[#B5532C]";
+
+const TH_CLASS =
+  "px-5 py-4 text-xs font-semibold uppercase tracking-wider text-[#D4BF9B] border-r border-white/15 last:border-r-0 whitespace-nowrap";
+
+const TD_CLASS =
+  "px-5 py-4 border-r border-[#1F3A34]/15 last:border-r-0 whitespace-nowrap";
+
+const FOCUS =
+  "focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#B5532C] focus-visible:ring-offset-2";
+
+const PILL_BTN = `inline-flex items-center justify-center gap-2 h-10 px-5 rounded-full border text-sm font-medium transition disabled:opacity-50 disabled:cursor-not-allowed ${FOCUS}`;
 
 // ─── Data Shape Helpers ───────────────────────────────────────────────────────
 
@@ -298,6 +318,17 @@ function exportJSON(
   URL.revokeObjectURL(url);
 }
 
+// Escape cell text so report data can never be interpreted as HTML in the
+// print window.
+function escapeHtml(value: string): string {
+  return value
+    .replace(/&/g, "&amp;")
+    .replace(/</g, "&lt;")
+    .replace(/>/g, "&gt;")
+    .replace(/"/g, "&quot;")
+    .replace(/'/g, "&#39;");
+}
+
 function printPDF(
   title: string,
   columns: string[],
@@ -309,7 +340,7 @@ function printPDF(
         `<tr>${row
           .map(
             (cell) =>
-              `<td style="padding:6px 10px;border-bottom:1px solid #f1f5f9;font-size:12px">${cell}</td>`
+              `<td>${escapeHtml(cell)}</td>`
           )
           .join("")}</tr>`
     )
@@ -318,25 +349,26 @@ function printPDF(
   const html = `
     <html>
       <head>
-        <title>${title}</title>
+        <title>${escapeHtml(title)}</title>
 
         <style>
           body {
             font-family: system-ui, sans-serif;
             margin: 32px;
-            color: #0f172a;
+            color: #1F3A34;
           }
 
           h1 {
-            font-size: 20px;
-            font-weight: 700;
-            margin-bottom: 4px;
+            font-family: Georgia, "Times New Roman", serif;
+            font-size: 24px;
+            font-weight: 400;
+            margin: 0 0 4px;
           }
 
           p {
             font-size: 12px;
-            color: #64748b;
-            margin-bottom: 24px;
+            color: #5b6d68;
+            margin: 0 0 24px;
           }
 
           table {
@@ -345,20 +377,28 @@ function printPDF(
           }
 
           th {
-            background: #f8fafc;
-            padding: 8px 10px;
+            background: #1F3A34;
+            color: #D4BF9B;
+            padding: 10px;
             text-align: left;
             font-size: 11px;
             font-weight: 600;
-            color: #64748b;
             text-transform: uppercase;
             letter-spacing: .5px;
+            -webkit-print-color-adjust: exact;
+            print-color-adjust: exact;
+          }
+
+          td {
+            padding: 8px 10px;
+            border-bottom: 1px solid #e6dfd0;
+            font-size: 12px;
           }
         </style>
       </head>
 
       <body>
-        <h1>${title}</h1>
+        <h1>${escapeHtml(title)}</h1>
 
         <p>
           Generated ${new Date().toLocaleString("en-KE")}
@@ -367,7 +407,7 @@ function printPDF(
         <table>
           <thead>
             <tr>
-              ${columns.map((c) => `<th>${c}</th>`).join("")}
+              ${columns.map((c) => `<th>${escapeHtml(c)}</th>`).join("")}
             </tr>
           </thead>
 
@@ -390,45 +430,24 @@ function printPDF(
 
 // ─── Status Badge ─────────────────────────────────────────────────────────────
 
+const GREEN = "bg-[#1F3A34]/10 text-[#1F3A34]";
+const RED = "bg-red-50 text-red-700";
+const SAND = "bg-[#D4BF9B]/30 text-[#6B4E16]";
+
 const STATUS_COLORS: Record<string, string> = {
-  pending:
-    "bg-amber-50 text-amber-700 border border-amber-200",
-
-  confirmed:
-    "bg-emerald-50 text-emerald-700 border border-emerald-200",
-
-  cancelled:
-    "bg-red-50 text-red-600 border border-red-200",
-
-  approved:
-    "bg-emerald-50 text-emerald-700 border border-emerald-200",
-
-  rejected:
-    "bg-red-50 text-red-600 border border-red-200",
-
-  completed:
-    "bg-blue-50 text-blue-700 border border-blue-200",
-
-  available:
-    "bg-emerald-50 text-emerald-700 border border-emerald-200",
-
-  unavailable:
-    "bg-red-50 text-red-600 border border-red-200",
-
-  occupied:
-    "bg-blue-50 text-blue-700 border border-blue-200",
-
-  reserved:
-    "bg-violet-50 text-violet-700 border border-violet-200",
-
-  maintenance:
-    "bg-amber-50 text-amber-700 border border-amber-200",
-
-  active:
-    "bg-emerald-50 text-emerald-700 border border-emerald-200",
-
-  suspended:
-    "bg-red-50 text-red-600 border border-red-200",
+  pending: SAND,
+  confirmed: GREEN,
+  cancelled: RED,
+  approved: GREEN,
+  rejected: RED,
+  completed: "bg-[#1F3A34] text-white",
+  available: GREEN,
+  unavailable: RED,
+  occupied: "bg-[#B5532C]/10 text-[#B5532C]",
+  reserved: "bg-[#F0E6D3] text-[#1F3A34]",
+  maintenance: SAND,
+  active: GREEN,
+  suspended: RED,
 };
 
 function StatusCell({ value }: { value: string }) {
@@ -436,7 +455,7 @@ function StatusCell({ value }: { value: string }) {
 
   if (!known) {
     return (
-      <span className="text-sm text-slate-600">
+      <span className="text-sm text-[#1F3A34]">
         {value}
       </span>
     );
@@ -444,7 +463,7 @@ function StatusCell({ value }: { value: string }) {
 
   return (
     <span
-      className={`px-2 py-0.5 text-[11px] font-semibold rounded-full capitalize ${known}`}
+      className={`px-2.5 py-1 text-xs font-semibold rounded-full capitalize whitespace-nowrap ${known}`}
     >
       {value}
     </span>
@@ -638,29 +657,23 @@ export default function ReportsPage() {
     .toISOString()
     .slice(0, 10)}`;
 
-  // Brand-colored focus ring
-  const inputCls =
-    "border border-slate-300 rounded-xl px-3 py-2 text-sm text-[#7A1B0F] focus:outline-none focus:ring-2 focus:ring-[#7A1B0F] bg-white";
-
-  // ─── Render ───────────────────────────────────────────────────────────────
 
   return (
-    <div className="space-y-6">
+    <div>
 
       {/* Header */}
-      <div>
-        <h1 className="text-2xl font-bold text-slate-900">
+      <div className="mb-8">
+        <h1 className="font-serif font-normal text-3xl text-[#1F3A34]">
           Reports
         </h1>
 
-        <p className="text-slate-500 text-sm mt-0.5">
-          Generate and export reports for any part
-          of the system
+        <p className="text-[#1F3A34]/70 text-sm mt-1">
+          Generate and export reports for any part of the system.
         </p>
       </div>
 
       {/* Report Type Cards */}
-      <div className="grid grid-cols-2 lg:grid-cols-4 gap-3">
+      <div className="grid grid-cols-2 lg:grid-cols-4 gap-4 mb-8">
         {(
           Object.entries(
             REPORT_CONFIG
@@ -674,51 +687,43 @@ export default function ReportsPage() {
 
           return (
             <button
+              type="button"
               key={key}
+              aria-pressed={selected}
               onClick={() => {
                 setReportType(key);
                 setGenerated(false);
                 setError("");
                 setStatusFilter("all");
               }}
-              style={
+              className={`text-left p-5 rounded-2xl border transition ${FOCUS} ${
                 selected
-                  ? {
-                      borderColor:
-                        BRAND_COLOR,
-                      backgroundColor:
-                        `${BRAND_COLOR}0D`,
-                    }
-                  : undefined
-              }
-              className={`text-left p-4 rounded-2xl border-2 transition ${
-                selected
-                  ? ""
-                  : "border-slate-100 bg-white hover:border-slate-200"
+                  ? "bg-[#1F3A34] border-[#1F3A34]"
+                  : "bg-white border-[#1F3A34]/10 hover:border-[#1F3A34]/30"
               }`}
             >
-              <span className="text-2xl block mb-2">
+              <span
+                aria-hidden="true"
+                className={`w-10 h-10 rounded-full flex items-center justify-center text-lg mb-3 ${
+                  selected ? "bg-white/15" : "bg-[#FAF5EC]"
+                }`}
+              >
                 {cfg.icon}
               </span>
 
               <p
-                style={
-                  selected
-                    ? {
-                        color: BRAND_COLOR,
-                      }
-                    : undefined
-                }
                 className={`text-sm font-semibold ${
-                  selected
-                    ? ""
-                    : "text-slate-800"
+                  selected ? "text-white" : "text-[#1F3A34]"
                 }`}
               >
                 {cfg.label}
               </p>
 
-              <p className="text-xs text-slate-400 mt-0.5 line-clamp-2">
+              <p
+                className={`text-xs mt-1 line-clamp-2 ${
+                  selected ? "text-white/70" : "text-[#1F3A34]/70"
+                }`}
+              >
                 {cfg.description}
               </p>
             </button>
@@ -727,79 +732,64 @@ export default function ReportsPage() {
       </div>
 
       {/* Filters */}
-      <div className="bg-white rounded-2xl border border-slate-100 shadow-sm px-6 py-5">
+      <div className="bg-white rounded-2xl border border-[#1F3A34]/10 p-5 mb-6">
 
-        <h2 className="font-bold text-slate-900 text-sm mb-4">
+        <h2 className={`${SECTION_TITLE_CLASS} mb-4`}>
           Filters
         </h2>
 
-        <div className="flex flex-wrap gap-3 items-end">
+        <div className="flex flex-wrap gap-4 items-end">
 
           {/* From */}
           <div>
-            <label className="block text-xs font-semibold text-black mb-1.5">
+            <label htmlFor="report-from" className={LABEL_CLASS}>
               From
             </label>
 
             <input
+              id="report-from"
               type="date"
               value={dateFrom}
               onChange={(e) =>
                 setDateFrom(e.target.value)
               }
-              style={
-                {
-                  "--tw-ring-color":
-                    BRAND_COLOR,
-                } as React.CSSProperties
-              }
-              className={inputCls}
+              className={INPUT_CLASS}
             />
           </div>
 
           {/* To */}
           <div>
-            <label className="block text-xs font-semibold text-slate-500 mb-1.5">
+            <label htmlFor="report-to" className={LABEL_CLASS}>
               To
             </label>
 
             <input
+              id="report-to"
               type="date"
               value={dateTo}
               onChange={(e) =>
                 setDateTo(e.target.value)
               }
-              style={
-                {
-                  "--tw-ring-color":
-                    BRAND_COLOR,
-                } as React.CSSProperties
-              }
-              className={inputCls}
+              className={INPUT_CLASS}
             />
           </div>
 
           {/* Status */}
           <div>
-            <label className="block text-xs font-semibold text-slate-500 mb-1.5">
+            <label htmlFor="report-status" className={LABEL_CLASS}>
               Status
             </label>
 
             <div className="relative">
               <select
+                id="report-status"
                 value={statusFilter}
                 onChange={(e) =>
                   setStatusFilter(
                     e.target.value
                   )
                 }
-                style={
-                  {
-                    "--tw-ring-color":
-                      BRAND_COLOR,
-                  } as React.CSSProperties
-                }
-                className={`${inputCls} appearance-none pr-8`}
+                className={`${INPUT_CLASS} appearance-none pr-10`}
               >
                 {STATUS_OPTIONS[
                   reportType
@@ -818,7 +808,10 @@ export default function ReportsPage() {
                 ))}
               </select>
 
-              <span className="absolute right-2.5 top-1/2 -translate-y-1/2 text-slate-400 pointer-events-none">
+              <span
+                aria-hidden="true"
+                className="absolute right-4 top-1/2 -translate-y-1/2 text-[#1F3A34]/60 pointer-events-none"
+              >
                 <Icons.ChevronDown />
               </span>
             </div>
@@ -826,19 +819,17 @@ export default function ReportsPage() {
 
           {/* Generate */}
           <button
+            type="button"
             onClick={generate}
             disabled={loading}
-            style={{
-              backgroundColor:
-                BRAND_COLOR,
-              boxShadow: `0 4px 10px ${BRAND_COLOR}33`,
-            }}
-            className="flex items-center gap-2 px-5 py-2 text-white text-sm font-semibold rounded-xl transition hover:opacity-90 disabled:opacity-60"
+            className={`${PILL_BTN} border-[#B5532C] bg-[#B5532C] text-white hover:opacity-90 shadow-sm`}
           >
-            <Icons.Refresh />
+            <span className={loading ? "animate-spin" : ""}>
+              <Icons.Refresh />
+            </span>
 
             {loading
-              ? "Generating…"
+              ? "Generating..."
               : "Generate Report"}
           </button>
 
@@ -846,8 +837,8 @@ export default function ReportsPage() {
           {generated && rows.length > 0 && (
             <div className="flex gap-2 ml-auto flex-wrap">
 
-              {/* CSV */}
               <button
+                type="button"
                 onClick={() =>
                   exportCSV(
                     config.columns,
@@ -855,14 +846,14 @@ export default function ReportsPage() {
                     filename
                   )
                 }
-                className="flex items-center gap-1.5 px-3 py-2 text-sm font-medium border border-slate-200 text-slate-600 rounded-xl hover:bg-slate-50 transition"
+                className={`${PILL_BTN} border-[#1F3A34]/25 text-[#1F3A34] hover:bg-[#1F3A34] hover:text-white`}
               >
                 <Icons.Download />
                 CSV
               </button>
 
-              {/* JSON */}
               <button
+                type="button"
                 onClick={() =>
                   exportJSON(
                     config.columns,
@@ -870,14 +861,14 @@ export default function ReportsPage() {
                     filename
                   )
                 }
-                className="flex items-center gap-1.5 px-3 py-2 text-sm font-medium border border-slate-200 text-slate-600 rounded-xl hover:bg-slate-50 transition"
+                className={`${PILL_BTN} border-[#1F3A34]/25 text-[#1F3A34] hover:bg-[#1F3A34] hover:text-white`}
               >
                 <Icons.Download />
                 JSON
               </button>
 
-              {/* PDF */}
               <button
+                type="button"
                 onClick={() =>
                   printPDF(
                     config.label,
@@ -885,7 +876,7 @@ export default function ReportsPage() {
                     rows
                   )
                 }
-                className="flex items-center gap-1.5 px-3 py-2 text-sm font-medium bg-slate-900 text-white rounded-xl hover:bg-slate-800 transition"
+                className={`${PILL_BTN} border-[#1F3A34] bg-[#1F3A34] text-white hover:opacity-90`}
               >
                 <Icons.File />
                 PDF / Print
@@ -898,7 +889,10 @@ export default function ReportsPage() {
 
       {/* Error */}
       {error && (
-        <div className="flex items-center gap-3 bg-red-50 border border-red-200 text-red-700 text-sm px-4 py-3 rounded-xl">
+        <div
+          role="alert"
+          className="flex items-center gap-3 mb-6 bg-red-50 border border-red-200 text-red-700 text-sm px-4 py-3 rounded-xl"
+        >
           <Icons.Alert />
           <span>{error}</span>
         </div>
@@ -906,26 +900,29 @@ export default function ReportsPage() {
 
       {/* Results */}
       {generated && !error && (
-        <div className="bg-white rounded-2xl border border-slate-100 shadow-sm overflow-hidden">
+        <div className="bg-white rounded-2xl shadow-sm border border-[#1F3A34]/15 overflow-hidden">
 
-          {/* Table Header */}
-          <div className="flex items-center justify-between px-6 py-4 border-b border-slate-100">
+          {/* Results header */}
+          <div className="flex flex-wrap items-center justify-between gap-2 bg-[#FAF5EC] border-b border-[#1F3A34]/10 px-6 py-5">
 
             <div>
-              <h2 className="font-bold text-slate-900 text-sm">
+              <h2 className="font-serif font-normal text-2xl text-[#1F3A34]">
                 {config.label}
               </h2>
 
-              <p className="text-xs text-slate-400 mt-0.5">
-                {rows.length} record
+              <p className="text-[#1F3A34]/70 text-sm mt-1">
+                <span className="font-semibold text-[#B5532C]">
+                  {rows.length}
+                </span>{" "}
+                record
                 {rows.length !== 1
                   ? "s"
                   : ""}{" "}
-                found
+                found.
               </p>
             </div>
 
-            <span className="text-xs text-slate-400">
+            <span className="text-xs text-[#1F3A34]/70">
               Generated{" "}
               {new Date().toLocaleString(
                 "en-KE",
@@ -939,19 +936,14 @@ export default function ReportsPage() {
 
           {/* No Results */}
           {rows.length === 0 ? (
-            <div className="py-16 text-center">
+            <div className="py-16 px-6 text-center">
 
-              <div className="w-12 h-12 bg-slate-100 rounded-full flex items-center justify-center mx-auto mb-3">
-                <Icons.File />
-              </div>
-
-              <p className="text-slate-500 font-medium">
+              <h3 className="font-serif text-2xl text-[#1F3A34] mb-2">
                 No records found
-              </p>
+              </h3>
 
-              <p className="text-slate-400 text-sm mt-1">
-                Try adjusting your filters and
-                generate again
+              <p className="text-[#1F3A34]/70 text-sm">
+                Try adjusting your filters and generate again.
               </p>
 
             </div>
@@ -960,16 +952,17 @@ export default function ReportsPage() {
             /* Table */
             <div className="overflow-x-auto">
 
-              <table className="w-full text-sm min-w-max">
+              <table className="w-full text-sm min-w-max border-collapse text-left">
 
                 <thead>
-                  <tr className="bg-slate-50 border-b border-slate-100">
+                  <tr className="bg-[#1F3A34]">
 
                     {config.columns.map(
                       (col) => (
                         <th
                           key={col}
-                          className="px-4 py-3 text-left text-xs font-semibold text-slate-500 uppercase tracking-wide whitespace-nowrap"
+                          scope="col"
+                          className={TH_CLASS}
                         >
                           {col}
                         </th>
@@ -979,13 +972,13 @@ export default function ReportsPage() {
                   </tr>
                 </thead>
 
-                <tbody className="divide-y divide-slate-50">
+                <tbody>
 
                   {rows.map(
                     (row, i) => (
                       <tr
                         key={i}
-                        className="hover:bg-slate-50 transition"
+                        className="border-b border-[#1F3A34]/15 last:border-b-0 hover:bg-[#FAF5EC] transition"
                       >
 
                         {row.map(
@@ -1000,7 +993,7 @@ export default function ReportsPage() {
                             return (
                               <td
                                 key={j}
-                                className="px-4 py-3 whitespace-nowrap"
+                                className={TD_CLASS}
                               >
                                 {isStatus ? (
                                   <StatusCell
@@ -1009,7 +1002,7 @@ export default function ReportsPage() {
                                     }
                                   />
                                 ) : (
-                                  <span className="text-slate-700">
+                                  <span className={`text-[#1F3A34] ${j === 0 ? "font-medium" : ""}`}>
                                     {
                                       cell
                                     }
@@ -1036,25 +1029,16 @@ export default function ReportsPage() {
       {!generated &&
         !loading &&
         !error && (
-          <div className="bg-white rounded-2xl border border-slate-100 shadow-sm py-20 text-center">
+          <div className="bg-white rounded-2xl border border-[#1F3A34]/10 py-20 px-6 text-center">
 
-            <div
-              style={{
-                color: BRAND_COLOR,
-              }}
-              className="w-14 h-14 bg-slate-100 rounded-2xl flex items-center justify-center mx-auto mb-4"
-            >
-              <Icons.File />
-            </div>
-
-            <p className="text-slate-600 font-semibold">
+            <h2 className="font-serif text-2xl text-[#1F3A34] mb-2">
               No report generated yet
-            </p>
+            </h2>
 
-            <p className="text-slate-400 text-sm mt-1">
+            <p className="text-[#1F3A34]/70 text-sm max-w-md mx-auto">
               Select a report type, apply filters
               if needed, then click{" "}
-              <strong>
+              <strong className="font-semibold text-[#1F3A34]">
                 Generate Report
               </strong>
               .

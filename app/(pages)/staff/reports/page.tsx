@@ -1,3 +1,4 @@
+
 "use client";
 
 import { useState, useCallback } from "react";
@@ -10,28 +11,39 @@ interface ReportRow {
   [key: string]: unknown;
 }
 
-const BRAND_COLOR = "#7A1B0F";
+interface ReportConfig {
+  label: string;
+  icon: string;
+  description: string;
+  columns: string[];
+}
 
-const REPORT_CONFIG: Record<
-  ReportType,
-  {
-    label: string;
-    icon: string;
-    description: string;
-    columns: string[];
-  }
-> = {
+const COLORS = {
+  forest: "#1F3A34",
+  cream: "#FAF5EC",
+  terracotta: "#B5532C",
+  sand: "#F0E6D3",
+  white: "#FFFFFF",
+  ink: "#1F2D2A",
+  slate: "#3C4A46",
+  muted: "#4A5A55",
+  deep: "#14241F",
+  mist: "#DCE5E1",
+};
+
+const REPORT_CONFIG: Record<ReportType, ReportConfig> = {
   bookings: {
     label: "Bookings Report",
     icon: "📅",
     description:
-      "All booking records with guest, room, dates, amount and status.",
+      "Booking records with guest, room or unit, dates, amount and status.",
     columns: [
       "Guest",
-      "Room",
+      "Room / Unit",
       "Check-in",
       "Check-out",
-      "Amount (Ksh)",
+      "Amount",
+      "Currency",
       "Status",
       "Date Created",
     ],
@@ -44,7 +56,7 @@ const REPORT_CONFIG: Record<
       "Viewing requests with requester, room, preferred date and status.",
     columns: [
       "Guest",
-      "Room",
+      "Room / Unit",
       "Preferred Date",
       "Status",
       "Assigned To",
@@ -55,12 +67,14 @@ const REPORT_CONFIG: Record<
   rooms: {
     label: "Room Occupancy",
     icon: "🏠",
-    description: "Room inventory with current status and pricing.",
+    description:
+      "Room inventory with current availability and rental pricing.",
     columns: [
       "Room Name",
       "Type",
       "Floor",
-      "Price/Night (Ksh)",
+      "Price",
+      "Pricing Period",
       "Status",
     ],
   },
@@ -68,9 +82,58 @@ const REPORT_CONFIG: Record<
   users: {
     label: "User Registrations",
     icon: "👥",
-    description: "Registered users with role, status and join date.",
-    columns: ["Name", "Email", "Phone", "Role", "Status", "Joined"],
+    description:
+      "Registered users with role, status and registration date.",
+    columns: [
+      "Name",
+      "Email",
+      "Phone",
+      "Role",
+      "Status",
+      "Joined",
+    ],
   },
+};
+
+const API_MAP: Record<ReportType, string> = {
+  bookings: "/api/bookings",
+  viewings: "/api/viewing-request",
+  rooms: "/api/rooms",
+  users: "/api/users?limit=10000",
+};
+
+const STATUS_OPTIONS: Record<ReportType, string[]> = {
+  bookings: [
+    "all",
+    "pending",
+    "confirmed",
+    "cancelled",
+    "completed",
+  ],
+
+  viewings: [
+    "all",
+    "pending",
+    "approved",
+    "rejected",
+    "completed",
+  ],
+
+  rooms: [
+    "all",
+    "available",
+    "unavailable",
+    "occupied",
+    "maintenance",
+    "active",
+    "inactive",
+  ],
+
+  users: [
+    "all",
+    "active",
+    "suspended",
+  ],
 };
 
 // ─── Icons ────────────────────────────────────────────────────────────────────
@@ -148,55 +211,244 @@ const Icons = {
   ),
 };
 
-// ─── Data Shape Helpers ───────────────────────────────────────────────────────
+// ─── Data Helpers ─────────────────────────────────────────────────────────────
 
-function str(v: unknown): string {
-  if (v === null || v === undefined) return "—";
-
-  if (typeof v === "object") {
-    return JSON.stringify(v);
+function getObject(value: unknown): ReportRow {
+  if (value && typeof value === "object" && !Array.isArray(value)) {
+    return value as ReportRow;
   }
 
-  return String(v);
+  return {};
 }
 
-function fmtDate(v: unknown): string {
-  if (!v) return "—";
-
-  const d = new Date(String(v));
-
-  return isNaN(d.getTime()) ? "—" : d.toLocaleDateString("en-KE");
+function getValue(...values: unknown[]): unknown {
+  return values.find(
+    (value) =>
+      value !== undefined &&
+      value !== null &&
+      value !== ""
+  );
 }
 
-function fmtAmount(v: unknown): string {
-  if (v === null || v === undefined || v === "") return "—";
+function str(value: unknown): string {
+  if (value === null || value === undefined || value === "") {
+    return "—";
+  }
 
-  const n = Number(v);
+  if (typeof value === "object") {
+    const object = getObject(value);
 
-  return isNaN(n) ? "—" : n.toLocaleString();
+    return String(
+      getValue(
+        object.name,
+        object.title,
+        object.unitNumber,
+        object.email
+      ) ?? "—"
+    );
+  }
+
+  return String(value);
 }
 
-function buildRows(type: ReportType, data: ReportRow[]): string[][] {
+function fmtDate(value: unknown): string {
+  if (!value) return "—";
+
+  const date = new Date(String(value));
+
+  return Number.isNaN(date.getTime())
+    ? "—"
+    : date.toLocaleDateString("en-KE", {
+        day: "2-digit",
+        month: "short",
+        year: "numeric",
+      });
+}
+
+function fmtAmount(value: unknown): string {
+  if (value === null || value === undefined || value === "") {
+    return "—";
+  }
+
+  const amount = Number(value);
+
+  return Number.isFinite(amount)
+    ? amount.toLocaleString("en-US", {
+        minimumFractionDigits: 0,
+        maximumFractionDigits: 2,
+      })
+    : "—";
+}
+
+function getGuest(item: ReportRow): string {
+  const user = getObject(
+    getValue(item.user, item.tenant, item.guest)
+  );
+
+  return str(
+    getValue(
+      user.name,
+      item.userName,
+      item.tenantName,
+      item.guestName,
+      user.email
+    )
+  );
+}
+
+function getRoomOrUnit(item: ReportRow): string {
+  const unit = getObject(item.unit);
+  const room = getObject(item.room);
+
+  return str(
+    getValue(
+      unit.title,
+      unit.name,
+      unit.unitNumber,
+      unit.label,
+      room.name,
+      room.title,
+      room.roomNumber,
+      room.unitNumber,
+      item.unitName,
+      item.roomName
+    )
+  );
+}
+
+function getBookingCheckIn(item: ReportRow): unknown {
+  return getValue(
+    item.moveInDate,
+    item.checkIn,
+    item.checkInDate,
+    item.startDate
+  );
+}
+
+function getBookingCheckOut(item: ReportRow): unknown {
+  return getValue(
+    item.moveOutDate,
+    item.checkOut,
+    item.checkOutDate,
+    item.endDate
+  );
+}
+
+function getBookingAmount(item: ReportRow): unknown {
+  return getValue(
+    item.totalPrice,
+    item.totalAmount,
+    item.amount,
+    item.price
+  );
+}
+
+function getBookingCurrency(item: ReportRow): string {
+  return str(
+    getValue(item.currency, item.priceCurrency, "—")
+  );
+}
+
+function getRoomPricing(item: ReportRow): {
+  amount: string;
+  period: string;
+} {
+  const rentalType = String(
+    item.rentalType ?? ""
+  ).toLowerCase();
+
+  const monthlyPrice = getValue(
+    item.pricePerMonth,
+    item.monthlyPrice,
+    item.priceMonthly
+  );
+
+  const nightlyPrice = getValue(
+    item.pricePerNight,
+    item.nightlyPrice,
+    item.priceNightly
+  );
+
+  if (rentalType === "short_term" && nightlyPrice !== undefined) {
+    return {
+      amount: fmtAmount(nightlyPrice),
+      period: "Per night",
+    };
+  }
+
+  if (monthlyPrice !== undefined) {
+    return {
+      amount: fmtAmount(monthlyPrice),
+      period: "Per month",
+    };
+  }
+
+  if (nightlyPrice !== undefined) {
+    return {
+      amount: fmtAmount(nightlyPrice),
+      period: "Per night",
+    };
+  }
+
+  return {
+    amount: "—",
+    period: "—",
+  };
+}
+
+function getRoomStatus(item: ReportRow): string {
+  if (item.status) {
+    return str(item.status);
+  }
+
+  if (
+    item.isAvailable === false ||
+    item.available === false
+  ) {
+    return "unavailable";
+  }
+
+  if (
+    item.isAvailable === true ||
+    item.available === true
+  ) {
+    return "available";
+  }
+
+  return "—";
+}
+
+function getAssignedTo(item: ReportRow): string {
+  const assigned = getObject(item.assignedTo);
+
+  return str(
+    getValue(
+      assigned.name,
+      assigned.email,
+      item.assignedToName,
+      typeof item.assignedTo === "string"
+        ? item.assignedTo
+        : undefined,
+      "Unassigned"
+    )
+  );
+}
+
+// ─── Build Report Rows ────────────────────────────────────────────────────────
+
+function buildRows(
+  type: ReportType,
+  data: ReportRow[]
+): string[][] {
   return data.map((item) => {
-    const userName =
-      (item.user as { name?: string })?.name ??
-      (item.userName ? str(item.userName) : "—");
-
-    const roomName =
-      (item.room as { name?: string })?.name ??
-      (item.roomName ? str(item.roomName) : "—");
-
-    const assignedTo =
-      (item.assignedTo as { name?: string })?.name ??
-      (item.assignedTo ? str(item.assignedTo) : "Unassigned");
-
     if (type === "bookings") {
       return [
-        userName,
-        roomName,
-        fmtDate(item.checkIn),
-        fmtDate(item.checkOut),
-        fmtAmount(item.totalPrice),
+        getGuest(item),
+        getRoomOrUnit(item),
+        fmtDate(getBookingCheckIn(item)),
+        fmtDate(getBookingCheckOut(item)),
+        fmtAmount(getBookingAmount(item)),
+        getBookingCurrency(item),
         str(item.status),
         fmtDate(item.createdAt),
       ];
@@ -204,26 +456,44 @@ function buildRows(type: ReportType, data: ReportRow[]): string[][] {
 
     if (type === "viewings") {
       return [
-        userName,
-        roomName,
-        fmtDate(item.preferredDate),
+        getGuest(item),
+        getRoomOrUnit(item),
+        fmtDate(
+          getValue(
+            item.preferredDate,
+            item.requestedDate,
+            item.viewingDate
+          )
+        ),
         str(item.status),
-        assignedTo,
+        getAssignedTo(item),
         fmtDate(item.createdAt),
       ];
     }
 
     if (type === "rooms") {
+      const pricing = getRoomPricing(item);
+
       return [
-        str(item.name),
-        str(item.type),
+        str(
+          getValue(
+            item.name,
+            item.title,
+            item.roomNumber,
+            item.unitNumber
+          )
+        ),
+        str(
+          getValue(
+            item.rentalType,
+            item.type,
+            item.category
+          )
+        ),
         str(item.floor),
-        fmtAmount(item.pricePerNight ?? item.priceMonthly),
-        item.status
-          ? str(item.status)
-          : item.isAvailable === false
-          ? "unavailable"
-          : "available",
+        pricing.amount,
+        pricing.period,
+        getRoomStatus(item),
       ];
     }
 
@@ -234,12 +504,51 @@ function buildRows(type: ReportType, data: ReportRow[]): string[][] {
         str(item.phone),
         str(item.role),
         str(item.status ?? "active"),
-        fmtDate(item.createdAt),
+        fmtDate(
+          getValue(item.createdAt, item.joinedAt)
+        ),
       ];
     }
 
     return [];
   });
+}
+
+// ─── API Response Helper ──────────────────────────────────────────────────────
+
+function extractItems(data: unknown): ReportRow[] {
+  if (Array.isArray(data)) {
+    return data as ReportRow[];
+  }
+
+  const response = getObject(data);
+  const nestedData = response.data;
+
+  if (Array.isArray(nestedData)) {
+    return nestedData as ReportRow[];
+  }
+
+  const nested = getObject(nestedData);
+
+  const possibleLists = [
+    response.bookings,
+    response.requests,
+    response.rooms,
+    response.units,
+    response.users,
+    nested.bookings,
+    nested.requests,
+    nested.rooms,
+    nested.units,
+    nested.users,
+    nested.results,
+  ];
+
+  const result = possibleLists.find(Array.isArray);
+
+  return Array.isArray(result)
+    ? (result as ReportRow[])
+    : [];
 }
 
 // ─── Export Helpers ───────────────────────────────────────────────────────────
@@ -249,23 +558,26 @@ function exportCSV(
   rows: string[][],
   filename: string
 ) {
-  const escape = (v: string) => `"${v.replace(/"/g, '""')}"`;
+  const escape = (value: string) =>
+    `"${String(value).replace(/"/g, '""')}"`;
 
   const lines = [
     columns.map(escape).join(","),
-    ...rows.map((r) => r.map(escape).join(",")),
+    ...rows.map((row) => row.map(escape).join(",")),
   ];
 
-  const blob = new Blob([lines.join("\n")], {
-    type: "text/csv",
+  const blob = new Blob([lines.join("\r\n")], {
+    type: "text/csv;charset=utf-8;",
   });
 
   const url = URL.createObjectURL(blob);
+  const anchor = document.createElement("a");
 
-  const a = document.createElement("a");
-  a.href = url;
-  a.download = `${filename}.csv`;
-  a.click();
+  anchor.href = url;
+  anchor.download = `${filename}.csv`;
+  document.body.appendChild(anchor);
+  anchor.click();
+  anchor.remove();
 
   URL.revokeObjectURL(url);
 }
@@ -277,25 +589,42 @@ function exportJSON(
 ) {
   const objects = rows.map((row) =>
     Object.fromEntries(
-      columns.map((col, i) => [col, row[i]])
+      columns.map((column, index) => [
+        column,
+        row[index] ?? "",
+      ])
     )
   );
 
   const blob = new Blob(
     [JSON.stringify(objects, null, 2)],
-    {
-      type: "application/json",
-    }
+    { type: "application/json" }
   );
 
   const url = URL.createObjectURL(blob);
+  const anchor = document.createElement("a");
 
-  const a = document.createElement("a");
-  a.href = url;
-  a.download = `${filename}.json`;
-  a.click();
+  anchor.href = url;
+  anchor.download = `${filename}.json`;
+  document.body.appendChild(anchor);
+  anchor.click();
+  anchor.remove();
 
   URL.revokeObjectURL(url);
+}
+
+function escapeHTML(value: string): string {
+  return String(value).replace(/[&<>"']/g, (character) => {
+    const entities: Record<string, string> = {
+      "&": "&amp;",
+      "<": "&lt;",
+      ">": "&gt;",
+      '"': "&quot;",
+      "'": "&#39;",
+    };
+
+    return entities[character];
+  });
 }
 
 function printPDF(
@@ -309,33 +638,39 @@ function printPDF(
         `<tr>${row
           .map(
             (cell) =>
-              `<td style="padding:6px 10px;border-bottom:1px solid #f1f5f9;font-size:12px">${cell}</td>`
+              `<td>${escapeHTML(cell)}</td>`
           )
           .join("")}</tr>`
     )
     .join("");
 
+  const tableHeaders = columns
+    .map((column) => `<th>${escapeHTML(column)}</th>`)
+    .join("");
+
   const html = `
+    <!DOCTYPE html>
     <html>
       <head>
-        <title>${title}</title>
+        <meta charset="UTF-8" />
+        <title>${escapeHTML(title)}</title>
 
         <style>
           body {
-            font-family: system-ui, sans-serif;
+            font-family: Arial, sans-serif;
             margin: 32px;
-            color: #0f172a;
+            color: ${COLORS.ink};
           }
 
           h1 {
-            font-size: 20px;
-            font-weight: 700;
-            margin-bottom: 4px;
+            font-size: 22px;
+            color: ${COLORS.forest};
+            margin-bottom: 5px;
           }
 
           p {
             font-size: 12px;
-            color: #64748b;
+            color: ${COLORS.muted};
             margin-bottom: 24px;
           }
 
@@ -345,30 +680,42 @@ function printPDF(
           }
 
           th {
-            background: #f8fafc;
-            padding: 8px 10px;
+            background: ${COLORS.forest};
+            color: white;
+            padding: 10px;
             text-align: left;
             font-size: 11px;
-            font-weight: 600;
-            color: #64748b;
-            text-transform: uppercase;
-            letter-spacing: .5px;
+          }
+
+          td {
+            padding: 8px 10px;
+            border-bottom: 1px solid ${COLORS.mist};
+            font-size: 12px;
+          }
+
+          tr:nth-child(even) {
+            background: ${COLORS.cream};
+          }
+
+          @media print {
+            body {
+              margin: 15px;
+            }
           }
         </style>
       </head>
 
       <body>
-        <h1>${title}</h1>
+        <h1>${escapeHTML(title)}</h1>
 
         <p>
-          Generated ${new Date().toLocaleString("en-KE")}
+          JluvStays Report · Generated
+          ${escapeHTML(new Date().toLocaleString("en-KE"))}
         </p>
 
         <table>
           <thead>
-            <tr>
-              ${columns.map((c) => `<th>${c}</th>`).join("")}
-            </tr>
+            <tr>${tableHeaders}</tr>
           </thead>
 
           <tbody>
@@ -381,54 +728,38 @@ function printPDF(
 
   const win = window.open("", "_blank");
 
-  if (!win) return;
+  if (!win) {
+    alert("Please allow pop-ups to print this report.");
+    return;
+  }
 
+  win.document.open();
   win.document.write(html);
   win.document.close();
-  win.print();
+
+  win.onload = () => {
+    win.focus();
+    win.print();
+  };
 }
 
 // ─── Status Badge ─────────────────────────────────────────────────────────────
 
 const STATUS_COLORS: Record<string, string> = {
-  pending:
-    "bg-amber-50 text-amber-700 border border-amber-200",
-
-  confirmed:
-    "bg-emerald-50 text-emerald-700 border border-emerald-200",
-
-  cancelled:
-    "bg-red-50 text-red-600 border border-red-200",
-
-  approved:
-    "bg-emerald-50 text-emerald-700 border border-emerald-200",
-
-  rejected:
-    "bg-red-50 text-red-600 border border-red-200",
-
-  completed:
-    "bg-blue-50 text-blue-700 border border-blue-200",
-
-  available:
-    "bg-emerald-50 text-emerald-700 border border-emerald-200",
-
-  unavailable:
-    "bg-red-50 text-red-600 border border-red-200",
-
-  occupied:
-    "bg-blue-50 text-blue-700 border border-blue-200",
-
-  reserved:
-    "bg-violet-50 text-violet-700 border border-violet-200",
-
-  maintenance:
-    "bg-amber-50 text-amber-700 border border-amber-200",
-
-  active:
-    "bg-emerald-50 text-emerald-700 border border-emerald-200",
-
-  suspended:
-    "bg-red-50 text-red-600 border border-red-200",
+  pending: "bg-amber-50 text-amber-700 border-amber-200",
+  confirmed: "bg-emerald-50 text-emerald-700 border-emerald-200",
+  cancelled: "bg-red-50 text-red-600 border-red-200",
+  approved: "bg-emerald-50 text-emerald-700 border-emerald-200",
+  rejected: "bg-red-50 text-red-600 border-red-200",
+  completed: "bg-blue-50 text-blue-700 border-blue-200",
+  available: "bg-emerald-50 text-emerald-700 border-emerald-200",
+  unavailable: "bg-red-50 text-red-600 border-red-200",
+  occupied: "bg-blue-50 text-blue-700 border-blue-200",
+  reserved: "bg-violet-50 text-violet-700 border-violet-200",
+  maintenance: "bg-amber-50 text-amber-700 border-amber-200",
+  active: "bg-emerald-50 text-emerald-700 border-emerald-200",
+  inactive: "bg-slate-100 text-slate-600 border-slate-200",
+  suspended: "bg-red-50 text-red-600 border-red-200",
 };
 
 function StatusCell({ value }: { value: string }) {
@@ -436,7 +767,7 @@ function StatusCell({ value }: { value: string }) {
 
   if (!known) {
     return (
-      <span className="text-sm text-slate-600">
+      <span className="text-sm text-[#3C4A46]">
         {value}
       </span>
     );
@@ -444,7 +775,7 @@ function StatusCell({ value }: { value: string }) {
 
   return (
     <span
-      className={`px-2 py-0.5 text-[11px] font-semibold rounded-full capitalize ${known}`}
+      className={`inline-flex px-2.5 py-1 text-[11px] font-semibold rounded-full border capitalize ${known}`}
     >
       {value}
     </span>
@@ -471,108 +802,69 @@ export default function ReportsPage() {
 
   const config = REPORT_CONFIG[reportType];
 
-  // ─── API Routes ───────────────────────────────────────────────────────────
-
-  const API_MAP: Record<ReportType, string> = {
-    bookings: "/api/bookings",
-    viewings: "/api/viewing-request",
-    rooms: "/api/rooms",
-    users: "/api/users?limit=10000",
-  };
-
-  // ─── Status Options ───────────────────────────────────────────────────────
-
-  const STATUS_OPTIONS: Record<
-    ReportType,
-    string[]
-  > = {
-    bookings: [
-      "all",
-      "pending",
-      "confirmed",
-      "cancelled",
-    ],
-
-    viewings: [
-      "all",
-      "pending",
-      "approved",
-      "rejected",
-      "completed",
-    ],
-
-    rooms: [
-      "all",
-      "available",
-      "unavailable",
-    ],
-
-    users: [
-      "all",
-      "active",
-      "suspended",
-    ],
-  };
-
   // ─── Generate Report ──────────────────────────────────────────────────────
 
   const generate = useCallback(async () => {
+    if (dateFrom && dateTo && dateFrom > dateTo) {
+      setError("The start date cannot be later than the end date.");
+      setGenerated(false);
+      return;
+    }
+
     setLoading(true);
     setGenerated(false);
     setError("");
+    setRows([]);
 
     try {
-      const res = await fetch(API_MAP[reportType]);
+      const response = await fetch(API_MAP[reportType], {
+        method: "GET",
+        cache: "no-store",
+      });
 
-      if (!res.ok) {
-        const body = await res
-          .json()
-          .catch(() => ({}));
+      if (!response.ok) {
+        const body = await response.json().catch(() => ({}));
 
         throw new Error(
-          body.message ?? `HTTP ${res.status}`
+          body.message ??
+            body.error ??
+            `Request failed with HTTP ${response.status}`
         );
       }
 
-      const data = await res.json();
+      const responseData = await response.json();
 
-      let items: ReportRow[] =
-        data.data ?? data.rooms ?? [];
-
-      if (!Array.isArray(items)) {
-        throw new Error(
-          "Unexpected response format from server"
-        );
-      }
+      let items = extractItems(responseData);
 
       // ─── Date Filter ──────────────────────────────────────────────────────
 
       if (dateFrom || dateTo) {
         items = items.filter((item) => {
-          const d = new Date(
-            String(
-              item.createdAt ??
-                item.preferredDate ??
-                ""
-            )
+          const dateValue = getValue(
+            item.createdAt,
+            item.preferredDate,
+            item.requestedDate,
+            item.viewingDate
           );
 
-          if (isNaN(d.getTime())) {
-            return true;
-          }
+          if (!dateValue) return false;
 
-          if (
-            dateFrom &&
-            d < new Date(dateFrom)
-          ) {
+          const date = new Date(String(dateValue));
+
+          if (Number.isNaN(date.getTime())) {
             return false;
           }
 
-          if (
-            dateTo &&
-            d > new Date(`${dateTo}T23:59:59`)
-          ) {
-            return false;
+          if (dateFrom) {
+            const start = new Date(`${dateFrom}T00:00:00`);
+
+            if (date < start) return false;
+          }
+
+          if (dateTo) {
+            const end = new Date(`${dateTo}T23:59:59.999`);
+
+            if (date > end) return false;
           }
 
           return true;
@@ -583,44 +875,22 @@ export default function ReportsPage() {
 
       if (statusFilter !== "all") {
         items = items.filter((item) => {
-          if (
-            reportType === "rooms" &&
-            !item.status
-          ) {
-            const roomStatus =
-              item.isAvailable === false
-                ? "unavailable"
-                : "available";
+          const status =
+            reportType === "rooms"
+              ? getRoomStatus(item)
+              : str(item.status);
 
-            return (
-              roomStatus === statusFilter
-            );
-          }
-
-          return (
-            String(
-              item.status ?? "active"
-            ).toLowerCase() ===
-            statusFilter
-          );
+          return status.toLowerCase() === statusFilter;
         });
       }
 
-      setRows(
-        buildRows(reportType, items)
-      );
-
+      setRows(buildRows(reportType, items));
       setGenerated(true);
     } catch (e: unknown) {
       const message =
-        e instanceof Error
-          ? e.message
-          : "Unknown error";
+        e instanceof Error ? e.message : "Unknown error";
 
-      setError(
-        `Failed to load report: ${message}`
-      );
-
+      setError(`Failed to load report: ${message}`);
       console.error("[Reports]", e);
     } finally {
       setLoading(false);
@@ -638,63 +908,57 @@ export default function ReportsPage() {
     .toISOString()
     .slice(0, 10)}`;
 
-  // Brand-colored focus ring
   const inputCls =
-    "border border-slate-300 rounded-xl px-3 py-2 text-sm text-[#7A1B0F] focus:outline-none focus:ring-2 focus:ring-[#7A1B0F] bg-white";
+    "w-full border border-[#CBBFA8] rounded-xl px-3 py-2 text-sm text-[#1F2D2A] focus:outline-none focus:ring-2 focus:ring-[#1F3A34]/20 focus:border-[#1F3A34] bg-white";
 
   // ─── Render ───────────────────────────────────────────────────────────────
 
   return (
     <div className="space-y-6">
-
       {/* Header */}
       <div>
-        <h1 className="text-2xl font-bold text-slate-900">
+        <h1 className="text-2xl font-bold text-[#1F2D2A]">
           Reports
         </h1>
 
-        <p className="text-slate-500 text-sm mt-0.5">
-          Generate and export reports for any part
-          of the system
+        <p className="text-[#4A5A55] text-sm mt-1">
+          Generate and export reports for any part of JluvStays.
         </p>
       </div>
 
       {/* Report Type Cards */}
       <div className="grid grid-cols-2 lg:grid-cols-4 gap-3">
         {(
-          Object.entries(
-            REPORT_CONFIG
-          ) as [
+          Object.entries(REPORT_CONFIG) as [
             ReportType,
-            typeof REPORT_CONFIG[ReportType]
+            ReportConfig
           ][]
         ).map(([key, cfg]) => {
-          const selected =
-            reportType === key;
+          const selected = reportType === key;
 
           return (
             <button
               key={key}
+              type="button"
               onClick={() => {
                 setReportType(key);
                 setGenerated(false);
+                setRows([]);
                 setError("");
                 setStatusFilter("all");
               }}
               style={
                 selected
                   ? {
-                      borderColor:
-                        BRAND_COLOR,
-                      backgroundColor:
-                        `${BRAND_COLOR}0D`,
+                      borderColor: COLORS.forest,
+                      backgroundColor: `${COLORS.forest}0D`,
                     }
                   : undefined
               }
               className={`text-left p-4 rounded-2xl border-2 transition ${
                 selected
-                  ? ""
-                  : "border-slate-100 bg-white hover:border-slate-200"
+                  ? "shadow-sm"
+                  : "border-[#DCE5E1] bg-white hover:border-[#CBBFA8]"
               }`}
             >
               <span className="text-2xl block mb-2">
@@ -704,21 +968,17 @@ export default function ReportsPage() {
               <p
                 style={
                   selected
-                    ? {
-                        color: BRAND_COLOR,
-                      }
+                    ? { color: COLORS.forest }
                     : undefined
                 }
                 className={`text-sm font-semibold ${
-                  selected
-                    ? ""
-                    : "text-slate-800"
+                  selected ? "" : "text-[#1F2D2A]"
                 }`}
               >
                 {cfg.label}
               </p>
 
-              <p className="text-xs text-slate-400 mt-0.5 line-clamp-2">
+              <p className="text-xs text-[#4A5A55] mt-1 line-clamp-2">
                 {cfg.description}
               </p>
             </button>
@@ -727,98 +987,65 @@ export default function ReportsPage() {
       </div>
 
       {/* Filters */}
-      <div className="bg-white rounded-2xl border border-slate-100 shadow-sm px-6 py-5">
-
-        <h2 className="font-bold text-slate-900 text-sm mb-4">
-          Filters
+      <div className="bg-white rounded-2xl border border-[#DCE5E1] shadow-sm px-5 py-5">
+        <h2 className="font-bold text-[#1F2D2A] text-sm mb-4">
+          Report Filters
         </h2>
 
         <div className="flex flex-wrap gap-3 items-end">
-
           {/* From */}
-          <div>
-            <label className="block text-xs font-semibold text-black mb-1.5">
+          <div className="w-full sm:w-auto">
+            <label className="block text-xs font-semibold text-[#3C4A46] mb-1.5">
               From
             </label>
 
             <input
               type="date"
               value={dateFrom}
-              onChange={(e) =>
-                setDateFrom(e.target.value)
-              }
-              style={
-                {
-                  "--tw-ring-color":
-                    BRAND_COLOR,
-                } as React.CSSProperties
-              }
+              max={dateTo || undefined}
+              onChange={(e) => setDateFrom(e.target.value)}
               className={inputCls}
             />
           </div>
 
           {/* To */}
-          <div>
-            <label className="block text-xs font-semibold text-slate-500 mb-1.5">
+          <div className="w-full sm:w-auto">
+            <label className="block text-xs font-semibold text-[#3C4A46] mb-1.5">
               To
             </label>
 
             <input
               type="date"
               value={dateTo}
-              onChange={(e) =>
-                setDateTo(e.target.value)
-              }
-              style={
-                {
-                  "--tw-ring-color":
-                    BRAND_COLOR,
-                } as React.CSSProperties
-              }
+              min={dateFrom || undefined}
+              onChange={(e) => setDateTo(e.target.value)}
               className={inputCls}
             />
           </div>
 
           {/* Status */}
-          <div>
-            <label className="block text-xs font-semibold text-slate-500 mb-1.5">
+          <div className="w-full sm:w-auto">
+            <label className="block text-xs font-semibold text-[#3C4A46] mb-1.5">
               Status
             </label>
 
             <div className="relative">
               <select
                 value={statusFilter}
-                onChange={(e) =>
-                  setStatusFilter(
-                    e.target.value
-                  )
-                }
-                style={
-                  {
-                    "--tw-ring-color":
-                      BRAND_COLOR,
-                  } as React.CSSProperties
-                }
-                className={`${inputCls} appearance-none pr-8`}
+                onChange={(e) => setStatusFilter(e.target.value)}
+                className={`${inputCls} appearance-none pr-9`}
               >
-                {STATUS_OPTIONS[
-                  reportType
-                ].map((s) => (
-                  <option
-                    key={s}
-                    value={s}
-                  >
-                    {s === "all"
+                {STATUS_OPTIONS[reportType].map((status) => (
+                  <option key={status} value={status}>
+                    {status === "all"
                       ? "All statuses"
-                      : s
-                          .charAt(0)
-                          .toUpperCase() +
-                        s.slice(1)}
+                      : status.charAt(0).toUpperCase() +
+                        status.slice(1)}
                   </option>
                 ))}
               </select>
 
-              <span className="absolute right-2.5 top-1/2 -translate-y-1/2 text-slate-400 pointer-events-none">
+              <span className="absolute right-3 top-1/2 -translate-y-1/2 text-[#4A5A55] pointer-events-none">
                 <Icons.ChevronDown />
               </span>
             </div>
@@ -826,71 +1053,55 @@ export default function ReportsPage() {
 
           {/* Generate */}
           <button
+            type="button"
             onClick={generate}
             disabled={loading}
             style={{
-              backgroundColor:
-                BRAND_COLOR,
-              boxShadow: `0 4px 10px ${BRAND_COLOR}33`,
+              backgroundColor: COLORS.forest,
+              boxShadow: `0 4px 10px ${COLORS.forest}25`,
             }}
-            className="flex items-center gap-2 px-5 py-2 text-white text-sm font-semibold rounded-xl transition hover:opacity-90 disabled:opacity-60"
+            className="flex items-center justify-center gap-2 px-5 py-2.5 text-white text-sm font-semibold rounded-xl transition hover:bg-[#14241F] disabled:opacity-60 disabled:cursor-not-allowed"
           >
             <Icons.Refresh />
 
-            {loading
-              ? "Generating…"
-              : "Generate Report"}
+            {loading ? "Generating..." : "Generate Report"}
           </button>
 
           {/* Export Buttons */}
           {generated && rows.length > 0 && (
             <div className="flex gap-2 ml-auto flex-wrap">
-
-              {/* CSV */}
               <button
+                type="button"
                 onClick={() =>
-                  exportCSV(
-                    config.columns,
-                    rows,
-                    filename
-                  )
+                  exportCSV(config.columns, rows, filename)
                 }
-                className="flex items-center gap-1.5 px-3 py-2 text-sm font-medium border border-slate-200 text-slate-600 rounded-xl hover:bg-slate-50 transition"
+                className="flex items-center gap-1.5 px-3 py-2 text-sm font-medium border border-[#CBBFA8] text-[#3C4A46] rounded-xl hover:bg-[#FAF5EC] transition"
               >
                 <Icons.Download />
                 CSV
               </button>
 
-              {/* JSON */}
               <button
+                type="button"
                 onClick={() =>
-                  exportJSON(
-                    config.columns,
-                    rows,
-                    filename
-                  )
+                  exportJSON(config.columns, rows, filename)
                 }
-                className="flex items-center gap-1.5 px-3 py-2 text-sm font-medium border border-slate-200 text-slate-600 rounded-xl hover:bg-slate-50 transition"
+                className="flex items-center gap-1.5 px-3 py-2 text-sm font-medium border border-[#CBBFA8] text-[#3C4A46] rounded-xl hover:bg-[#FAF5EC] transition"
               >
                 <Icons.Download />
                 JSON
               </button>
 
-              {/* PDF */}
               <button
+                type="button"
                 onClick={() =>
-                  printPDF(
-                    config.label,
-                    config.columns,
-                    rows
-                  )
+                  printPDF(config.label, config.columns, rows)
                 }
-                className="flex items-center gap-1.5 px-3 py-2 text-sm font-medium bg-slate-900 text-white rounded-xl hover:bg-slate-800 transition"
+                className="flex items-center gap-1.5 px-3 py-2 text-sm font-semibold bg-[#B5532C] text-white rounded-xl hover:bg-[#984322] transition"
               >
                 <Icons.File />
                 PDF / Print
               </button>
-
             </div>
           )}
         </div>
@@ -906,163 +1117,115 @@ export default function ReportsPage() {
 
       {/* Results */}
       {generated && !error && (
-        <div className="bg-white rounded-2xl border border-slate-100 shadow-sm overflow-hidden">
-
+        <div className="bg-white rounded-2xl border border-[#DCE5E1] shadow-sm overflow-hidden">
           {/* Table Header */}
-          <div className="flex items-center justify-between px-6 py-4 border-b border-slate-100">
-
+          <div className="flex flex-wrap items-center justify-between gap-2 px-5 py-4 border-b border-[#DCE5E1]">
             <div>
-              <h2 className="font-bold text-slate-900 text-sm">
+              <h2 className="font-bold text-[#1F2D2A] text-sm">
                 {config.label}
               </h2>
 
-              <p className="text-xs text-slate-400 mt-0.5">
-                {rows.length} record
-                {rows.length !== 1
-                  ? "s"
-                  : ""}{" "}
-                found
+              <p className="text-xs text-[#4A5A55] mt-1">
+                {rows.length} record{rows.length !== 1 ? "s" : ""} found
               </p>
             </div>
 
-            <span className="text-xs text-slate-400">
+            <span className="text-xs text-[#4A5A55]">
               Generated{" "}
-              {new Date().toLocaleString(
-                "en-KE",
-                {
-                  dateStyle: "medium",
-                  timeStyle: "short",
-                }
-              )}
+              {new Date().toLocaleString("en-KE", {
+                dateStyle: "medium",
+                timeStyle: "short",
+              })}
             </span>
           </div>
 
           {/* No Results */}
           {rows.length === 0 ? (
             <div className="py-16 text-center">
-
-              <div className="w-12 h-12 bg-slate-100 rounded-full flex items-center justify-center mx-auto mb-3">
+              <div className="w-12 h-12 bg-[#FAF5EC] text-[#1F3A34] rounded-full flex items-center justify-center mx-auto mb-3">
                 <Icons.File />
               </div>
 
-              <p className="text-slate-500 font-medium">
+              <p className="text-[#3C4A46] font-medium">
                 No records found
               </p>
 
-              <p className="text-slate-400 text-sm mt-1">
-                Try adjusting your filters and
-                generate again
+              <p className="text-[#4A5A55] text-sm mt-1">
+                Try adjusting your filters and generate again.
               </p>
-
             </div>
           ) : (
-
             /* Table */
             <div className="overflow-x-auto">
-
               <table className="w-full text-sm min-w-max">
-
                 <thead>
-                  <tr className="bg-slate-50 border-b border-slate-100">
-
-                    {config.columns.map(
-                      (col) => (
-                        <th
-                          key={col}
-                          className="px-4 py-3 text-left text-xs font-semibold text-slate-500 uppercase tracking-wide whitespace-nowrap"
-                        >
-                          {col}
-                        </th>
-                      )
-                    )}
-
+                  <tr className="bg-[#FAF5EC] border-b border-[#DCE5E1]">
+                    {config.columns.map((column) => (
+                      <th
+                        key={column}
+                        className="px-4 py-3 text-left text-xs font-semibold text-[#3C4A46] uppercase tracking-wide whitespace-nowrap"
+                      >
+                        {column}
+                      </th>
+                    ))}
                   </tr>
                 </thead>
 
-                <tbody className="divide-y divide-slate-50">
+                <tbody className="divide-y divide-[#DCE5E1]">
+                  {rows.map((row, index) => (
+                    <tr
+                      key={index}
+                      className="hover:bg-[#FAF5EC]/70 transition"
+                    >
+                      {row.map((cell, cellIndex) => {
+                        const isStatus =
+                          config.columns[cellIndex]?.toLowerCase() ===
+                          "status";
 
-                  {rows.map(
-                    (row, i) => (
-                      <tr
-                        key={i}
-                        className="hover:bg-slate-50 transition"
-                      >
-
-                        {row.map(
-                          (cell, j) => {
-                            const isStatus =
-                              config.columns[
-                                j
-                              ]
-                                .toLowerCase() ===
-                              "status";
-
-                            return (
-                              <td
-                                key={j}
-                                className="px-4 py-3 whitespace-nowrap"
-                              >
-                                {isStatus ? (
-                                  <StatusCell
-                                    value={
-                                      cell
-                                    }
-                                  />
-                                ) : (
-                                  <span className="text-slate-700">
-                                    {
-                                      cell
-                                    }
-                                  </span>
-                                )}
-                              </td>
-                            );
-                          }
-                        )}
-
-                      </tr>
-                    )
-                  )}
-
+                        return (
+                          <td
+                            key={cellIndex}
+                            className="px-4 py-3 whitespace-nowrap"
+                          >
+                            {isStatus ? (
+                              <StatusCell value={cell} />
+                            ) : (
+                              <span className="text-[#3C4A46]">
+                                {cell}
+                              </span>
+                            )}
+                          </td>
+                        );
+                      })}
+                    </tr>
+                  ))}
                 </tbody>
               </table>
-
             </div>
           )}
         </div>
       )}
 
       {/* Empty State */}
-      {!generated &&
-        !loading &&
-        !error && (
-          <div className="bg-white rounded-2xl border border-slate-100 shadow-sm py-20 text-center">
-
-            <div
-              style={{
-                color: BRAND_COLOR,
-              }}
-              className="w-14 h-14 bg-slate-100 rounded-2xl flex items-center justify-center mx-auto mb-4"
-            >
-              <Icons.File />
-            </div>
-
-            <p className="text-slate-600 font-semibold">
-              No report generated yet
-            </p>
-
-            <p className="text-slate-400 text-sm mt-1">
-              Select a report type, apply filters
-              if needed, then click{" "}
-              <strong>
-                Generate Report
-              </strong>
-              .
-            </p>
-
+      {!generated && !loading && !error && (
+        <div className="bg-white rounded-2xl border border-[#DCE5E1] shadow-sm py-20 px-5 text-center">
+          <div className="w-14 h-14 bg-[#FAF5EC] text-[#1F3A34] rounded-2xl flex items-center justify-center mx-auto mb-4">
+            <Icons.File />
           </div>
-        )}
 
+          <p className="text-[#1F2D2A] font-semibold">
+            No report generated yet
+          </p>
+
+          <p className="text-[#4A5A55] text-sm mt-1">
+            Select a report type, apply filters if needed, then click{" "}
+            <strong className="text-[#1F3A34]">
+              Generate Report
+            </strong>
+            .
+          </p>
+        </div>
+      )}
     </div>
   );
 }

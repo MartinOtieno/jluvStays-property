@@ -1,9 +1,12 @@
+
 import { NextResponse } from "next/server";
 import { getServerSession } from "next-auth";
 import { connectDB } from "@/lib/db";
 import StaffProfile from "@/models/StaffProfile";
 import { authOptions } from "@/app/api/auth/[...nextauth]/route";
 
+// GET /api/staff/profile
+// Fetch the logged-in staff member's profile
 export async function GET() {
   try {
     await connectDB();
@@ -14,7 +17,7 @@ export async function GET() {
       return NextResponse.json(
         {
           success: false,
-          message: "Unauthorized",
+          message: "Unauthorized. Please log in.",
         },
         { status: 401 }
       );
@@ -39,7 +42,7 @@ export async function GET() {
       return NextResponse.json(
         {
           success: false,
-          message: "Access denied",
+          message: "Staff access required",
         },
         { status: 403 }
       );
